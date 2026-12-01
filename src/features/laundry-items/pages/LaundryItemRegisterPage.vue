@@ -8,6 +8,8 @@ import GarmentRegistrationCamera from '@/shared/components/GarmentRegistrationCa
 import PhotoViewer from '@/shared/components/PhotoViewer.vue'
 import ScrollRegion from '@/shared/components/ScrollRegion.vue'
 import StickerFab from '@/shared/components/StickerFab.vue'
+import TagPrintConfirmDialog from '@/shared/components/TagPrintConfirmDialog.vue'
+import { createLaundryTagPrintRequest, printLaundryTags } from '@/data/laundry-tag-prints/laundry-tag-print.service'
 import { useGarmentPhotoUploads } from '@/shared/composables/useGarmentPhotoUploads'
 import { useScannerGunInput } from '@/shared/composables/useScannerGunInput'
 import { useCloseRoute } from '@/shared/navigation/use-close-route'
@@ -122,6 +124,42 @@ function discard(): void {
   closeRoute()
 }
 
+const customerIndex = computed(() => customer.value?.customerIndex?.trim() || null)
+const tagPrintOpen = ref(false)
+const tagPrinting = ref(false)
+const tagPrintNotice = ref<{ tone: 'success' | 'error', message: string } | null>(null)
+
+function openTagPrint(): void {
+  if (!customerIndex.value || tagPrinting.value) return
+  tagPrintNotice.value = null
+  tagPrintOpen.value = true
+}
+
+function closeTagPrint(): void {
+  if (!tagPrinting.value) tagPrintOpen.value = false
+}
+
+async function printTags(totalCount: number): Promise<void> {
+  const index = customerIndex.value
+  if (!index || tagPrinting.value) return
+  tagPrinting.value = true
+  tagPrintNotice.value = null
+  try {
+    const result = await printLaundryTags(createLaundryTagPrintRequest(index, totalCount))
+    tagPrintOpen.value = false
+    tagPrintNotice.value = { tone: 'success', message: `ส่งแท็ก ${result.totalCount} ใบไปยัง ${result.printerName} แล้ว` }
+  } catch (reason) {
+    tagPrintNotice.value = {
+      tone: 'error',
+      message: reason instanceof ApiError && reason.status === 502
+        ? 'ไม่สามารถติดต่อเครื่องพิมพ์แท็กได้ กรุณาตรวจสอบเครื่องพิมพ์'
+        : 'ส่งคำขอพิมพ์แท็กไม่สำเร็จ กรุณาตรวจสอบเครื่องพิมพ์ก่อนลองอีกครั้ง',
+    }
+  } finally {
+    tagPrinting.value = false
+  }
+}
+
 async function save(): Promise<void> {
   if (!canSave.value) return
   saveNotice.value = null
@@ -179,6 +217,16 @@ onBeforeUnmount(() => {
             <StickerFab
               size="sm"
               class="[&_.sticker-label]:hidden"
+              label="Print tags"
+              aria-label="Print tags"
+              :disabled="saving || tagPrinting || !customerIndex"
+              @click="openTagPrint"
+            >
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">print</span>
+            </StickerFab>
+            <StickerFab
+              size="sm"
+              class="[&_.sticker-label]:hidden"
               label="Take photo"
               aria-label="Take photo"
               :disabled="saving"
@@ -193,6 +241,7 @@ onBeforeUnmount(() => {
     </ScrollRegion>
 
     <footer class="flex-none border-t border-outline-variant/70 bg-surface/95 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-5px_18px_color-mix(in_srgb,var(--color-primary)_7%,transparent)]">
+      <InlineNotice v-if="tagPrintNotice" :tone="tagPrintNotice.tone" size="sm" dismissible class="mb-2.5" @dismiss="tagPrintNotice = null">{{ tagPrintNotice.message }}</InlineNotice>
       <InlineNotice v-if="saveNotice" tone="warning" size="sm" dismissible class="mb-2.5" @dismiss="saveNotice = null">{{ saveNotice }}</InlineNotice>
       <div class="flex gap-2.5">
         <button type="button" class="h-[52px] flex-1 rounded-full border-2 border-primary bg-white font-headline text-base font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime" @click="discard">Discard</button>
@@ -217,6 +266,7 @@ onBeforeUnmount(() => {
       @photo="registerGarments.setPhoto"
       @redo-tag="registerGarments.clearTag"
     />
+    <TagPrintConfirmDialog :open="tagPrintOpen" :total-count="1" :printing="tagPrinting" @close="closeTagPrint" @confirm="printTags" />
     <PhotoViewer :key="viewerRevision" :images="viewerImages" :active-id="viewedId" @change="openViewer" @close="onViewerClose">
       <template #footer="{ image }">
         <div class="flex gap-3">

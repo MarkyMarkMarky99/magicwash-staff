@@ -1,11 +1,13 @@
 ---
-last_audited: 2026-10-24
+last_audited: 2026-12-02
 audit_sources:
   - src/features/laundry-items/pages/LaundryItemRegisterPage.vue
   - src/features/laundry-items/routes.ts
   - src/features/laundry-items/composables/useLaundryItemRegisterGarments.ts
   - src/shared/composables/useGarmentPhotoUploads.ts
   - src/data/laundry-items/laundry-item.service.ts
+  - src/data/laundry-tag-prints/laundry-tag-print.service.ts
+  - src/shared/components/TagPrintConfirmDialog.vue
 ---
 
 # Register Garments page
@@ -31,10 +33,20 @@ Staff open it from the customer detail Order History create menu: "Register Garm
 The intake page shell: green header, body overlapping the header by 16px with rounded top corners, and a footer with Discard and Save.
 
 - Header: label "Customer garments", title "Register garments", the shared close button on dark, and a customer card with the name and the sub line (customer index and type). Nothing else.
-- Items section: header "Items" with the subtitle "<n> garments" or "No garments yet". Its action area holds only the camera button; one tap opens the garment camera directly (no menu).
+- Items section: header "Items" with the subtitle "<n> garments" or "No garments yet". Its action area holds the Print tags button, then the camera button; one tap on the camera opens the garment camera directly (no menu).
 - Items paper (head Garment and Status): one row per captured garment, newest last. A row has a 48px thumbnail (opens the shared photo viewer with a Remove action), the tag in monospace, a remove icon button, and the upload state on the right: "Uploading…" with a spinner, "Uploaded", or "Failed" with a "Retry" button. The footer line reads "Total <n> pcs". The empty state reads "Scan a tag, then photograph the garment".
 
 The camera and the photo viewer are route-owned overlays held in the `register` query value (`camera`, `view:<id>`), so Back closes them. A refresh drops the query because photos live only in page state.
+
+## Print tags
+
+Staff print blank garment tags here before scanning, so registration needs no order. The Print
+tags button opens the shared `TagPrintConfirmDialog` with a count of 1 (editable, 1–999). Confirm
+builds the request with `createLaundryTagPrintRequest(customerIndex, count)` and sends it to
+`POST /api/laundry-tag-prints`, the same endpoint and tag format as order detail. The button is
+disabled while saving, while a print request runs, or when the customer has no customer index.
+Success or failure shows a dismissible notice above the footer buttons. Printed tag IDs are not
+persisted; a tag becomes known only when it is registered.
 
 ## Capture and tag check
 

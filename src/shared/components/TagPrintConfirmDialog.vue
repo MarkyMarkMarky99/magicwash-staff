@@ -69,7 +69,7 @@ watch(
   >
     <div class="flex flex-col gap-1.5 pb-1">
       <FormInput
-        id="order-tag-print-count"
+        id="tag-print-count"
         v-model="editableCount"
         label="จำนวนแท็ก"
         type="number"
@@ -79,15 +79,15 @@ watch(
         inputmode="numeric"
         autocomplete="off"
         autofocus
-        :aria-describedby="validationMessage ? 'order-tag-print-count-error' : 'order-tag-print-count-help'"
+        :aria-describedby="validationMessage ? 'tag-print-count-error' : 'tag-print-count-help'"
         :aria-invalid="Boolean(validationMessage)"
       />
-      <p id="order-tag-print-count-help" class="font-body text-xs leading-relaxed text-on-surface-variant">
+      <p id="tag-print-count-help" class="font-body text-xs leading-relaxed text-on-surface-variant">
         พิมพ์ได้ครั้งละ 1–999 ใบ
       </p>
       <p
         v-if="validationMessage"
-        id="order-tag-print-count-error"
+        id="tag-print-count-error"
         class="rounded-xl bg-error-container px-3 py-2 font-body text-xs text-on-error-container"
         role="alert"
       >

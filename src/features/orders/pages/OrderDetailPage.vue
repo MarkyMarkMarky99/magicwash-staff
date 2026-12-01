@@ -15,7 +15,7 @@ import PriceListItemPicker from '@/features/price-list/components/PriceListItemP
 import OrderItemRow from '@/features/orders/components/OrderItemRow.vue'
 import OrderItemsMenu from '@/features/orders/components/OrderItemsMenu.vue'
 import OrderTagPrintAction from '@/features/orders/components/OrderTagPrintAction.vue'
-import OrderTagPrintConfirmDialog from '@/features/orders/components/OrderTagPrintConfirmDialog.vue'
+import TagPrintConfirmDialog from '@/shared/components/TagPrintConfirmDialog.vue'
 import CameraOverlay from '@/shared/components/CameraOverlay.vue'
 import DocumentScannerOverlay from '@/features/orders/components/DocumentScannerOverlay.vue'
 import OrderApproveButton from '../components/OrderApproveButton.vue'
@@ -498,7 +498,7 @@ async function handlePrintTags(totalCount: number): Promise<void> {
   tagPrintError.value = null
 
   try {
-    const request = createLaundryTagPrintRequest(order, customerIndex, totalCount)
+    const request = createLaundryTagPrintRequest(customerIndex, totalCount)
     const result = await printLaundryTags(request)
     if (orderId.value === printedOrderId) {
       tagPrintConfirmOpen.value = false
@@ -596,7 +596,7 @@ function clearItemError() {
   <OrderApproveButton v-if="canApprove" class="absolute bottom-6 right-6 z-40" :saving="approving" :disabled="quantityMismatch || reassigning || detailLoading || itemSubmitting" :reason="quantityMismatch ? 'Quantity doesn’t match' : null" @approve="approveOrder" />
   <p v-if="approvalError" role="alert" class="absolute bottom-24 right-6 z-40 max-w-xs rounded-xl bg-error-container p-3 text-sm text-on-error-container">{{ approvalError }}</p>
   </AppLayout>
-  <OrderTagPrintConfirmDialog
+  <TagPrintConfirmDialog
     :open="tagPrintConfirmOpen"
     :total-count="tagCount ?? 1"
     :printing="tagPrinting"

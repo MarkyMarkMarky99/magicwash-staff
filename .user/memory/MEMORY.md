@@ -4,6 +4,7 @@
 ## Branches in flight
 - **`feat/live-order-helper`** — stale read-only helper awaiting revival and live parity checks; see `.user/memory/feat-live-order-helper.md`.
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
+- **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
 
 ## Pending work
@@ -44,13 +45,11 @@
   - Check whether `/api/order-reports` and the server date/keyword path of `/api/work-orders` still have a frontend caller; delete if not.
   - Deferred by owner: status cards show current status, not status on that day; check whether orders ever reach COMPLETED.
 - **Staff KPI (WorkTransactions / WorkRates)**
-  - Browser-check the staff profile page `/staff/:staffId` (Day date strip, Week leaderboard); only unit-tested.
-  - Staff list daily ranking: check as non-admin.
+  - Browser-check `/staff/:staffId` (Day strip, Week leaderboard) and the staff list ranking as non-admin; only unit-tested.
   - Accepted risk: two simultaneous completions of one ticket can write two EARNs; correct with a VOID row.
   - Future: supervisor-created tickets with custom `work_minutes`; Month view; Attendance for efficiency % (plan: `docs/plans/staff-attendance.md`).
   - Design canvas for the profile: claude.ai/artifact/NACQydNrsqjzx31RrK6tsX.
-- **Attendance / day off** — admin UI pending (LEAVE/ABSENT, edit, cancel, book for others); cancel via sheet `deleted_at` meanwhile.
-  - Open: day-off page close button returns to `/`, not the staff profile.
+- **Attendance / day off** — admin UI pending (LEAVE/ABSENT, edit, cancel, book for others); cancel via sheet `deleted_at`; day-off close returns to `/`, not the staff profile.
 - **Packages**
   - Package detail hero card: low-credit badge threshold (20%) was Claude's pick, not confirmed by user.
   - Package Add transaction form: browser-check each type; voiding a past credit-add can still drive the balance negative.
@@ -65,6 +64,7 @@
   - JobTickets `started_by` (col Y) shipped in code; add the header to the live sheet right after deploy, then curl prod.
   - Garment registration plan: `docs/plans/laundry-item-registration.md`; intake plan `docs/plans/order-intake-flow.md`.
   - Garment workflow shipped 2026-10-27; PENDING real print test (garment `MWG-` QR + bag `MWB-` barcode, owner at the printer) — see `.user/memory/garment-workflow-followups.md`.
+  - Register Garments Print tags shipped 2026-12-02 (prod browser check pending); persist tag ids at print time and add a single-tag reprint before real use.
   - BLOCKER for real use: new garment workflow goes live only once paper tags become permanent fabric (ribbon) tags and CCTV is ready (owner, 2026-10-27).
   - MagicwashAI `classify-laundry-items` writes `itemId` via PATCH /api/laundry-items/:id + `x-service-key` (`AI_SERVICE_KEY` set in Vercel); plan in C:\MagicwashAI\docs\plans\.
   - LaundryItems holds 125 rows backfilled 2026-10-22 (image_url = Drive flat-lay images); timestamps read back as GViz `Date(...)`.
@@ -77,7 +77,6 @@
   - Overlapping order Start notices share one page-notice slot; the later replaces the earlier.
   - `AdvanceConfirmDialog` raises `#overlay-root` z-index while open; replace once a shared confirm dialog exists.
   - Decide the order status sequence before any swipe-to-advance work.
-  - Persist tag ids at print time and add a single-tag reprint flow before real use.
   - One unfiltered GViz read per department (Washing ~1 s); revisit when department history grows.
   - Work-order create/update do not invalidate `/api/job-tickets`; a newly approved order needs a pull-to-refresh on department pages.
   - PackageListPage has no pull-to-refresh: its store has no awaitable force reload.
