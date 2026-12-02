@@ -68,7 +68,7 @@ for exact UI/store/service APIs and verification commands. The visible DM page i
 `shared/ai-gateway/tasks/classify-intake-photos.ts` submits
 `POST /tasks/classify-intake-photos` with `{ input: { garments: [{ tag, imageUrl }] } }`.
 It sends one to 300 unique tags with Firebase Storage URLs from the configured project.
-The gateway responds 202 with `{ runId }`. The client polls `GET /tasks/runs/:runId` every
+The gateway responds 202 with `{ runId }`. The client first polls `GET /tasks/runs/:runId` after 25 seconds, then every
 five seconds until `done` or `failed`, or stops after ten minutes. A done response contains
 `results: [{ tag, itemId }]`, where `itemId` may be null. Both requests use the staff
 browser's Firebase ID token. Leaving the intake page cancels local polling. The intake

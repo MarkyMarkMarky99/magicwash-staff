@@ -106,7 +106,7 @@ const photosSaved = ref(false)
 let polls = 0
 const ai = scope.run(() => useOrderIntakeAi(() => draft.garments, {}, () => photosSaved.value, (garments, signal) => classifyIntakePhotos({
   input: { garments: [...garments] }, projectId: 'example', baseUrl: 'https://ai.example.test', signal,
-  getToken: async () => 'firebase-token', pollIntervalMs: 1, maxRunMs: 1000,
+  getToken: async () => 'firebase-token', firstPollMs: 1, pollIntervalMs: 1, maxRunMs: 1000,
   fetchImpl: async (url, init) => {
     assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer firebase-token')
     gatewayCalls.push({ url: String(url), method: init?.method })
@@ -150,7 +150,7 @@ assert.deepEqual(draft.garments.map(g => [g.itemId, g.typeSource, g.analysed]), 
 
 const timedOut = classifyIntakePhotos({
   input: { garments: [{ tag: first.tag, imageUrl }] }, projectId: 'example', baseUrl: 'https://ai.example.test',
-  getToken: async () => 'firebase-token', pollIntervalMs: 1, maxRunMs: 20,
+  getToken: async () => 'firebase-token', firstPollMs: 1, pollIntervalMs: 1, maxRunMs: 20,
   fetchImpl: async (_, init) => init?.method === 'POST'
     ? Response.json({ runId: 'slow' }, { status: 202 }) : Response.json({ status: 'running' }),
 })

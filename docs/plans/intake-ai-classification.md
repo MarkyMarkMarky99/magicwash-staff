@@ -93,7 +93,7 @@ Frontend (`src/features/orders/`):
 - Camera: the shared `GarmentRegistrationCamera` in unassigned mode (scan + photo). DOCUMENT /
   BELONGING capture stays.
 - Shared AI client call for submit + poll (the current `callAiTask` expects a synchronous envelope).
-  Poll every 5 s; stop after 10 minutes, leave garments Uncategorized with a notice.
+  First poll after 25 s, then every 5 s; stop after 10 minutes, leave garments Uncategorized with a notice.
 - Route for reopening: `/orders/:orderId/intake` (loads the order and its photos); order detail
   shows "Continue intake" for `PENDING` orders that came from intake.
 - No footer. Approve (the order-detail `OrderApproveButton`, bottom right, disabled with a short reason) replaces Create Order; a header menu (top left) holds Print tags and Cancel order (the old Discard).

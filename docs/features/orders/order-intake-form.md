@@ -20,7 +20,7 @@ assets photos still open from the capture menu and are written to `OrderImages` 
 
 Closing the garment camera requests one MagicwashAI run after all garment photos are saved.
 The run includes the saved, uncategorized garments awaiting analysis. The page shows the
-photo count and elapsed time while polling every five seconds, with a ten-minute limit.
+photo count and elapsed time; the first status check is after 25 seconds, then every five seconds, with a ten-minute limit.
 Staff can use Analyse again for uncategorized photos. A later camera session sends any new
 uncategorized photos. Suggestions group the garments under active item types. Missing or
 unknown suggestions and gateway failures leave the garments Uncategorized. Staff can assign

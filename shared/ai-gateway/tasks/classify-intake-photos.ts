@@ -6,6 +6,7 @@ import { isProjectFirebaseStorageUrl } from '../../utils/firebase-storage-url.js
 import { callAiGatewayEndpoint } from '../ai-gateway.client.js'
 import { AiGatewayError } from '../ai-gateway.errors.js'
 
+const FIRST_POLL_MS = 25_000
 const POLL_INTERVAL_MS = 5_000
 const MAX_RUN_MS = 600_000
 
@@ -34,10 +35,11 @@ export async function classifyIntakePhotos(options: EndpointOptions & {
   input: Input
   projectId: string
   signal?: AbortSignal
+  firstPollMs?: number
   pollIntervalMs?: number
   maxRunMs?: number
 }) {
-  const { baseUrl, getToken, fetchImpl, pollIntervalMs = POLL_INTERVAL_MS, maxRunMs = MAX_RUN_MS } = options
+  const { baseUrl, getToken, fetchImpl, firstPollMs = FIRST_POLL_MS, pollIntervalMs = POLL_INTERVAL_MS, maxRunMs = MAX_RUN_MS } = options
   const input = classifyIntakePhotosInputSchema.safeParse(options.input)
   if (!input.success || input.data.garments.some(garment => !isProjectFirebaseStorageUrl(garment.imageUrl, options.projectId))) {
     throw new AiGatewayError('INVALID_INPUT', 'Invalid intake garments')
@@ -51,8 +53,8 @@ export async function classifyIntakePhotos(options: EndpointOptions & {
     }))
     if (!started.success) throw new AiGatewayError('INVALID_RESPONSE', 'AI gateway did not return a run ID')
     const path = `/tasks/runs/${encodeURIComponent(started.data.runId)}`
-    while (true) {
-      await delay(pollIntervalMs, signal)
+    for (let attempt = 0; ; attempt++) {
+      await delay(attempt === 0 ? firstPollMs : pollIntervalMs, signal)
       const run = classifyIntakePhotosRunSchema.safeParse(await callAiGatewayEndpoint({ ...endpoint, method: 'GET', path }))
       if (!run.success) throw new AiGatewayError('INVALID_RESPONSE', 'AI gateway returned an invalid intake run')
       if (run.data.status === 'done') return run.data.results
