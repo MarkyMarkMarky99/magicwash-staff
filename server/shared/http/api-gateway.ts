@@ -42,7 +42,7 @@ export class ApiGateway {
     }
     const secretary = ownerId === undefined ? undefined : await resolveSecretary(ownerId)
     if (secretary) authorizeSecretary(toApiRequest(req, segments, secretary), segments, secretary.onBehalfOf)
-    if (segments.length === 0 || segments.length > 3) {
+    if (segments.length === 0 || segments.length > 4) {
       throw ApiError.notFound('Route not found')
     }
 
@@ -87,14 +87,20 @@ export class ApiGateway {
       return internalErrorResult()
     }
 
-    const handler = segments.length === 3
-      ? routes.nestedItem?.path === segments[1] ? routes.nestedItem.handler : undefined
-      : segments.length === 1 ? routes.collection : routes.item
+    const actionName = segments[2]
+    const actions = routes.itemActions
+    const action = actionName && actions && Object.hasOwn(actions, actionName) ? actions[actionName] : undefined
+    const handler = action
+      ? segments.length === 4 ? action.item : action.collection
+      : segments.length === 3 && routes.nestedItem?.path === segments[1] ? routes.nestedItem.handler
+        : segments.length === 1 ? routes.collection : segments.length === 2 ? routes.item : undefined
     if (!handler) {
       throw ApiError.notFound('Route not found')
     }
 
-    return handler.handleRequest(toApiRequest(req, segments, staff, identity?.email))
+    const request = toApiRequest(req, segments, staff, identity?.email)
+    if (action) request.params = { id: segments[1]!, ...(segments[3] ? { actionId: segments[3] } : {}) }
+    return handler.handleRequest(request)
   }
 }
 

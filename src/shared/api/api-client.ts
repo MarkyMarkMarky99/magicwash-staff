@@ -30,6 +30,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly details?: unknown,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -50,6 +51,7 @@ interface GetListOptions<TQuery extends z.ZodTypeAny, TItem = unknown> {
 
 interface GetOptions<T> {
   onFresh?: (value: T) => void
+  requireFresh?: boolean
 }
 
 export async function apiGetList<TItem, TQuery extends z.ZodTypeAny = z.ZodTypeAny>(
@@ -68,7 +70,8 @@ export async function apiGetList<TItem, TQuery extends z.ZodTypeAny = z.ZodTypeA
 }
 
 export async function apiGet<T>(path: string, options: GetOptions<T> = {}): Promise<T> {
-  return read(path, (body: { data: T }) => body.data, options.onFresh)
+  const unwrap = (body: { data: T }) => body.data
+  return options.requireFresh ? fetchFresh(path, unwrap) : read(path, unwrap, options.onFresh)
 }
 
 /**
@@ -138,6 +141,12 @@ export async function apiPost<TResponse, TRequest extends z.ZodTypeAny = z.ZodTy
   return apiWrite<TResponse, TRequest>(path, 'POST', options)
 }
 
+export async function apiDelete<TResponse>(path: string): Promise<TResponse> {
+  const response = await authFetch(path, { method: 'DELETE' })
+  if (!response.ok) throw await toApiError(response)
+  return ((await response.json()) as { data: TResponse }).data
+}
+
 export async function apiPatch<TResponse, TRequest extends z.ZodTypeAny = z.ZodTypeAny>(
   path: string,
   options: WriteOptions<TRequest, TResponse>,
@@ -179,7 +188,7 @@ async function toApiError(response: Response): Promise<ApiError> {
   try {
     const parsed = apiErrorResponseSchema.safeParse(await response.json())
     if (parsed.success) {
-      return new ApiError(parsed.data.error.message, response.status, parsed.data.error.code)
+      return new ApiError(parsed.data.error.message, response.status, parsed.data.error.code, parsed.data.error.details)
     }
   } catch {
     // Body was not JSON or not an error envelope.

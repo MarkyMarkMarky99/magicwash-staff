@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { listLaundryPhotos, listLaundryPhotoTagIds } from '@/data/laundry-photos/laundry-photo.service'
+import { listIntakeLaundryPhotos, listLaundryPhotos, listLaundryPhotoTagIds } from '@/data/laundry-photos/laundry-photo.service'
 import { invalidate, readCache, writeCache } from '@/shared/api/response-cache'
 
 test('duplicate lookup includes every order page and rows without an image URL', async () => {
@@ -16,7 +16,7 @@ test('duplicate lookup includes every order page and rows without an image URL',
     pages.push(page)
     const data = page === 1
       ? Array.from({ length: 500 }, (_, index) => ({ itemId: index === 0 ? 18806075 : index === 1 ? 9305753 : null, imageUrl: null }))
-      : [{ itemId: '87654321', imageUrl: 'https://example.com/photo.jpg' }]
+      : [{ itemId: '87654321', imageUrl: 'https://example.com/photo.jpg' }, { itemId: '12345678', deletedAt: '2026-12-02 09:03:04' }]
     return new Response(JSON.stringify({
       success: true,
       data,
@@ -33,6 +33,27 @@ test('duplicate lookup includes every order page and rows without an image URL',
     assert.deepEqual(pages, [1, 2])
     assert.deepEqual(tags, new Set(['18806075', '09305753', '87654321']))
     assert.deepEqual(readCache<string[]>(otherOrderUrl)?.value, ['preserved'])
+  } finally {
+    invalidate()
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('intake reopens the latest live photos and preserves legacy numeric tags', async () => {
+  const originalFetch = globalThis.fetch
+  const imageUrl = 'https://example.test/photo.jpg'
+  globalThis.fetch = async () => Response.json({
+    success: true,
+    data: [
+      { laundryPhotoId: 'live', itemId: 1234, imageUrl },
+      { laundryPhotoId: 'deleted', itemId: 'ABCD1234', imageUrl, deletedAt: '2026-12-02 09:03:04' },
+    ],
+    meta: { pagination: { page: 1, perPage: 500, total: 2, totalPages: 1 } },
+  })
+  try {
+    writeCache('/api/laundry-photos?orderId=resume&page=1&perPage=500&sortBy=createdAt&sortOrder=asc', ['stale'])
+    assert.deepEqual(await listIntakeLaundryPhotos('resume'), [{ photoId: 'live', tag: '00001234', imageUrl }])
+    assert.deepEqual((await listLaundryPhotos('resume')).map(photo => photo.id), ['live'])
   } finally {
     invalidate()
     globalThis.fetch = originalFetch

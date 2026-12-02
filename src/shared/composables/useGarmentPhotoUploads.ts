@@ -59,9 +59,13 @@ export function useGarmentPhotoUploads() {
     delete uploads[id]
   }
 
+  function retain(id: string): void {
+    entries.delete(id)
+  }
+
   function discardAll(): void {
     for (const id of [...entries.keys()]) remove(id)
   }
 
-  return { uploads, start, retry, remove, forget, discardAll }
+  return { uploads, start, retry, remove, forget, retain, discardAll }
 }

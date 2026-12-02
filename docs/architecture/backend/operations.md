@@ -140,14 +140,6 @@ When a newly created garment has null itemId, the service awaits a best-effort
 and a 15-second timeout. Any 2xx sets `aiTriggered` true. Missing configuration or trigger failure
 returns false and never fails registration. No secret is logged.
 
-The staff-authenticated `POST /api/order-intakes` validates registered garment ownership, item types,
-unique tags and Firebase image URLs before writing. It batches chosen types, a PENDING OrderForm,
-OrderItemForms, OrderGarments and DOCUMENT/BELONGING OrderImages, then provisions tickets and
-Tagging scores from memory before approving through the OrderForm repository. It shares ticket
-provisioning with work-order approval, which prefers live OrderGarments and falls back to
-LaundryPhotos. See [Intake Order plan](../../plans/order-intake-flow.md) for the call budget and
-partial-failure policy, and [Intake form](../../features/orders/order-intake-form.md) for client behavior.
-
 The staff-authenticated `order-garments` module exposes collection GET/POST and item GET/PATCH
 at `/api/order-garments`, bound to tab `OrderGarments` in `LAUNDRY_ITEMS_SPREADSHEET_ID`.
 API fields use camelCase. The server generates the row id using the order-items short-id generator;
@@ -210,7 +202,7 @@ invoices, appointments, packages }` or 404 for a missing customer. Customer and 
 projections preserve React GViz scalar/date formats; appointments include every matching
 row. Packages port CustomerPackageViewBuild.js, including transaction JSON, running credits,
 and status computed at request time. The gateway supports an explicitly registered nested
-item path for this route; other three-segment paths return 404.
+item path for this route. Other three-segment portal paths return 404.
 
 The module reads each whole source sheet once through unauthenticated GViz, selecting only
 required columns derived from database contract key order. All needed sheets load in parallel.
@@ -465,9 +457,41 @@ edit, delete, or session list operations.
 
 The freeze returns HTTP 409 with `STOCK_TAKE_ACTIVE` on job-ticket advance, start-order,
 complete-order, reopen and PATCH, packaging confirm, bag-item POST, WEIGHT image POST, laundry-photo
-POST, PATCH and reassign, work-order POST and PATCH, intake POST, and order-garment POST and PATCH.
+POST, PATCH and reassign, work-order POST and PATCH, all intake writes, and order-garment POST and PATCH.
 Packing confirm also covers its own bag images. See the [stock-take design](../../plans/stock-take.md)
 for review, preflight, and operational boundaries.
+
+## Order intake routes
+
+The gateway registers all five routes on the existing Vercel catch-all function. Every request
+requires an active staff session. Audit actors come from the session, and the stock-take freeze
+applies to these writes. Header fields are `receivedDate` and `dueDate` (`yyyy-MM-dd`),
+`serviceType`, optional `note` and optional `orderName`. The garment shape is
+`{ tag, imageUrl }`, with an eight-character base62 tag and an HTTPS download URL for this
+Firebase project's Storage bucket.
+
+| Request | Body | Success response data |
+| --- | --- | --- |
+| `POST /api/order-intakes` | Header fields, `customerId`, `garment` | 201 `{ orderId, photoId }` |
+| `POST /api/order-intakes/:orderId/garments` | `{ tag, imageUrl }` | 201 `{ photoId }` |
+| `DELETE /api/order-intakes/:orderId/garments/:photoId` | Empty | 200 `{ photoId }` |
+| `POST /api/order-intakes/:orderId/approve` | Header fields, `items: [{ itemId, tags }]`, `images: [{ imageType, imageUrl }]` | 200 `{ orderId, status, ticketsCreated, failed }` |
+| `POST /api/order-intakes/:orderId/cancel` | Empty or `{}` | 200 `{ orderId, status: "CANCELLED" }` |
+
+Start appends a PENDING header then a LaundryPhotos row. If the header exists and the first
+photo save cannot be confirmed, the error includes `details.orderId` for photo retry.
+The other four routes require PENDING (409 otherwise, 404 for an unknown order).
+Adding a tag already on a live photo returns 409. The photo delete stamps `deleted_at`
+and `deleted_by`; cancellation retains photos. Approval accepts DOCUMENT and BELONGING
+images and requires active items with every live photo tag assigned exactly once (400 on
+invalid coverage). It writes the header, batches lines, batch-links photos, and appends images
+before calling the work-order approval service with the saved lines and photos. An OrderImages
+failure still allows approval. See the reported status and failed stages to recover from a
+partial write. An order with existing item lines is finished from order detail.
+
+The pending-order and tag checks use fresh Sheets reads. Writes across sheets are sequential,
+and Sheets cannot enforce atomic uniqueness across Vercel instances. See the
+[Intake form](../../features/orders/order-intake-form.md) for the staff workflow.
 
 ## Backend verification
 

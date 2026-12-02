@@ -41,6 +41,11 @@ useScannerGunInput(garmentScan.scan, garmentScan.enabled)
 const { pendingCount } = storeToRefs(appointmentStore)
 const route = useRoute()
 const router = useRouter()
+const pageKey = computed(() => {
+  if (route.name === 'direct-chat') return `dm:${route.params.conversationId}:${authStore.staff?.staffId ?? 'signed-out'}`
+  if (route.name === 'order-create-intake' || route.name === 'order-continue-intake') return route.path
+  return undefined
+})
 const { isOpen: drawerOpen, close: closeDrawer } = useNavDrawer()
 const appShell = ref<HTMLElement | null>(null)
 const isPublicRoute = computed(() => route.meta.public === true)
@@ -222,7 +227,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <KeepAlive
         :exclude="['WashQueuePage', 'CreateAppointmentPage', 'RescheduleAppointmentPage', 'InvoiceCreatePage', 'InvoicePaymentFormPage', 'InvoicePaymentReviewPage', 'CustomerFormPage', 'CustomerPackageCreatePage', 'PriceListFormPage', 'PriceListItemCreatePage', 'PackageFormPage', 'IssueReportFormPage', 'OrderCreatePage', 'CorporateOrderPage', 'OrderIntakePage', 'LaundryItemRegisterPage', 'LaundryItemDetailPage', 'StaffFormPage', 'AgentChatPage', 'TeamAgentChatRoute', 'DirectChatPage']"
       >
-        <component :is="Component" :key="route.name === 'direct-chat' ? `dm:${route.params.conversationId}:${authStore.staff?.staffId ?? 'signed-out'}` : undefined" />
+        <component :is="Component" :key="pageKey" />
       </KeepAlive>
       </RouterView>
       <AgentFloatingBubble

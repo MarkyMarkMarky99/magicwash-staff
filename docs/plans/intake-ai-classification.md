@@ -1,6 +1,6 @@
 # Plan — one-page Intake Order with AI grouping
 
-Status: **agreed with the owner**, 2026-12-02. Not started.
+Status: **webapp-vue backend and page wiring implemented**, following the 2026-12-02 owner agreement. Live verification and the separate MagicwashAI implementation remain outside this worktree.
 
 ## Why
 
@@ -76,13 +76,12 @@ Backend:
 
 - **Start / add garment** — creates the `PENDING` header on the first garment, then appends one
   `LaundryPhotos` row per garment. Checks: tag format, tag not already live in this order, Firebase
-  Storage URL. Exact routes decided at implementation (extend `/api/order-intakes` or reuse
-  `/api/work-orders` + `/api/laundry-photos`).
+  Storage URL. The routes are registered under `/api/order-intakes`.
 - **Remove garment** — soft-delete the `LaundryPhotos` row of a `PENDING` order.
-- **Create Order** (`POST /api/order-intakes/:orderId/submit` or equivalent): body = header fields +
-  `items: [{ itemId, tags }]`. Every live photo tag of the order must appear exactly once. Writes
-  `OrderItemForms`, sets `orderitem_id` on the photos (batch), updates the header, then runs the
-  existing approve path to `APPROVED`. Same partial-failure reporting as today's intake result.
+- **Approve** (`POST /api/order-intakes/:orderId/approve`): body = header fields +
+  `items: [{ itemId, tags }]` and `images`. Every live photo tag of the order must appear exactly
+  once. Updates the header, writes `OrderItemForms`, batch-links `orderitem_id` on the photos,
+  and saves document and belonging images before the existing approve path sets `APPROVED`.
 - **Discard** — `PENDING` → `CANCELLED`.
 - The intake path stops writing `OrderGarments` and `LaundryItems` and drops the registered /
   ownership / type checks.

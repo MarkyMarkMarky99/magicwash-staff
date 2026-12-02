@@ -29,8 +29,8 @@ export function listWorkOrders(
   return apiGetList<WorkOrderListDto>(WORK_ORDERS_ENDPOINT, { query, querySchema: workOrderListQuerySchema, onFresh })
 }
 
-export function getWorkOrder(orderId: string): Promise<WorkOrderDetailDto> {
-  return apiGet<WorkOrderDetailDto>(`${WORK_ORDERS_ENDPOINT}/${encodeURIComponent(orderId)}`)
+export function getWorkOrder(orderId: string, options?: { requireFresh: boolean }): Promise<WorkOrderDetailDto> {
+  return apiGet<WorkOrderDetailDto>(`${WORK_ORDERS_ENDPOINT}/${encodeURIComponent(orderId)}`, options)
 }
 
 export async function updateWorkOrder(orderId: string, payload: WorkOrderUpdatePayload): Promise<WorkOrderUpdateDto> {

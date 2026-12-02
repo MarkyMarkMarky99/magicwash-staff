@@ -1,9 +1,14 @@
-import type { IntakeAiGarment, IntakeAiResult } from '@/features/orders/utils/order-intake-ai'
+import { classifyIntakePhotos } from '@shared/ai-gateway/tasks/classify-intake-photos'
+import { aiGatewayBaseUrl, aiGatewayToken } from '@/shared/ai-gateway/ai-gateway.config'
+import { auth } from '@/firebase'
+import type { IntakeAiGarment } from '@/features/orders/utils/order-intake-ai'
 
-const MOCK_DELAY_MS = 4000
-
-// Temporary mock: waits, then leaves every garment Uncategorized until the MagicwashAI task is connected.
-export async function classifyIntakeGarments(garments: readonly IntakeAiGarment[]): Promise<IntakeAiResult[]> {
-  await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))
-  return garments.map((garment) => ({ tag: garment.tag, itemId: null }))
+export function classifyIntakeGarments(garments: readonly IntakeAiGarment[], signal: AbortSignal) {
+  return classifyIntakePhotos({
+    baseUrl: aiGatewayBaseUrl() ?? '',
+    getToken: aiGatewayToken,
+    projectId: auth.app.options.projectId ?? '',
+    input: { garments: [...garments] },
+    signal,
+  })
 }

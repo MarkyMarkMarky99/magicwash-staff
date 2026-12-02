@@ -128,6 +128,25 @@ assert.deepEqual(successful.appendCalls[0]?.map((row) => row.photo_evidence_url)
 ])
 assert.ok(successful.appendCalls[0]?.every((row) => row.department !== 'Washing' || row.laundry_item_id !== 'tag-1'))
 
+const freshlySaved = createService()
+const freshResult = await freshlySaved.service.update('order-1', { status: 'APPROVED', updatedBy: 'staff-2' }, {
+  approvalRows: {
+    orderName: 'Walk-in',
+    photos: [
+      { item_id: '00001234', orderitem_id: 'fresh-line', created_by: 'tagger-1', image_url: 'https://example.test/new.jpg' },
+    ],
+    lines: [{ id: 'fresh-line', order_id: 'order-1', service_type: 'IRON', special_instructions: 'Delicate' }],
+  },
+})
+assert.equal(freshResult.status, 'APPROVED')
+assert.equal(freshResult.ticketProvisioning.ticketsCreated, 3)
+assert.deepEqual(freshlySaved.appendCalls[0]?.map(row => [row.laundry_item_id, row.department, row.photo_evidence_url]), [
+  ['00001234', 'Tagging', 'https://example.test/new.jpg'],
+  ['00001234', 'Ironing', 'https://example.test/new.jpg'],
+  ['00001234', 'Packaging', 'https://example.test/new.jpg'],
+])
+assert.equal(freshlySaved.scoreCalls[0]?.length, 1)
+
 for (const [error, certainty] of [
   [new WriteRejectedError('APPEND', 'rejected'), 'rejected'],
   [new WriteTransportError('APPEND', 'network'), 'unknown'],

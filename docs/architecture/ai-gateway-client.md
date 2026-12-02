@@ -62,3 +62,14 @@ Secretary enable/disable remains in the staff service.
 The direct-chat store owns only the inbox and one open thread, session/generation guards, retry
 payloads, polling and revocable image URLs. See [Direct chat](../features/agents/direct-chat.md)
 for exact UI/store/service APIs and verification commands. The visible DM page is currently a stub.
+
+## Intake photo classification
+
+`shared/ai-gateway/tasks/classify-intake-photos.ts` submits
+`POST /tasks/classify-intake-photos` with `{ input: { garments: [{ tag, imageUrl }] } }`.
+It sends one to 300 unique tags with Firebase Storage URLs from the configured project.
+The gateway responds 202 with `{ runId }`. The client polls `GET /tasks/runs/:runId` every
+five seconds until `done` or `failed`, or stops after ten minutes. A done response contains
+`results: [{ tag, itemId }]`, where `itemId` may be null. Both requests use the staff
+browser's Firebase ID token. Leaving the intake page cancels local polling. The intake
+page merges suggestions and preserves manual assignments. See [Intake Order](../features/orders/order-intake-form.md).

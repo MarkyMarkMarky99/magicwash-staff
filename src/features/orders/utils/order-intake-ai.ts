@@ -1,25 +1,16 @@
+import type { z } from 'zod'
+import type { classifyIntakePhotosInputSchema, classifyIntakePhotosResultSchema } from '@contracts/ai-gateway/classify-intake-photos-api.schema'
 import type { GarmentUpload } from '@/shared/composables/useGarmentPhotoUploads'
 import { garmentImageUrl, type OrderIntakeGarment } from '@/features/orders/utils/order-intake-draft'
 
-export interface IntakeAiGarment {
-  tag: string
-  imageUrl: string
-}
-
-export interface IntakeAiResult {
-  tag: string
-  itemId: string | null
-}
+export type IntakeAiGarment = z.infer<typeof classifyIntakePhotosInputSchema>['garments'][number]
+export type IntakeAiResult = z.infer<typeof classifyIntakePhotosResultSchema>
 
 export function garmentsToAnalyse(garments: readonly OrderIntakeGarment[], uploads: Readonly<Record<string, GarmentUpload>>): IntakeAiGarment[] {
   return garments.flatMap((garment) => {
     const imageUrl = garmentImageUrl(garment, uploads)
     return garment.itemId === null && !garment.analysed && imageUrl ? [{ tag: garment.tag, imageUrl }] : []
   })
-}
-
-export function allGarmentUploadsDone(garments: readonly OrderIntakeGarment[], uploads: Readonly<Record<string, GarmentUpload>>): boolean {
-  return garments.every((garment) => uploads[garment.id]?.status === 'done')
 }
 
 export function applyIntakeAiResults(garments: readonly OrderIntakeGarment[], sentTags: readonly string[], results: readonly IntakeAiResult[]): void {

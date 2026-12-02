@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { laundryTagIdSchema } from '@contracts/laundry-tag-prints/laundry-tag-print.schema'
 import {
   MAX_LAUNDRY_PHOTOS_PER_PAGE,
   laundryPhotoCreateSchema,
@@ -27,13 +28,30 @@ export interface GalleryPhoto {
 
 const LAUNDRY_PHOTOS_ENDPOINT = '/api/laundry-photos'
 
-function normalizePhotos<T extends { orderItemId: string | null; imageUrl: string | null; notes: string | null }>(
-  photos: T[],
-  getId: (photo: T) => string,
-): GalleryPhoto[] {
+export async function listIntakeLaundryPhotos(orderId: string) {
+  const photos: { photoId: string, tag: string, imageUrl: string }[] = []
+  for (let page = 1; ; page += 1) {
+    const { items } = await apiGetList<LaundryPhotoDto>(LAUNDRY_PHOTOS_ENDPOINT, {
+      query: { orderId, page },
+      querySchema: laundryPhotoListQuerySchema,
+      requireFresh: true,
+    })
+    for (const row of items) {
+      if (row.deletedAt) continue
+      const tag = laundryTagIdSchema.safeParse(normalizeGarmentTagId(row.itemId))
+      if (!tag.success || !row.imageUrl || !row.laundryPhotoId) {
+        throw new Error('This order contains a photo with a missing tag, URL or ID. Open order detail to review it.')
+      }
+      photos.push({ photoId: row.laundryPhotoId, tag: tag.data, imageUrl: row.imageUrl })
+    }
+    if (items.length < MAX_LAUNDRY_PHOTOS_PER_PAGE) return photos
+  }
+}
+
+function normalizePhotos(photos: LaundryPhotoDto[]): GalleryPhoto[] {
   return photos.flatMap(photo => (
-    photo.imageUrl
-      ? [{ id: getId(photo), orderItemId: photo.orderItemId, imageUrl: photo.imageUrl, notes: photo.notes }]
+    photo.imageUrl && !photo.deletedAt
+      ? [{ id: photo.laundryPhotoId, orderItemId: photo.orderItemId, imageUrl: photo.imageUrl, notes: photo.notes }]
       : []
   ))
 }
@@ -47,16 +65,17 @@ export async function listLaundryPhotos(
     querySchema: laundryPhotoListQuerySchema,
     onFresh: onFresh
       ? ({ items: freshItems }) => onFresh(
-          normalizePhotos(freshItems, photo => photo.laundryPhotoId),
+          normalizePhotos(freshItems),
         )
       : undefined,
   })
-  return normalizePhotos(items, photo => photo.laundryPhotoId)
+  return normalizePhotos(items)
 }
 
 function tagIdsFromPhotos(photos: LaundryPhotoDto[]): Set<string> {
   const tagIds = new Set<string>()
   for (const photo of photos) {
+    if (photo.deletedAt) continue
     const tagId = normalizeGarmentTagId(photo.itemId)
     if (tagId !== null) tagIds.add(tagId)
   }
@@ -89,7 +108,7 @@ export interface LaundryPhotoItemLink {
 function itemLinksFromPhotos(photos: LaundryPhotoDto[]): LaundryPhotoItemLink[] {
   return photos.flatMap(photo => {
     const itemId = normalizeGarmentTagId(photo.itemId)
-    return itemId !== null && photo.orderItemId ? [{ itemId, orderItemId: photo.orderItemId }] : []
+    return itemId !== null && photo.orderItemId && !photo.deletedAt ? [{ itemId, orderItemId: photo.orderItemId }] : []
   })
 }
 

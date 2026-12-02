@@ -47,6 +47,13 @@ test('all ticket, bag, membership, intake, and work-order writers are frozen in 
     ['order-garments', 'POST'],
     ['order-garments', 'PATCH', 'garment'],
   ] as Array<[string, string, string?]>
+  const intake = await resolveRoute('order-intakes')
+  const intakeActions = [
+    ['POST', intake.itemActions!.garments!.collection],
+    ['DELETE', intake.itemActions!.garments!.item!],
+    ['POST', intake.itemActions!.approve!.collection],
+    ['POST', intake.itemActions!.cancel!.collection],
+  ] as const
   try {
     for (const status of ['OPEN', 'CLOSED'] as const) {
       repository.readFresh = async () => {
@@ -60,10 +67,15 @@ test('all ticket, bag, membership, intake, and work-order writers are frozen in 
         assert.equal(response.status, 409, [module, method, action].join(' '))
         assert.equal((response.body as { error: { code: string } }).error.code, 'STOCK_TAKE_ACTIVE')
       }
+      for (const [method, handler] of intakeActions) {
+        const response = await handler.handleRequest({ ...request(method, 'order', admin), params: { id: 'order', actionId: 'photo' } })
+        assert.equal(response.status, 409)
+        assert.equal((response.body as { error: { code: string } }).error.code, 'STOCK_TAKE_ACTIVE')
+      }
     }
     const images = await resolveRoute('order-images')
     assert.equal((await images.collection.handleRequest(request('POST', undefined, admin, { imageType: 'DOCUMENT' }))).status, 422)
-    assert.equal(reads, 2 * routes.length)
+    assert.equal(reads, 2 * (routes.length + intakeActions.length))
     repository.readFresh = async () => [{ id: 'ST-1', status: 'APPLIED' }]
     const bagItems = await resolveRoute('bag-items')
     assert.equal((await bagItems.collection.handleRequest(request('POST', undefined, admin, {}))).status, 422)

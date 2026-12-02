@@ -1,124 +1,232 @@
 import { z } from 'zod'
-import { orderIntakeCreateSchema, type orderIntakeCreateResponseSchema } from '../../../contracts/order-intakes/order-intake-api.schema.js'
+import {
+  orderIntakeApproveSchema, orderIntakeCreateSchema, orderIntakeEmptyBodySchema,
+  orderIntakeGarmentSchema, orderIntakeIdSchema, type orderIntakeApproveResponseSchema,
+} from '../../../contracts/order-intakes/order-intake-api.schema.js'
+import { isProjectFirebaseStorageUrl } from '../../../shared/utils/firebase-storage-url.js'
+import { normalizeGarmentTagId } from '../../../shared/utils/garment-tag-id.js'
 import type { itemsRowSchema } from '../../sheets/Items/Items.db-contract.js'
-import type { laundryItemsRowSchema } from '../../sheets/LaundryItems/LaundryItems.db-contract.js'
+import type { laundryPhotosRowSchema } from '../../sheets/LaundryPhotos/LaundryPhotos.db-contract.js'
 import type { orderFormRowSchema } from '../../sheets/OrderForm/OrderForm.db-contract.js'
 import type { orderItemFormsRowSchema } from '../../sheets/OrderItemForms/OrderItemForms.db-contract.js'
-import type { orderGarmentsRowSchema } from '../../sheets/OrderGarments/OrderGarments.db-contract.js'
 import type { orderImagesRowSchema } from '../../sheets/OrderImages/OrderImages.db-contract.js'
 import type { SheetRepositoryContract, SheetBatchUpdateContract } from '../../shared/repositories/sheet-repository.contract.js'
-import type { StaffMember } from '../../shared/auth/staff-list.js'
 import { ApiError } from '../../shared/http/api-error.js'
 import { parseOrThrow } from '../../shared/http/validate.js'
 import { formatBangkokTimestamp } from '../../shared/utils/bangkok-timestamp.js'
-import { createOrderId, toOrderHeaderRow, toOrderItemRow, type JobTicketProvisioningRepository, type WorkTransactionWriter } from '../work-orders/work-order.service.js'
+import { createOrderId, toOrderHeaderRow, toOrderItemRow, type WorkOrderService } from '../work-orders/work-order.service.js'
 import { createOrderItemId } from '../order-items/order-item.module.js'
-import { provisionOrderTickets } from '../work-orders/provision-order-tickets.js'
-import { readWorkRates, type WorkRateReader } from '../work-orders/work-rate-lookup.js'
+import { createLaundryPhotoId } from '../laundry-photos/laundry-photo.module.js'
 
-type LaundryItemRow = z.infer<typeof laundryItemsRowSchema>
-type BatchWriter<Row extends object> = Pick<SheetRepositoryContract<Row>, 'batchAppend'>
+type PhotoRow = z.infer<typeof laundryPhotosRowSchema>
+type OrderRow = z.infer<typeof orderFormRowSchema>
+type LineRow = z.infer<typeof orderItemFormsRowSchema>
+type ApproveResult = z.infer<typeof orderIntakeApproveResponseSchema>
 
 export interface OrderIntakeDependencies {
   items: Pick<SheetRepositoryContract<z.infer<typeof itemsRowSchema>>, 'read'>
-  laundryItems: Pick<SheetRepositoryContract<LaundryItemRow>, 'read'> & SheetBatchUpdateContract<LaundryItemRow>
-  findTags: (tags: string[]) => Promise<Array<Partial<LaundryItemRow>>>
-  orders: BatchWriter<z.infer<typeof orderFormRowSchema>> & Pick<SheetRepositoryContract<z.infer<typeof orderFormRowSchema>>, 'update'>
-  lines: BatchWriter<z.infer<typeof orderItemFormsRowSchema>>
-  garments: BatchWriter<z.infer<typeof orderGarmentsRowSchema>>
-  images: BatchWriter<z.infer<typeof orderImagesRowSchema>>
-  jobTickets: Pick<JobTicketProvisioningRepository, 'batchAppend'>
-  workTransactions: WorkTransactionWriter
-  workRates: () => WorkRateReader
-  staff: () => Promise<Map<string, StaffMember>>
+  orders: Pick<SheetRepositoryContract<OrderRow>, 'append' | 'update'> & {
+    find(id: string): Promise<Partial<OrderRow> | undefined>
+  }
+  photos: Pick<SheetRepositoryContract<PhotoRow>, 'append' | 'update'> & SheetBatchUpdateContract<PhotoRow> & {
+    list(orderId: string): Promise<Partial<PhotoRow>[]>
+  }
+  lines: Pick<SheetRepositoryContract<LineRow>, 'batchAppend'> & {
+    list(orderId: string): Promise<Partial<LineRow>[]>
+  }
+  images: Pick<SheetRepositoryContract<z.infer<typeof orderImagesRowSchema>>, 'batchAppend'>
+  updateStatus: WorkOrderService['update']
+  projectId: () => string
   now: () => Date
 }
 
 export class OrderIntakeService {
+  private readonly writingOrders = new Set<string>()
+
   constructor(private readonly dependencies: OrderIntakeDependencies) {}
 
-  async create(payload: unknown, actor: unknown): Promise<z.infer<typeof orderIntakeCreateResponseSchema>> {
+  async create(payload: unknown, actor: unknown) {
     const data = parseOrThrow(orderIntakeCreateSchema, payload)
-    const staffId = parseOrThrow(z.string().trim().min(1), actor)
-    const deps = this.dependencies
-    const items = await deps.items.read()
-    const itemIds = new Set(items.map(item => item.id))
-    const itemNames = new Map(items.map(item => [item.id, item.display_name_th ?? null]))
-    const unknownItems = data.items.filter(item => !itemIds.has(item.itemId)).map(item => item.itemId)
-    if (unknownItems.length > 0) throw ApiError.badRequest(`Unknown items: ${unknownItems.join(', ')}`)
-    const registered = (await deps.laundryItems.read({ where: { customer_id: data.customerId } })).filter(row => !row.deleted_at)
-    const byTag = new Map(registered.map(row => [row.id, row]))
-    const tags = data.items.flatMap(item => item.tags)
-    const missingTags = tags.filter(tag => !byTag.has(tag))
-    if (missingTags.length > 0) {
-      const otherGarments = (await deps.findTags(missingTags)).filter(row => !row.deleted_at)
-      const conflictingTags = missingTags.filter(tag => otherGarments.some(row => row.id === tag && row.customer_id !== data.customerId))
-      if (conflictingTags.length > 0) throw ApiError.conflict(`Tags belong to another customer: ${conflictingTags.join(', ')}`, { conflictingTags })
-      const unregisteredTags = missingTags.filter(tag => !otherGarments.some(row => row.id === tag))
-      if (unregisteredTags.length > 0) throw ApiError.badRequest(`Unregistered tags: ${unregisteredTags.join(', ')}`, { unregisteredTags })
-      for (const row of otherGarments) byTag.set(row.id, row)
-    }
-    const typeMismatchTags = data.items.flatMap(item => item.tags.filter(tag => {
-      const registeredType = byTag.get(tag)?.item_id
-      return registeredType != null && registeredType !== '' && registeredType !== item.itemId
-    }))
-    if (typeMismatchTags.length > 0) throw ApiError.badRequest(`Registered type differs for tags: ${typeMismatchTags.join(', ')}`, { typeMismatchTags })
-    for (const image of data.images) {
-      let url: URL
-      try { url = new URL(image.imageUrl) } catch { throw ApiError.badRequest('Invalid image URL') }
-      if (url.protocol !== 'https:' || url.host !== 'firebasestorage.googleapis.com') throw ApiError.badRequest('Image URL must use https://firebasestorage.googleapis.com')
-    }
-    const [rates, staff] = await Promise.all([
-      readWorkRates(deps.workRates),
-      deps.staff().catch(error => {
-        console.error('Failed to read staff list for Tagging', error)
-        return new Map<string, StaffMember>()
-      }),
-    ])
-    const typeUpdates = data.items.flatMap(item => item.tags.filter(tag => !byTag.get(tag)?.item_id).map(tag => ({
-      keyValue: tag, patch: { item_id: item.itemId, updated_by: staffId },
-    })))
-    if (typeUpdates.length > 0) await deps.laundryItems.updateMany(typeUpdates)
+    const staffId = parseOrThrow(orderIntakeIdSchema, actor)
+    this.requireStorageUrl(data.garment.imageUrl)
     const orderId = createOrderId()
-    const orderData = {
-      ...data, createdBy: staffId, quantity: tags.length, orderDescription: null,
-      items: data.items.map(item => ({ itemId: item.itemId, quantity: item.tags.length, price: null, description: itemNames.get(item.itemId) ?? null, specialInstructions: null })),
-    }
-    const header = toOrderHeaderRow(orderData, orderId)
-    const lines = orderData.items.map(item => ({ ...toOrderItemRow(item, orderId, orderData), id: createOrderItemId() }))
-    const timestamp = formatBangkokTimestamp(deps.now())
-    const garments = data.items.flatMap((item, index) => item.tags.map(tag => ({
-      id: createOrderItemId(), order_id: orderId, laundry_item_id: tag, orderitem_id: lines[index]!.id,
-      status: 'RECEIVED' as const, notes: null, created_at: timestamp, created_by: staffId,
-      updated_at: null, updated_by: null, deleted_at: null, deleted_by: null,
-    })))
-    await deps.orders.batchAppend([header])
-    try { await deps.lines.batchAppend(lines) } catch { return { orderId, status: 'PENDING', ticketsCreated: 0, failed: ['OrderItemForms', 'OrderGarments'] } }
-    try { await deps.garments.batchAppend(garments) } catch { return { orderId, status: 'PENDING', ticketsCreated: 0, failed: ['OrderGarments'] } }
-    const failed: string[] = []
-    if (data.images.length > 0) {
-      try {
-        await deps.images.batchAppend(data.images.map(image => ({
-          id: createOrderItemId(), customer_id: data.customerId, delivery_id: null, order_id: orderId,
-          image_type: image.imageType, image_path: image.imageUrl, notes: null, quantity: null, created_by: staffId,
-        })))
-      } catch { failed.push('OrderImages') }
-    }
-    const result = await provisionOrderTickets({
-      order: { orderId, customerId: data.customerId, orderName: data.orderName, dueDate: data.dueDate, notes: data.note, createdBy: staffId, completedAt: timestamp },
-      lines, garments: garments.map(garment => ({
-        laundryItemId: garment.laundry_item_id, taggedBy: staffId, serviceType: data.serviceType,
-        specialInstructions: null, photoEvidenceUrl: byTag.get(garment.laundry_item_id)?.image_url ?? null,
-      })),
-      existingTickets: [], rates, staff, actor: staffId, jobTickets: deps.jobTickets, workTransactions: deps.workTransactions,
-    })
-    if (result.failure) return { orderId, status: 'PENDING', ticketsCreated: 0, failed: [...failed, 'JobTickets'] }
-    if (result.scoreFailed > 0) failed.push('WorkTransactions')
+    const photoId = createLaundryPhotoId()
+    const header = toOrderHeaderRow({
+      ...data, createdBy: staffId, quantity: null, orderName: data.orderName ?? null,
+      note: data.note ?? null, orderDescription: null, items: [],
+    }, orderId)
     try {
-      await deps.orders.update(orderId, { status: 'APPROVED', updated_by: staffId })
-    } catch {
-      return { orderId, status: 'PENDING', ticketsCreated: result.ticketsCreated, failed: [...failed, 'OrderForm status'] }
+      await this.dependencies.orders.append(header)
+    } catch (error) {
+      const order = await this.dependencies.orders.find(orderId).catch(() => undefined)
+      if (!order) throw error
     }
-    return { orderId, status: 'APPROVED', ticketsCreated: result.ticketsCreated, failed }
+    try {
+      await this.appendPhoto(orderId, photoId, data.garment, staffId)
+    } catch {
+      throw ApiError.internal('The order was started, but its first photo could not be confirmed.', { orderId })
+    }
+    return { orderId, photoId }
+  }
+
+  async addGarment(id: unknown, payload: unknown, actor: unknown) {
+    const orderId = parseOrThrow(orderIntakeIdSchema, id)
+    const garment = parseOrThrow(orderIntakeGarmentSchema, payload)
+    const staffId = parseOrThrow(orderIntakeIdSchema, actor)
+    this.requireStorageUrl(garment.imageUrl)
+    return this.writePending(orderId, async () => {
+      const photos = await this.livePhotos(orderId)
+      if (photos.some(photo => normalizeGarmentTagId(photo.item_id) === garment.tag)) {
+        throw ApiError.conflict(`Tag ${garment.tag} is already on this order`)
+      }
+      const photoId = createLaundryPhotoId()
+      await this.appendPhoto(orderId, photoId, garment, staffId)
+      return { photoId }
+    })
+  }
+
+  async removeGarment(id: unknown, photo: unknown, actor: unknown) {
+    const orderId = parseOrThrow(orderIntakeIdSchema, id)
+    const photoId = parseOrThrow(orderIntakeIdSchema, photo)
+    const staffId = parseOrThrow(orderIntakeIdSchema, actor)
+    return this.writePending(orderId, async () => {
+      const row = (await this.dependencies.photos.list(orderId)).find(photo => photo.id === photoId)
+      if (!row) throw ApiError.notFound('Photo not found on this order')
+      if (!row.deleted_at) {
+        await this.dependencies.photos.update(photoId, {
+          deleted_at: formatBangkokTimestamp(this.dependencies.now()), deleted_by: staffId, updated_by: staffId,
+        })
+      }
+      return { photoId }
+    })
+  }
+
+  async approve(id: unknown, payload: unknown, actor: unknown): Promise<ApproveResult> {
+    const orderId = parseOrThrow(orderIntakeIdSchema, id)
+    const data = parseOrThrow(orderIntakeApproveSchema, payload)
+    const staffId = parseOrThrow(orderIntakeIdSchema, actor)
+    for (const image of data.images) this.requireStorageUrl(image.imageUrl)
+
+    return this.writePending(orderId, async order => {
+      const deps = this.dependencies
+      const [photos, catalog, existingLines] = await Promise.all([
+        this.livePhotos(orderId),
+        deps.items.read({ where: { active: true } }),
+        deps.lines.list(orderId),
+      ])
+      const photosByTag = new Map(photos.map(photo => [normalizeGarmentTagId(photo.item_id), photo]))
+      const tags = data.items.flatMap(item => item.tags)
+      if (tags.length === 0 || tags.length !== photos.length || photosByTag.size !== photos.length
+        || new Set(tags).size !== tags.length || tags.some(tag => !photosByTag.has(tag))) {
+        throw ApiError.badRequest('Every live photo tag must appear exactly once across the order items')
+      }
+      if (data.items.some(item => item.tags.length === 0)) throw ApiError.badRequest('Every item needs at least one garment')
+      const names = new Map(catalog.filter(item => item.active === true).map(item => [item.id, item.display_name_th]))
+      const unavailable = data.items.filter(item => !names.has(item.itemId)).map(item => item.itemId)
+      if (unavailable.length > 0) throw ApiError.badRequest(`Unknown or inactive items: ${unavailable.join(', ')}`)
+      if (existingLines.length > 0) {
+        throw ApiError.conflict('This order already has item lines. Open order detail to finish it.')
+      }
+      if (photos.some(photo => !photo.id)) throw ApiError.internal('A live garment photo has no ID')
+      const customerId = order.customer_id
+      if (!customerId) throw ApiError.badRequest('The order needs a customer')
+      const orderName = data.orderName === undefined ? order.order_name ?? null : data.orderName
+      const lines = data.items.map(item => ({
+        ...toOrderItemRow({
+          itemId: item.itemId, quantity: item.tags.length, price: null,
+          description: names.get(item.itemId) ?? null, specialInstructions: null,
+        }, orderId, { serviceType: data.serviceType, createdBy: staffId }),
+        id: createOrderItemId(),
+      }))
+      const failed: string[] = []
+      const pending = (...stages: string[]): ApproveResult => ({
+        orderId, status: 'PENDING', ticketsCreated: 0, failed: [...failed, ...stages],
+      })
+      try {
+        await deps.orders.update(orderId, {
+          received_date: data.receivedDate, due_date: data.dueDate, service_type: data.serviceType,
+          note: data.note ?? null, quantity: tags.length, updated_by: staffId,
+          ...(data.orderName !== undefined ? { order_name: data.orderName } : {}),
+        })
+      } catch { return pending('OrderForm') }
+      let savedLines: LineRow[]
+      let savedPhotos: PhotoRow[]
+      try { savedLines = await deps.lines.batchAppend(lines) } catch { return pending('OrderItemForms', 'LaundryPhotos') }
+      try {
+        savedPhotos = await deps.photos.updateMany(data.items.flatMap((item, index) => item.tags.map(tag => ({
+          keyValue: photosByTag.get(tag)!.id!,
+          patch: { orderitem_id: lines[index]!.id, updated_by: staffId },
+        }))))
+      } catch { return pending('LaundryPhotos') }
+      if (data.images.length > 0) {
+        try {
+          await deps.images.batchAppend(data.images.map(image => ({
+            id: createOrderItemId(), customer_id: customerId, delivery_id: null, order_id: orderId,
+            image_type: image.imageType, image_path: image.imageUrl, notes: null, quantity: null, created_by: staffId,
+          })))
+        } catch { failed.push('OrderImages') }
+      }
+      try {
+        const { ticketProvisioning } = await deps.updateStatus(orderId, { status: 'APPROVED', updatedBy: staffId }, {
+          approvalRows: {
+            orderName, lines: savedLines,
+            photos: savedPhotos.map(photo => ({ ...photo, item_id: normalizeGarmentTagId(photo.item_id) })),
+          },
+        })
+        if (ticketProvisioning.failure || ticketProvisioning.skippedGarments.length > 0) failed.push('JobTickets')
+        if (ticketProvisioning.scoreFailed > 0) failed.push('WorkTransactions')
+        return { orderId, status: 'APPROVED', ticketsCreated: ticketProvisioning.ticketsCreated, failed }
+      } catch {
+        const saved = await deps.orders.find(orderId).catch(() => undefined)
+        return saved?.status === 'APPROVED'
+          ? { orderId, status: 'APPROVED', ticketsCreated: 0, failed: [...failed, 'JobTickets'] }
+          : pending('OrderForm status')
+      }
+    })
+  }
+
+  async cancel(id: unknown, payload: unknown, actor: unknown) {
+    const orderId = parseOrThrow(orderIntakeIdSchema, id)
+    parseOrThrow(orderIntakeEmptyBodySchema, payload)
+    const staffId = parseOrThrow(orderIntakeIdSchema, actor)
+    return this.writePending(orderId, async () => {
+      await this.dependencies.orders.update(orderId, { status: 'CANCELLED', updated_by: staffId })
+      return { orderId, status: 'CANCELLED' as const }
+    })
+  }
+
+  private async writePending<T>(orderId: string, write: (order: Partial<OrderRow>) => Promise<T>): Promise<T> {
+    if (this.writingOrders.has(orderId)) throw ApiError.conflict('Another intake write is in progress for this order')
+    this.writingOrders.add(orderId)
+    try {
+      const order = await this.dependencies.orders.find(orderId)
+      if (!order) throw ApiError.notFound('Order not found')
+      if (order.status !== 'PENDING') throw ApiError.conflict('Order is no longer pending')
+      return await write(order)
+    } finally {
+      this.writingOrders.delete(orderId)
+    }
+  }
+
+  private async livePhotos(orderId: string) {
+    return (await this.dependencies.photos.list(orderId)).filter(photo => !photo.deleted_at)
+  }
+
+  private async appendPhoto(orderId: string, photoId: string, garment: z.infer<typeof orderIntakeGarmentSchema>, staffId: string) {
+    try {
+      await this.dependencies.photos.append({
+        id: photoId, order_id: orderId, orderitem_id: null, item_id: garment.tag,
+        image_url: garment.imageUrl, created_by: staffId,
+      })
+    } catch (error) {
+      const photos = await this.livePhotos(orderId).catch(() => [])
+      if (!photos.some(photo => photo.id === photoId)) throw error
+    }
+  }
+
+  private requireStorageUrl(imageUrl: string): void {
+    if (!isProjectFirebaseStorageUrl(imageUrl, this.dependencies.projectId())) {
+      throw ApiError.badRequest('Image URL must use this project’s Firebase Storage bucket')
+    }
   }
 }

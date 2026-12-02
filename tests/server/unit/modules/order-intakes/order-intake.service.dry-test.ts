@@ -1,119 +1,79 @@
 import assert from 'node:assert/strict'
 import { ApiError } from '../../../../../server/shared/http/api-error.js'
-import { intakeFixture, intakePayload } from './order-intake.fixture.js'
+import { another, approveBody, createBody, garment, intakeFixture } from './order-intake.fixture.js'
 
-async function invalid(change: (data: ReturnType<typeof intakePayload>, fixture: ReturnType<typeof intakeFixture>) => void, status: number, detail?: string, expectedTags?: string[]) {
-  const data = intakePayload()
-  const fixture = intakeFixture(data)
-  change(data, fixture)
-  await assert.rejects(() => fixture.service.create(data, 'staff-1'), (error: unknown) => {
-    assert.ok(error instanceof ApiError)
-    assert.equal(error.status, status)
-    if (detail) assert.deepEqual(error.details, { [detail]: expectedTags })
-    return true
-  })
-  assert.deepEqual(fixture.writes, {})
-  return fixture
-}
-
-for (const [field, value] of [
-  ['customerId', ''], ['receivedDate', '2026-02-30'], ['dueDate', 'bad'], ['serviceType', 'BAD'],
-  ['orderName', 1], ['note', 1], ['items', []], ['images', [{ imageType: 'WEIGHT', imageUrl: 'bad' }]],
-  ['createdBy', 'spoofed'],
-] as const) {
-  const fixture = await invalid(data => { Object.assign(data, { [field]: value }) }, 422)
-  assert.deepEqual(fixture.gviz, {})
-}
-await invalid(data => { data.items[0]!.tags = [] }, 422)
-await invalid(data => { data.items[0]!.tags.push(data.items[0]!.tags[0]!) }, 422)
-await invalid(data => { data.items[1]!.tags.push(data.items[0]!.tags[0]!) }, 422)
-await invalid(data => { data.items[0]!.tags[0] = 'bad' }, 422)
-const unknownItem = await invalid(data => { data.items[0]!.itemId = 'unknown' }, 400)
-assert.deepEqual(unknownItem.gviz, { Items: 1 })
-const missing = await invalid((_data, fixture) => { fixture.registered.splice(0, 1) }, 400, 'unregisteredTags', ['TAG00000'])
-assert.deepEqual(missing.gviz, { Items: 1, LaundryItems: 2 })
-const conflict = await invalid((_data, fixture) => {
-  const row = fixture.registered.shift()!
-  fixture.others.push({ ...row, customer_id: 'another' })
-}, 409, 'conflictingTags', ['TAG00000'])
-assert.deepEqual(conflict.gviz, { Items: 1, LaundryItems: 2 })
-await invalid((_data, fixture) => { fixture.registered[0]!.item_id = 'item0002' }, 400, 'typeMismatchTags', ['TAG00000'])
-await invalid((_data, fixture) => { Object.assign(fixture.registered[0]!, { deleted_at: '2026-10-25 10:00:00' }) }, 400, 'unregisteredTags', ['TAG00000'])
-for (const imageUrl of ['bad', 'http://firebasestorage.googleapis.com/file', 'https://example.test/file', 'https://firebasestorage.googleapis.com.evil.test/file']) {
-  const fixture = await invalid(data => { data.images[0]!.imageUrl = imageUrl }, 400)
-  assert.deepEqual(fixture.gviz, { Items: 1, LaundryItems: 1 })
-}
-const unauthorized = intakeFixture()
-await assert.rejects(() => unauthorized.service.create(intakePayload(), ''), (error: unknown) => error instanceof ApiError && error.status === 422)
-assert.deepEqual(unauthorized.calls, [])
-
+const staff = 'staff-1'
 const fixture = intakeFixture()
-const result = await fixture.save()
-assert.equal(result.status, 201)
-assert.equal((result.body as { success: boolean }).success, true)
-const response = (result.body as { data: { orderId: string, status: string, ticketsCreated: number, failed: string[] } }).data
-assert.match(response.orderId, /^[a-z0-9]{8}$/)
-assert.deepEqual(response, { orderId: response.orderId, status: 'APPROVED', ticketsCreated: 40, failed: [] })
-assert.deepEqual(fixture.calls.slice(-8), ['LaundryItems', 'OrderForm', 'OrderItemForms', 'OrderGarments', 'OrderImages', 'JobTickets', 'WorkTransactions', 'OrderForm status'])
-assert.deepEqual(fixture.rows.OrderForm, [{
-  id: response.orderId, customer_id: 'customer-1', received_date: '2026-10-25', due_date: '2026-10-27',
-  service_type: 'WSIR', status: 'PENDING', quantity: 10, note: 'Rush', created_by: 'staff-1',
-  order_name: 'Intake', order_description: null,
-}, { id: response.orderId, status: 'APPROVED', updated_by: 'staff-1' }])
-assert.deepEqual(fixture.rows.OrderItemForms!.map(row => ({ ...row, id: undefined })), intakePayload().items.map(item => ({
-  id: undefined, order_id: response.orderId, item_id: item.itemId, description: `เสื้อ ${item.itemId.slice(-1)}`, quantity: item.tags.length,
-  price: null, category: null, service_type: 'WSIR', special_instructions: null, created_by: 'staff-1',
-})))
-for (const [index, item] of intakePayload().items.entries()) {
-  const line = fixture.rows.OrderItemForms![index]!
-  assert.match(String(line.id), /^[a-z0-9]{8}$/)
-  for (const tag of item.tags) {
-    const row = fixture.rows.OrderGarments!.find(row => row.laundry_item_id === tag)!
-    assert.match(String(row.id), /^[a-z0-9]{8}$/)
-    assert.deepEqual(row, { id: row.id, order_id: response.orderId, laundry_item_id: tag, orderitem_id: line.id,
-      status: 'RECEIVED', notes: null, created_at: '2026-10-25 10:00:00', created_by: 'staff-1',
-      updated_at: null, updated_by: null, deleted_at: null, deleted_by: null })
-  }
+const { orderId, photoId } = await fixture.service.create(createBody, staff)
+assert.deepEqual(fixture.orders[0], {
+  id: orderId, customer_id: createBody.customerId, received_date: createBody.receivedDate, due_date: createBody.dueDate,
+  service_type: 'WSIR', status: 'PENDING', quantity: null, note: createBody.note,
+  created_by: staff, order_name: null, order_description: null,
+})
+assert.deepEqual(fixture.photos[0], {
+  id: photoId, order_id: orderId, orderitem_id: null, item_id: garment.tag, image_url: garment.imageUrl, created_by: staff,
+})
+const later = await fixture.service.addGarment(orderId, another, staff)
+assert.notEqual(later.photoId, photoId)
+for (const items of [
+  [],
+  [{ itemId: 'shirt', tags: [] }],
+  [{ itemId: 'shirt', tags: [] }, { itemId: 'shirt', tags: [garment.tag, another.tag] }],
+  [{ itemId: 'shirt', tags: [garment.tag] }],
+  [{ itemId: 'shirt', tags: [garment.tag, garment.tag] }],
+  [{ itemId: 'shirt', tags: [garment.tag] }, { itemId: 'shirt', tags: [garment.tag] }],
+  [{ itemId: 'shirt', tags: [garment.tag, 'AAaa5555'] }],
+  [{ itemId: 'shirt', tags: [garment.tag, another.tag, 'AAaa5555'] }],
+  [{ itemId: 'inactive', tags: [garment.tag, another.tag] }],
+]) {
+  await assert.rejects(() => fixture.service.approve(orderId, { ...approveBody, items }, staff),
+    (error: unknown) => error instanceof ApiError && error.status === 400)
 }
-assert.equal(fixture.rows.OrderImages!.length, 2)
-for (const [index, image] of fixture.rows.OrderImages!.entries()) {
-  assert.deepEqual(image, { id: image.id, customer_id: 'customer-1', delivery_id: null, order_id: response.orderId,
-    image_type: intakePayload().images[index]!.imageType, image_path: intakePayload().images[index]!.imageUrl,
-    quantity: null, notes: null, created_by: 'staff-1' })
-}
-assert.equal(fixture.rows.WorkTransactions!.length, 10)
-assert.ok(fixture.rows.WorkTransactions!.every(row => row.created_by === 'staff-1' && row.minutes === 3))
-assert.ok(fixture.rows.JobTickets!.every(row => row.photo_evidence_url === `https://firebasestorage.googleapis.com/${row.laundry_item_id}`))
-assert.equal(fixture.rows.LaundryItems!.length, 3)
+assert.deepEqual(fixture.writes, ['start', 'photo', 'photo'])
 
-for (const failure of ['LaundryItems', 'OrderForm']) {
-  const failed = intakeFixture(intakePayload(), failure)
-  await assert.rejects(() => failed.service.create(intakePayload(), 'staff-1'), /unavailable/)
-  assert.equal(failed.calls.at(-1), failure)
-  assert.equal(failed.rows.OrderForm?.some(row => row.status === 'APPROVED') ?? false, false)
-}
-for (const failure of ['OrderItemForms', 'OrderGarments']) {
-  const failed = intakeFixture(intakePayload(), failure)
-  const result = await failed.service.create(intakePayload(), 'staff-1')
-  assert.equal(result.status, 'PENDING')
-  assert.deepEqual(result.failed, failure === 'OrderItemForms' ? ['OrderItemForms', 'OrderGarments'] : ['OrderGarments'])
-  assert.equal(failed.calls.at(-1), failure)
-  assert.equal(failed.rows.OrderForm?.some(row => row.status === 'APPROVED') ?? false, false)
-}
-for (const failure of ['OrderImages', 'JobTickets', 'WorkTransactions']) {
-  const failed = intakeFixture(intakePayload(), failure)
-  const result = await failed.service.create(intakePayload(), 'staff-1')
-  assert.deepEqual(result.failed, [failure])
-  assert.equal(result.status, failure === 'JobTickets' ? 'PENDING' : 'APPROVED')
-  assert.equal(result.ticketsCreated, failure === 'JobTickets' ? 0 : 40)
-  if (failure === 'JobTickets') {
-    assert.equal(failed.calls.includes('WorkTransactions'), false)
-    assert.equal(failed.calls.includes('OrderForm status'), false)
+const result = await fixture.service.approve(orderId, approveBody, staff)
+assert.deepEqual(result, { orderId, status: 'APPROVED', ticketsCreated: 4, failed: [] })
+assert.equal(fixture.orders[0]?.quantity, 2)
+assert.equal(fixture.orders[0]?.order_name, 'Walk-in')
+assert.equal(fixture.orders[0]?.updated_by, staff)
+const lineId = fixture.lines[0]?.id
+assert.deepEqual(fixture.lines, [{
+  id: lineId, order_id: orderId, item_id: 'shirt', description: 'Shirt', quantity: 2, price: null,
+  category: null, service_type: 'WSIR', special_instructions: null, created_by: staff,
+}])
+assert.ok(lineId)
+assert.deepEqual(fixture.photos.map(photo => photo.orderitem_id), [lineId, lineId])
+assert.deepEqual(fixture.images.map(image => [image.image_type, image.order_id, image.created_by]), [
+  ['DOCUMENT', orderId, staff], ['BELONGING', orderId, staff],
+])
+assert.deepEqual(fixture.statusCalls, [{
+  id: orderId, body: { status: 'APPROVED', updatedBy: staff },
+  options: { approvalRows: { orderName: 'Walk-in', photos: fixture.photos, lines: fixture.lines } },
+}])
+
+const partialStart = intakeFixture('photo')
+await assert.rejects(() => partialStart.service.create(createBody, staff), (error: unknown) =>
+  error instanceof ApiError && error.status === 500 && (error.details as { orderId: string }).orderId === partialStart.orders[0]?.id)
+assert.equal(partialStart.orders[0]?.status, 'PENDING')
+
+for (const [stage, status, ticketsCreated, failed] of [
+  ['header', 'PENDING', 0, ['OrderForm']],
+  ['lines', 'PENDING', 0, ['OrderItemForms', 'LaundryPhotos']],
+  ['link', 'PENDING', 0, ['LaundryPhotos']],
+  ['images', 'APPROVED', 4, ['OrderImages']],
+  ['approve', 'PENDING', 0, ['OrderForm status']],
+  ['read after status', 'APPROVED', 0, ['JobTickets']],
+  ['tickets', 'APPROVED', 0, ['JobTickets']],
+  ['scores', 'APPROVED', 4, ['WorkTransactions']],
+] as const) {
+  const fixture = intakeFixture(stage)
+  const { orderId } = await fixture.service.create(createBody, staff)
+  await fixture.service.addGarment(orderId, another, staff)
+  assert.deepEqual(await fixture.service.approve(orderId, approveBody, staff), { orderId, status, ticketsCreated, failed })
+  if (stage === 'link') {
+    assert.deepEqual(fixture.writes.slice(-3), ['header', 'lines', 'link'])
+    await assert.rejects(() => fixture.service.approve(orderId, approveBody, staff), (error: unknown) => error instanceof ApiError && error.status === 409)
+    assert.equal(fixture.lines.length, 1)
   }
 }
-const statusFailure = intakeFixture(intakePayload(), 'OrderForm status')
-const statusResult = await statusFailure.service.create(intakePayload(), 'staff-1')
-assert.equal(statusResult.status, 'PENDING')
-assert.equal(statusResult.ticketsCreated, 40)
-assert.deepEqual(statusResult.failed, ['OrderForm status'])
-console.log('order-intake service dry test passed')
+console.log('order-intake persistence and partial failures passed')

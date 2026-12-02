@@ -1,7 +1,10 @@
 import type { OrderIntakeGarment, OrderIntakePhoto, OrderIntakeTypeSource } from '@/features/orders/utils/order-intake-draft'
 
 export function garment(tag: string, itemId: string | null = null, typeSource: OrderIntakeTypeSource | null = null, analysed = false): OrderIntakeGarment {
-  return { id: `g-${tag}`, tag, file: new File([], `${tag}.jpg`), previewUrl: `blob:${tag}`, itemId, typeSource, analysed }
+  return {
+    id: `g-${tag}`, tag, previewUrl: `blob:${tag}`, imageUrl: null, photoId: null,
+    writeStatus: 'waiting', itemId, typeSource, analysed,
+  }
 }
 
 export function photo(id: string, category: OrderIntakePhoto['category'] = 'document'): OrderIntakePhoto {

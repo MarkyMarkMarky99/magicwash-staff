@@ -9,6 +9,7 @@ import {
 
 export function useOrderIntakeDraft(customerId: () => string) {
   const draft = reactive<OrderIntakeDraft>({
+    orderId: null,
     customerId: customerId(),
     orderName: '',
     note: '',
@@ -29,8 +30,10 @@ export function useOrderIntakeDraft(customerId: () => string) {
     draft.garments.push({
       id,
       tag,
-      file: markRaw(file),
       previewUrl: URL.createObjectURL(file),
+      imageUrl: null,
+      photoId: null,
+      writeStatus: 'waiting',
       itemId: null,
       typeSource: null,
       analysed: false,
@@ -63,10 +66,17 @@ export function useOrderIntakeDraft(customerId: () => string) {
     draft.photos = draft.photos.filter((entry) => entry.id !== id)
   }
 
+  function removeGarment(garment: OrderIntakeGarment): void {
+    if (garment.previewUrl.startsWith('blob:')) URL.revokeObjectURL(garment.previewUrl)
+    draft.garments = draft.garments.filter((entry) => entry.id !== garment.id)
+  }
+
   onScopeDispose(() => {
     for (const photo of draft.photos) URL.revokeObjectURL(photo.previewUrl)
-    for (const garment of draft.garments) URL.revokeObjectURL(garment.previewUrl)
+    for (const garment of draft.garments) {
+      if (garment.previewUrl.startsWith('blob:')) URL.revokeObjectURL(garment.previewUrl)
+    }
   })
 
-  return { draft, addGarment, setGarmentItem, addPhoto, removePhoto }
+  return { draft, addGarment, removeGarment, setGarmentItem, addPhoto, removePhoto }
 }

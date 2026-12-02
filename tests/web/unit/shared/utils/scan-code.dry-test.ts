@@ -22,7 +22,7 @@ assert.equal(anyPageGarmentScan('MWG-Ab12Cd34', false, {}), null)
 assert.equal(anyPageGarmentScan('MWG-Ab12Cd34', true, { public: true }), null)
 assert.equal(anyPageGarmentScan('MWG-Ab12Cd34', true, { ownsWorkScan: true }), null)
 const owners = [...jobTicketRoutes, ...orderRoutes].filter(route => route.meta?.ownsWorkScan).map(route => route.name)
-assert.deepEqual(owners, ['logistics-order-bags', 'packaging-order-bags', 'department-work', 'order-create-intake'])
+assert.deepEqual(owners, ['logistics-order-bags', 'packaging-order-bags', 'department-work', 'order-create-intake', 'order-continue-intake'])
 assert.equal(laundryTagIdSchema.safeParse('Ab12Cd34').success, true)
 assert.equal(laundryTagIdSchema.safeParse('MWG-Ab12Cd34').success, false)
 const payload = { customerIndex: '1999', totalCount: 2, tags: [{ sequence: 1, tagId: 'MWG-Ab12Cd34' }, { sequence: 2, tagId: 'MWG-Ab12Cd34' }] }

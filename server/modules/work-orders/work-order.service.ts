@@ -58,6 +58,15 @@ export type WorkOrderCreateResponse = z.infer<typeof workOrderApiContract.respon
 type WorkOrderUpdateResponse = z.infer<typeof workOrderApiContract.response.update>
 export type OrderItemResponse = z.infer<typeof orderItemResponseSchema>
 
+interface WorkOrderUpdateOptions {
+  reportCascadeFailure?: boolean
+  approvalRows?: {
+    orderName: string | null
+    photos: Array<Partial<LaundryPhotosDbRow>>
+    lines: Array<Partial<OrderItemFormsDbRow>>
+  }
+}
+
 export interface OrderItemPort {
   listByOrderId(orderId: string): Promise<OrderItemResponse[]>
 }
@@ -305,7 +314,7 @@ export class WorkOrderService extends BaseCrudService<
     }
   }
 
-  override async update(id: string, payload: unknown, options?: { reportCascadeFailure: boolean }): Promise<WorkOrderUpdateResponse> {
+  override async update(id: string, payload: unknown, options?: WorkOrderUpdateOptions): Promise<WorkOrderUpdateResponse> {
     const updatedOrder = await super.update(id, payload)
     const request = parseOrThrow(workOrderApiContract.request.update, payload)
     const emptyProvisioning = {
@@ -346,10 +355,12 @@ export class WorkOrderService extends BaseCrudService<
       return { ...updatedOrder, ticketProvisioning: emptyProvisioning }
     }
 
-    const [orderHeaderRows, photoRows, itemRows, existingTicketRows, ratesByTask, staffMembers, orderGarmentRows] = await Promise.all([
-      this.orderFormRepository().read({ id: updatedOrder.orderId }),
-      this.laundryPhotoRepository().read({ where: { order_id: updatedOrder.orderId } }),
-      this.orderItemRepository().read({ where: { order_id: updatedOrder.orderId } }),
+    // Intake supplies the Sheets write readback so GViz lag cannot omit newly linked garments.
+    const saved = options?.approvalRows
+    const [orderName, photoRows, itemRows, existingTicketRows, ratesByTask, staffMembers, orderGarmentRows] = await Promise.all([
+      saved ? saved.orderName : this.orderFormRepository().read({ id: updatedOrder.orderId }).then(rows => rows[0]?.order_name ?? null),
+      saved ? saved.photos : this.laundryPhotoRepository().read({ where: { order_id: updatedOrder.orderId } }),
+      saved ? saved.lines : this.orderItemRepository().read({ where: { order_id: updatedOrder.orderId } }),
       this.jobTicketRepository().read({ where: { order_id: updatedOrder.orderId } }),
       readWorkRates(this.workRateRepository),
       Promise.resolve().then(() => this.staffReader()).catch((error) => {
@@ -391,7 +402,7 @@ export class WorkOrderService extends BaseCrudService<
       order: {
         orderId: updatedOrder.orderId,
         customerId: updatedOrder.customerId,
-        orderName: orderHeaderRows[0]?.order_name ?? null,
+        orderName,
         dueDate: updatedOrder.dueDate,
         notes: updatedOrder.note,
         createdBy: request.updatedBy,
@@ -417,7 +428,7 @@ function normalizeCustomerId(value: unknown): string {
 export function toOrderItemRow(
   item: WorkOrderCreateItem,
   orderId: string,
-  data: WorkOrderCreate,
+  data: Pick<WorkOrderCreate, 'serviceType' | 'createdBy'>,
 ): Partial<OrderItemFormsDbRow> {
   return {
     order_id: orderId,

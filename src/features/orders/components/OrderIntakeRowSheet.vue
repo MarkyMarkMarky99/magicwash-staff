@@ -6,8 +6,14 @@ import type { GarmentUpload } from '@/shared/composables/useGarmentPhotoUploads'
 import DetailOverlay from '@/shared/layouts/DetailOverlay.vue'
 import type { OrderIntakeGarment } from '@/features/orders/utils/order-intake-draft'
 
-defineProps<{ open: boolean, title: string, garments: readonly OrderIntakeGarment[], uploads: Readonly<Record<string, GarmentUpload>> }>()
-const emit = defineEmits<{ close: [], pick: [tag: string], retry: [id: string] }>()
+defineProps<{ open: boolean, title: string, garments: readonly OrderIntakeGarment[], uploads: Readonly<Record<string, GarmentUpload>>, locked: boolean }>()
+const emit = defineEmits<{ close: [], pick: [tag: string], retry: [id: string], remove: [garment: OrderIntakeGarment] }>()
+
+function displayStatus(garment: OrderIntakeGarment, upload?: GarmentUpload) {
+  if (garment.writeStatus === 'failed') return 'failed'
+  if (garment.writeStatus === 'saving' || garment.writeStatus === 'removing') return 'uploading'
+  return upload?.status
+}
 </script>
 
 <template>
@@ -28,12 +34,20 @@ const emit = defineEmits<{ close: [], pick: [tag: string], retry: [id: string] }
         <button
           type="button"
           class="relative block w-full rounded-xl focus-visible:outline-2 focus-visible:outline-lime"
-          :aria-label="uploads[garment.id]?.status === 'failed' ? `Retry upload of ${garment.tag}` : `Choose type for ${garment.tag}`"
-          @click="uploads[garment.id]?.status === 'failed' ? emit('retry', garment.id) : emit('pick', garment.tag)"
+          :aria-label="displayStatus(garment, uploads[garment.id]) === 'failed' ? `Retry saving ${garment.tag}` : `Choose type for ${garment.tag}`"
+          :disabled="locked || garment.writeStatus === 'removing'"
+          @click="displayStatus(garment, uploads[garment.id]) === 'failed' ? emit('retry', garment.id) : emit('pick', garment.tag)"
         >
           <SquareImageCard :image-url="garment.previewUrl" />
-          <UploadStateOverlay :status="uploads[garment.id]?.status" />
+          <UploadStateOverlay :status="displayStatus(garment, uploads[garment.id])" />
         </button>
+        <button
+          type="button"
+          class="mt-1 w-full rounded-full px-1 py-1 text-xs font-semibold text-error disabled:opacity-50"
+          :aria-label="`Remove garment ${garment.tag}`"
+          :disabled="locked || garment.writeStatus === 'saving' || garment.writeStatus === 'removing'"
+          @click="emit('remove', garment)"
+        >Remove</button>
       </li>
     </ul>
   </DetailOverlay>

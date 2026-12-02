@@ -50,14 +50,17 @@ export type OrderIntakeTypeSource = 'ai' | 'staff'
 export interface OrderIntakeGarment {
   id: string
   tag: string
-  file: File
   previewUrl: string
+  imageUrl: string | null
+  photoId: string | null
+  writeStatus: 'waiting' | 'saving' | 'saved' | 'failed' | 'removing'
   itemId: string | null
   typeSource: OrderIntakeTypeSource | null
   analysed: boolean
 }
 
 export interface OrderIntakeDraft {
+  orderId: string | null
   customerId: string
   orderName: string
   note: string
@@ -87,7 +90,7 @@ export function photosOf(photos: readonly OrderIntakePhoto[], category: OrderInt
 
 export function garmentImageUrl(garment: OrderIntakeGarment, uploads: Readonly<Record<string, GarmentUpload>>): string | null {
   const upload = uploads[garment.id]
-  return upload?.status === 'done' ? upload.url : null
+  return garment.imageUrl ?? (upload?.status === 'done' ? upload.url : null)
 }
 
 export interface OrderIntakeApproveState {
@@ -96,16 +99,20 @@ export interface OrderIntakeApproveState {
   rows: readonly OrderIntakeRow[]
   uploads: Readonly<Record<string, GarmentUpload>>
   aiRunning: boolean
+  writesPending: boolean
 }
 
 /** The short reason Approve is disabled, or null when the order can be approved. */
 export function orderApproveBlockReason(state: OrderIntakeApproveState): string | null {
   if (state.garments.length === 0) return 'Add at least one garment'
+  if (state.writesPending) return 'Saving garment photos'
+  if (state.garments.some(garment => garment.writeStatus === 'failed')) return 'A garment photo failed to save'
   if (state.aiRunning) return 'AI is analysing'
-  if (state.rows.some((row) => row.uncategorized)) return 'Choose a type for every garment'
-  const entries = [...state.garments, ...state.photos]
+  const entries = [...state.garments.filter((garment) => !garment.photoId), ...state.photos]
   if (entries.some((entry) => state.uploads[entry.id]?.status === 'failed')) return 'A photo failed to upload'
   if (entries.some((entry) => state.uploads[entry.id]?.status !== 'done')) return 'Photos still uploading'
+  if (state.garments.some((garment) => !garment.photoId)) return 'Saving garment photos'
+  if (state.rows.some((row) => row.uncategorized)) return 'Choose a type for every garment'
   return null
 }
 

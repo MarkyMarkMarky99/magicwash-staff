@@ -5,7 +5,7 @@
 - **`feat/live-order-helper`** — stale read-only helper awaiting revival and live parity checks; see `.user/memory/feat-live-order-helper.md`.
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
-- **`feat/intake-ai-classification`** — one-page Intake with AI grouping; UI round done, backend + MagicwashAI next; see `.user/memory/feat-intake-ai-classification.md`.
+- **`feat/intake-ai-classification`** — one-page Intake with AI grouping; backend + MagicwashAI built, live test pending; see `.user/memory/feat-intake-ai-classification.md`.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
 
 ## Pending work

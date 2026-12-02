@@ -1,9 +1,8 @@
 # Plan — Intake Order: scan registered garments, items grouped live
 
-Status: **backend and Save wiring implemented; local dry verification complete; live test pending.** Rewritten with the owner
-2026-10-24, open points answered 2026-10-25. Builds on the Intake Order page
-(`docs/features/orders/order-intake-form.md`), the LaundryItems registration service
-(`laundry-item-registration.md`) and the garment detail page, all on branch `feat/order-intake-page`.
+Status: **Intake Order design superseded** by [Intake AI classification](intake-ai-classification.md).
+This plan records the original registered-garment intake design. The Register Garments workflow and
+the existing OrderGarments integration still apply where used.
 
 ## Why
 

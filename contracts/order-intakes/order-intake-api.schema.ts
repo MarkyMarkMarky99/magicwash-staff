@@ -3,33 +3,43 @@ import type { ModuleApiContract } from '../shared/module-api-contract.js'
 import { orderServiceTypeSchema } from '../order-items/order-item-api.schema.js'
 import { laundryTagIdSchema } from '../laundry-tag-prints/laundry-tag-print.schema.js'
 
-export const orderIntakeCreateSchema = z.object({
-  customerId: z.string().trim().min(1),
+export const orderIntakeIdSchema = z.string().trim().min(1)
+export const orderIntakeEmptyBodySchema = z.strictObject({}).optional()
+
+const headerSchema = z.object({
   receivedDate: z.string().date(),
   dueDate: z.string().date(),
   serviceType: orderServiceTypeSchema,
-  orderName: z.string().trim().min(1).nullable(),
-  note: z.string().trim().min(1).nullable(),
-  items: z.array(z.object({
-    itemId: z.string().trim().min(1),
-    tags: z.array(laundryTagIdSchema).min(1),
-  }).strict()).min(1),
-  images: z.array(z.object({
-    imageType: z.enum(['DOCUMENT', 'BELONGING']),
-    imageUrl: z.string(),
-  }).strict()),
-}).strict().superRefine((data, context) => {
-  const seen = new Set<string>()
-  for (const [index, item] of data.items.entries()) {
-    for (const tag of item.tags) {
-      if (seen.has(tag)) context.addIssue({ code: 'custom', path: ['items', index, 'tags'], message: `Duplicate tag: ${tag}` })
-      seen.add(tag)
-    }
-  }
+  orderName: z.string().trim().min(1).nullable().optional(),
+  note: z.string().trim().min(1).nullable().optional(),
 })
 
-export const orderIntakeCreateResponseSchema = z.object({
-  orderId: z.string(),
+export const orderIntakeGarmentSchema = z.strictObject({
+  tag: laundryTagIdSchema,
+  imageUrl: z.string().min(1),
+})
+
+export const orderIntakeCreateSchema = headerSchema.extend({
+  customerId: orderIntakeIdSchema,
+  garment: orderIntakeGarmentSchema,
+}).strict()
+
+export const orderIntakeApproveSchema = headerSchema.extend({
+  items: z.array(z.strictObject({
+    itemId: orderIntakeIdSchema,
+    tags: z.array(laundryTagIdSchema),
+  })),
+  images: z.array(z.strictObject({
+    imageType: z.enum(['DOCUMENT', 'BELONGING']),
+    imageUrl: z.string().min(1),
+  })),
+}).strict()
+
+export const orderIntakePhotoResponseSchema = z.object({ photoId: orderIntakeIdSchema })
+export const orderIntakeCreateResponseSchema = orderIntakePhotoResponseSchema.extend({ orderId: orderIntakeIdSchema })
+export const orderIntakeCancelResponseSchema = z.object({ orderId: orderIntakeIdSchema, status: z.literal('CANCELLED') })
+export const orderIntakeApproveResponseSchema = z.object({
+  orderId: orderIntakeIdSchema,
   status: z.enum(['APPROVED', 'PENDING']),
   ticketsCreated: z.number().int().nonnegative(),
   failed: z.array(z.string()),
