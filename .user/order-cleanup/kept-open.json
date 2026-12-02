@@ -1,0 +1,4253 @@
+[
+  {
+    "orderId": "09765db8",
+    "customerId": "865c1437",
+    "receivedDate": "2026-10-18",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 3,
+        "total": 3
+      },
+      "Ironing": {
+        "Pending": 3,
+        "In Progress": 0,
+        "total": 3
+      },
+      "Packaging": {
+        "Pending": 3,
+        "In Progress": 0,
+        "total": 3
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "55d5e063",
+    "customerId": "dc3bbc8b",
+    "receivedDate": "2026-10-18",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      },
+      "Packaging": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "844a1f3b",
+    "customerId": "b8666603",
+    "receivedDate": "2026-10-18",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "d22110fb",
+    "customerId": "79f5bd58",
+    "receivedDate": "2026-10-22",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 28,
+        "In Progress": 0,
+        "total": 28
+      },
+      "Packaging": {
+        "Pending": 28,
+        "In Progress": 0,
+        "total": 28
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "f97d2bd3",
+    "customerId": "f0cea3a3",
+    "receivedDate": "2026-10-24",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      },
+      "Packaging": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "c3fa81ed",
+    "customerId": "b9f918e6",
+    "receivedDate": "2026-10-25",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 31,
+        "In Progress": 0,
+        "total": 31
+      },
+      "Packaging": {
+        "Pending": 31,
+        "In Progress": 0,
+        "total": 31
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "6dc8190f",
+    "customerId": "cbcc555a",
+    "receivedDate": "2026-10-27",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "bc6c8cc5",
+    "customerId": "9b9dedd4",
+    "receivedDate": "2026-10-27",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "c0a8ac4e",
+    "customerId": "7d5bf864",
+    "receivedDate": "2026-10-28",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "cf0a006e",
+    "customerId": "5cfdce27",
+    "receivedDate": "2026-10-28",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "9695c1a3",
+    "customerId": "6c1b5fb9",
+    "receivedDate": "2026-10-29",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      },
+      "Packaging": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "ac8a28a5",
+    "customerId": "abe9e55e",
+    "receivedDate": "2026-10-29",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 20,
+        "In Progress": 0,
+        "total": 20
+      },
+      "Packaging": {
+        "Pending": 20,
+        "In Progress": 0,
+        "total": 20
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "e199c105",
+    "customerId": "58d3b754",
+    "receivedDate": "2026-10-29",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 28,
+        "In Progress": 0,
+        "total": 28
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "6ccbb605",
+    "customerId": "4091facb",
+    "receivedDate": "2026-10-31",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 37,
+        "In Progress": 0,
+        "total": 37
+      },
+      "Packaging": {
+        "Pending": 37,
+        "In Progress": 0,
+        "total": 37
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "d1de60b2",
+    "customerId": "4091facb",
+    "receivedDate": "2026-10-31",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "036a020a",
+    "customerId": "a3e93305",
+    "receivedDate": "2026-11-02",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 42,
+        "In Progress": 0,
+        "total": 42
+      },
+      "Packaging": {
+        "Pending": 42,
+        "In Progress": 0,
+        "total": 42
+      },
+      "Logistics": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "f717d835",
+    "customerId": "e8f0337d",
+    "receivedDate": "2026-11-02",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 2,
+        "total": 2
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "025ada8c",
+    "customerId": "2038ac98",
+    "receivedDate": "2026-11-04",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 11,
+        "total": 11
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 11,
+        "In Progress": 0,
+        "total": 11
+      },
+      "Packaging": {
+        "Pending": 11,
+        "In Progress": 0,
+        "total": 11
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "289acc09",
+    "customerId": "c9705eff",
+    "receivedDate": "2026-11-04",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "57c04516",
+    "customerId": "c9705eff",
+    "receivedDate": "2026-11-04",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 5,
+        "total": 5
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 5,
+        "In Progress": 0,
+        "total": 5
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "acb8f56a",
+    "customerId": "db8ebb46",
+    "receivedDate": "2026-11-04",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 16,
+        "In Progress": 0,
+        "total": 16
+      },
+      "Packaging": {
+        "Pending": 16,
+        "In Progress": 0,
+        "total": 16
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "c75fc20a",
+    "customerId": "db8ebb46",
+    "receivedDate": "2026-11-04",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 11,
+        "In Progress": 0,
+        "total": 11
+      },
+      "Packaging": {
+        "Pending": 11,
+        "In Progress": 0,
+        "total": 11
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "4c071804",
+    "customerId": "2800d4e9",
+    "receivedDate": "2026-11-05",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 13,
+        "In Progress": 0,
+        "total": 13
+      },
+      "Packaging": {
+        "Pending": 13,
+        "In Progress": 0,
+        "total": 13
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "8b070eea",
+    "customerId": "4373aeda",
+    "receivedDate": "2026-11-05",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 18,
+        "total": 18
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 18,
+        "In Progress": 0,
+        "total": 18
+      },
+      "Packaging": {
+        "Pending": 18,
+        "In Progress": 0,
+        "total": 18
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "b953c813",
+    "customerId": "12c0a2f7",
+    "receivedDate": "2026-11-05",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 34,
+        "In Progress": 0,
+        "total": 34
+      },
+      "Packaging": {
+        "Pending": 34,
+        "In Progress": 0,
+        "total": 34
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "cff61750",
+    "customerId": "13ef0a85",
+    "receivedDate": "2026-11-05",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "91b8bc69",
+    "customerId": "1edf1449",
+    "receivedDate": "2026-11-06",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 245,
+        "total": 245
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 245,
+        "In Progress": 0,
+        "total": 245
+      },
+      "Packaging": {
+        "Pending": 245,
+        "In Progress": 0,
+        "total": 245
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "c0e261a5",
+    "customerId": "782a3c1c",
+    "receivedDate": "2026-11-06",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 6,
+        "In Progress": 0,
+        "total": 6
+      },
+      "Ironing": {
+        "Pending": 6,
+        "In Progress": 0,
+        "total": 6
+      },
+      "Packaging": {
+        "Pending": 6,
+        "In Progress": 0,
+        "total": 6
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "d67f966b",
+    "customerId": "a83025ab",
+    "receivedDate": "2026-11-06",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 2,
+        "total": 2
+      },
+      "Ironing": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      },
+      "Packaging": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "d84cf5fd",
+    "customerId": "086ad5e4",
+    "receivedDate": "2026-11-06",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 26,
+        "total": 26
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 26,
+        "In Progress": 0,
+        "total": 26
+      },
+      "Packaging": {
+        "Pending": 26,
+        "In Progress": 0,
+        "total": 26
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "1f6234cf",
+    "customerId": "d5a9db84",
+    "receivedDate": "2026-11-07",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 9,
+        "total": 9
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "Packaging": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "7260d9d6",
+    "customerId": "7f71ef0d",
+    "receivedDate": "2026-11-07",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "c34f69e5",
+    "customerId": "a5b67394",
+    "receivedDate": "2026-11-07",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Ironing": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Packaging": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "d6ebac3e",
+    "customerId": "8ba38ac5",
+    "receivedDate": "2026-11-07",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 38,
+        "total": 38
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 38,
+        "In Progress": 0,
+        "total": 38
+      },
+      "Packaging": {
+        "Pending": 38,
+        "In Progress": 0,
+        "total": 38
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "e6c99a14",
+    "customerId": "d5a9db84",
+    "receivedDate": "2026-11-07",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 5,
+        "In Progress": 0,
+        "total": 5
+      },
+      "Ironing": {
+        "Pending": 5,
+        "In Progress": 0,
+        "total": 5
+      },
+      "Packaging": {
+        "Pending": 5,
+        "In Progress": 0,
+        "total": 5
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "419e3e2f",
+    "customerId": "2142e9d0",
+    "receivedDate": "2026-11-08",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      },
+      "Ironing": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      },
+      "Packaging": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "68d77f73",
+    "customerId": "f8342d65",
+    "receivedDate": "2026-11-08",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 24,
+        "total": 24
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 24,
+        "In Progress": 0,
+        "total": 24
+      },
+      "Packaging": {
+        "Pending": 24,
+        "In Progress": 0,
+        "total": 24
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "736b268a",
+    "customerId": "2142e9d0",
+    "receivedDate": "2026-11-08",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 28,
+        "total": 28
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 28,
+        "In Progress": 0,
+        "total": 28
+      },
+      "Packaging": {
+        "Pending": 28,
+        "In Progress": 0,
+        "total": 28
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "cc8d2ad9",
+    "customerId": "4dd2e35a",
+    "receivedDate": "2026-11-08",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 16,
+        "In Progress": 0,
+        "total": 16
+      },
+      "Packaging": {
+        "Pending": 16,
+        "In Progress": 0,
+        "total": 16
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "cfc45c2b",
+    "customerId": "f8342d65",
+    "receivedDate": "2026-11-08",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 6,
+        "total": 6
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 6,
+        "In Progress": 0,
+        "total": 6
+      },
+      "Packaging": {
+        "Pending": 6,
+        "In Progress": 0,
+        "total": 6
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "dee82b7d",
+    "customerId": "e9c807c6",
+    "receivedDate": "2026-11-08",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 15,
+        "total": 15
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 15,
+        "In Progress": 0,
+        "total": 15
+      },
+      "Packaging": {
+        "Pending": 15,
+        "In Progress": 0,
+        "total": 15
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "f46b4795",
+    "customerId": "ad199c9e",
+    "receivedDate": "2026-11-08",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 10,
+        "total": 10
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Packaging": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "1311b2f4",
+    "customerId": "4ab81ecb",
+    "receivedDate": "2026-11-09",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 12,
+        "total": 12
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 12,
+        "In Progress": 0,
+        "total": 12
+      },
+      "Packaging": {
+        "Pending": 12,
+        "In Progress": 0,
+        "total": 12
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "2079b1c7",
+    "customerId": "93df177f",
+    "receivedDate": "2026-11-09",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 6,
+        "total": 6
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 6,
+        "In Progress": 0,
+        "total": 6
+      },
+      "Packaging": {
+        "Pending": 6,
+        "In Progress": 0,
+        "total": 6
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "5c55928d",
+    "customerId": "bff13f92",
+    "receivedDate": "2026-11-09",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "6085ef4d",
+    "customerId": "961842ac",
+    "receivedDate": "2026-11-09",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "6c53594f",
+    "customerId": "8935db2e",
+    "receivedDate": "2026-11-09",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Packaging": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "9e775dd9",
+    "customerId": "5ecb72c3",
+    "receivedDate": "2026-11-09",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Packaging": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "b0f87a23",
+    "customerId": "bff13f92",
+    "receivedDate": "2026-11-09",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 18,
+        "total": 18
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 18,
+        "In Progress": 0,
+        "total": 18
+      },
+      "Logistics": {
+        "Pending": 2,
+        "In Progress": 0,
+        "total": 2
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "c38a23a5",
+    "customerId": "828c3d4f",
+    "receivedDate": "2026-11-09",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 19,
+        "total": 19
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 19,
+        "In Progress": 0,
+        "total": 19
+      },
+      "Packaging": {
+        "Pending": 19,
+        "In Progress": 0,
+        "total": 19
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "c7dec282",
+    "customerId": "bff13f92",
+    "receivedDate": "2026-11-09",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 42,
+        "total": 42
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 42,
+        "In Progress": 0,
+        "total": 42
+      },
+      "Packaging": {
+        "Pending": 42,
+        "In Progress": 0,
+        "total": 42
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "d7506b58",
+    "customerId": "48c80119",
+    "receivedDate": "2026-11-09",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 14,
+        "total": 14
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 14,
+        "In Progress": 0,
+        "total": 14
+      },
+      "Packaging": {
+        "Pending": 14,
+        "In Progress": 0,
+        "total": 14
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "0bdc4a9a",
+    "customerId": "d7ebd96b",
+    "receivedDate": "2026-11-11",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 32,
+        "total": 32
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 32,
+        "In Progress": 0,
+        "total": 32
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "5b9029cb",
+    "customerId": "c7e2a14b",
+    "receivedDate": "2026-11-11",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 11,
+        "In Progress": 0,
+        "total": 11
+      },
+      "Ironing": {
+        "Pending": 11,
+        "In Progress": 0,
+        "total": 11
+      },
+      "Packaging": {
+        "Pending": 11,
+        "In Progress": 0,
+        "total": 11
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "739c2dbb",
+    "customerId": "ff52c169",
+    "receivedDate": "2026-11-11",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 21,
+        "total": 21
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 21,
+        "In Progress": 0,
+        "total": 21
+      },
+      "Packaging": {
+        "Pending": 21,
+        "In Progress": 0,
+        "total": 21
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "7b5808f2",
+    "customerId": "c7e2a14b",
+    "receivedDate": "2026-11-11",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "92a28d67",
+    "customerId": "bdd8854c",
+    "receivedDate": "2026-11-11",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 16,
+        "total": 16
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 16,
+        "In Progress": 0,
+        "total": 16
+      },
+      "Packaging": {
+        "Pending": 16,
+        "In Progress": 0,
+        "total": 16
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "ad5721b4",
+    "customerId": "3ac29212",
+    "receivedDate": "2026-11-11",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "c59e280a",
+    "customerId": "d49abd76",
+    "receivedDate": "2026-11-11",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 4,
+        "total": 4
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 4,
+        "In Progress": 0,
+        "total": 4
+      },
+      "Packaging": {
+        "Pending": 4,
+        "In Progress": 0,
+        "total": 4
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "e38e4d7b",
+    "customerId": "0758f46e",
+    "receivedDate": "2026-11-11",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Packaging": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "493ab26a",
+    "customerId": "9ab16aa6",
+    "receivedDate": "2026-11-12",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 8,
+        "total": 8
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Packaging": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "4c68dc53",
+    "customerId": "9ab16aa6",
+    "receivedDate": "2026-11-12",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 20,
+        "total": 20
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 20,
+        "In Progress": 0,
+        "total": 20
+      },
+      "Packaging": {
+        "Pending": 20,
+        "In Progress": 0,
+        "total": 20
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "7d31055f",
+    "customerId": "8a9d14eb",
+    "receivedDate": "2026-11-12",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 41,
+        "total": 41
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 41,
+        "In Progress": 0,
+        "total": 41
+      },
+      "Packaging": {
+        "Pending": 41,
+        "In Progress": 0,
+        "total": 41
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "aca37751",
+    "customerId": "5ab7ae75",
+    "receivedDate": "2026-11-12",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 4,
+        "total": 4
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 4,
+        "In Progress": 0,
+        "total": 4
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "cec5dc88",
+    "customerId": "9ab16aa6",
+    "receivedDate": "2026-11-12",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 7,
+        "total": 7
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Packaging": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "f338b926",
+    "customerId": "d6546532",
+    "receivedDate": "2026-11-12",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 8,
+        "total": 8
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Packaging": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "f60f415f",
+    "customerId": "9ab16aa6",
+    "receivedDate": "2026-11-12",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 10,
+        "total": 10
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Packaging": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "0a2afd01",
+    "customerId": "d2ec63e7",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 20,
+        "total": 20
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 20,
+        "In Progress": 0,
+        "total": 20
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "0fde92b4",
+    "customerId": "aa31698d",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 9,
+        "total": 9
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "Packaging": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "34e7fbe3",
+    "customerId": "6683f2bc",
+    "receivedDate": "2026-11-13",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "39cc7821",
+    "customerId": "e0cb5927",
+    "receivedDate": "2026-11-13",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "4892d1ae",
+    "customerId": "63b72ce4",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 22,
+        "total": 22
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 22,
+        "In Progress": 0,
+        "total": 22
+      },
+      "Packaging": {
+        "Pending": 22,
+        "In Progress": 0,
+        "total": 22
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "5292713b",
+    "customerId": "f1a43af1",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 26,
+        "total": 26
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 26,
+        "In Progress": 0,
+        "total": 26
+      },
+      "Packaging": {
+        "Pending": 26,
+        "In Progress": 0,
+        "total": 26
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "5692957d",
+    "customerId": "6d35e8a4",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 50,
+        "total": 50
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 50,
+        "In Progress": 0,
+        "total": 50
+      },
+      "Packaging": {
+        "Pending": 50,
+        "In Progress": 0,
+        "total": 50
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "5b0e498b",
+    "customerId": "7aa25bd9",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 1,
+        "total": 1
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      },
+      "Packaging": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "5d5a9da9",
+    "customerId": "45018a40",
+    "receivedDate": "2026-11-13",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "705b1961",
+    "customerId": "e966a75e",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 20,
+        "total": 20
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 20,
+        "In Progress": 0,
+        "total": 20
+      },
+      "Packaging": {
+        "Pending": 20,
+        "In Progress": 0,
+        "total": 20
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "7061c45e",
+    "customerId": "f1a43af1",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 3,
+        "In Progress": 0,
+        "total": 3
+      },
+      "Ironing": {
+        "Pending": 3,
+        "In Progress": 0,
+        "total": 3
+      },
+      "Packaging": {
+        "Pending": 3,
+        "In Progress": 0,
+        "total": 3
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "7bbf3277",
+    "customerId": "7aa25bd9",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 25,
+        "total": 25
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 25,
+        "In Progress": 0,
+        "total": 25
+      },
+      "Packaging": {
+        "Pending": 25,
+        "In Progress": 0,
+        "total": 25
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "b195ceca",
+    "customerId": "c7028103",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 7,
+        "total": 7
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Packaging": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "b63f8c72",
+    "customerId": "c5f0b659",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 16,
+        "total": 16
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 16,
+        "In Progress": 0,
+        "total": 16
+      },
+      "Packaging": {
+        "Pending": 16,
+        "In Progress": 0,
+        "total": 16
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "baca8496",
+    "customerId": "c767e9c3",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 7,
+        "total": 7
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Packaging": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "ced3f0b0",
+    "customerId": "3b6650a5",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 13,
+        "total": 13
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 13,
+        "In Progress": 0,
+        "total": 13
+      },
+      "Packaging": {
+        "Pending": 13,
+        "In Progress": 0,
+        "total": 13
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "e3a4965b",
+    "customerId": "9da9ad41",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Ironing": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Packaging": {
+        "Pending": 7,
+        "In Progress": 0,
+        "total": 7
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "e75cc141",
+    "customerId": "a9a314eb",
+    "receivedDate": "2026-11-13",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "e77136a6",
+    "customerId": "97fc9858",
+    "receivedDate": "2026-11-13",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 9,
+        "total": 9
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "Packaging": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "282ea3bf",
+    "customerId": "3df99463",
+    "receivedDate": "2026-11-14",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "2e215b32",
+    "customerId": "6151a4bb",
+    "receivedDate": "2026-11-14",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 12,
+        "total": 12
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 12,
+        "In Progress": 0,
+        "total": 12
+      },
+      "Packaging": {
+        "Pending": 12,
+        "In Progress": 0,
+        "total": 12
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "5442c9f5",
+    "customerId": "5b2a8892",
+    "receivedDate": "2026-11-14",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "5e24d13a",
+    "customerId": "c35ddacd",
+    "receivedDate": "2026-11-14",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "8adb1a53",
+    "customerId": "86ec7eed",
+    "receivedDate": "2026-11-14",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 10,
+        "total": 10
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Packaging": {
+        "Pending": 10,
+        "In Progress": 0,
+        "total": 10
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "8dc886ff",
+    "customerId": "49f65d88",
+    "receivedDate": "2026-11-14",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 8,
+        "total": 8
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Packaging": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "9a416073",
+    "customerId": "169f0ef9",
+    "receivedDate": "2026-11-14",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 1,
+        "total": 1
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      },
+      "Packaging": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "9df9fddc",
+    "customerId": "e5b936f3",
+    "receivedDate": "2026-11-14",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "a196f345",
+    "customerId": "7f33674e",
+    "receivedDate": "2026-11-14",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 19,
+        "total": 19
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 19,
+        "In Progress": 0,
+        "total": 19
+      },
+      "Packaging": {
+        "Pending": 19,
+        "In Progress": 0,
+        "total": 19
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "d2628a08",
+    "customerId": "50f24d1d",
+    "receivedDate": "2026-11-14",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "10e09cb9",
+    "customerId": "a6f50d75",
+    "receivedDate": "2026-11-15",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 14,
+        "In Progress": 0,
+        "total": 14
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 14,
+        "In Progress": 0,
+        "total": 14
+      },
+      "Packaging": {
+        "Pending": 14,
+        "In Progress": 0,
+        "total": 14
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "1215213f",
+    "customerId": "5a1506b8",
+    "receivedDate": "2026-11-15",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 4,
+        "In Progress": 0,
+        "total": 4
+      },
+      "Ironing": {
+        "Pending": 4,
+        "In Progress": 0,
+        "total": 4
+      },
+      "Packaging": {
+        "Pending": 4,
+        "In Progress": 0,
+        "total": 4
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "195e08d9",
+    "customerId": "425e7bea",
+    "receivedDate": "2026-11-15",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 14,
+        "In Progress": 0,
+        "total": 14
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 14,
+        "In Progress": 0,
+        "total": 14
+      },
+      "Packaging": {
+        "Pending": 14,
+        "In Progress": 0,
+        "total": 14
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "463d799d",
+    "customerId": "1c364bae",
+    "receivedDate": "2026-11-15",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "5c96faf5",
+    "customerId": "bac2e4eb",
+    "receivedDate": "2026-11-15",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "Packaging": {
+        "Pending": 9,
+        "In Progress": 0,
+        "total": 9
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "80f86cf9",
+    "customerId": "bac2e4eb",
+    "receivedDate": "2026-11-15",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Packaging": {
+        "Pending": 8,
+        "In Progress": 0,
+        "total": 8
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "a12339cd",
+    "customerId": "5b7fbced",
+    "receivedDate": "2026-11-15",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "e5d7ea9c",
+    "customerId": "692816af",
+    "receivedDate": "2026-11-15",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "e86a963a",
+    "customerId": "e962552d",
+    "receivedDate": "2026-11-15",
+    "status": "APPROVED",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 13,
+        "In Progress": 0,
+        "total": 13
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 13,
+        "In Progress": 0,
+        "total": 13
+      },
+      "Packaging": {
+        "Pending": 13,
+        "In Progress": 0,
+        "total": 13
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "ef646c59",
+    "customerId": "f37129e2",
+    "receivedDate": "2026-11-15",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 3,
+        "In Progress": 0,
+        "total": 3
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "16496a2d",
+    "customerId": "3c08d22f",
+    "receivedDate": "2026-11-16",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "fe76e41b",
+    "customerId": "1311fc02",
+    "receivedDate": "2026-11-16",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 1,
+        "In Progress": 0,
+        "total": 1
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  },
+  {
+    "orderId": "a3312925",
+    "customerId": "bac988cd",
+    "receivedDate": "2026-11-17",
+    "status": "PENDING",
+    "openTickets": {
+      "Tagging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Washing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "DryCleaning": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Ironing": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Packaging": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      },
+      "Logistics": {
+        "Pending": 0,
+        "In Progress": 0,
+        "total": 0
+      }
+    },
+    "reason": "No strictly later non-cancelled order; receivedDate on/after cutoff"
+  }
+]

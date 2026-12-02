@@ -1,0 +1,66 @@
+{
+ "orders": [
+  {
+   "id": "23c6958c",
+   "status": "APPROVED",
+   "updated_at": "Date(2026,8,29,8,39,37)",
+   "updated_by": "admin"
+  }
+ ],
+ "tickets": [
+  {
+   "id": "PCK-23c6958c-wagIEOIr",
+   "status": "Pending",
+   "started_at": null,
+   "started_by": null,
+   "completed_at": null,
+   "scanned_by": null,
+   "updated_by": null
+  },
+  {
+   "id": "PCK-23c6958c-mquDU8la",
+   "status": "Pending",
+   "started_at": null,
+   "started_by": null,
+   "completed_at": null,
+   "scanned_by": null,
+   "updated_by": null
+  },
+  {
+   "id": "PCK-23c6958c-40pVzPOh",
+   "status": "Pending",
+   "started_at": null,
+   "started_by": null,
+   "completed_at": null,
+   "scanned_by": null,
+   "updated_by": null
+  },
+  {
+   "id": "PCK-23c6958c-yrVLk8Dw",
+   "status": "Pending",
+   "started_at": null,
+   "started_by": null,
+   "completed_at": null,
+   "scanned_by": null,
+   "updated_by": null
+  },
+  {
+   "id": "PCK-23c6958c-QmvGPL49",
+   "status": "Pending",
+   "started_at": null,
+   "started_by": null,
+   "completed_at": null,
+   "scanned_by": null,
+   "updated_by": null
+  },
+  {
+   "id": "PCK-23c6958c-yjRaHiTk",
+   "status": "Pending",
+   "started_at": null,
+   "started_by": null,
+   "completed_at": null,
+   "scanned_by": null,
+   "updated_by": null
+  }
+ ]
+}

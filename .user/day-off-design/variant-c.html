@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day off - Rota board</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+<style>
+:root{
+  --color-primary:#00564b; --color-on-primary:#fff; --color-primary-container:#007a69;
+  --color-secondary-container:#eef6d3; --color-on-secondary-container:#3f5a06;
+  --color-surface:#f8fafa; --color-on-surface:#073f38; --color-on-surface-variant:#5f7772;
+  --color-surface-container-lowest:#fff; --color-surface-container-low:#f2f4f4;
+  --color-surface-container:#eceeee; --color-surface-container-high:#e6e8e8;
+  --color-outline-variant:#cae0dc; --color-error:#c94e3d; --color-error-container:#ffdad6;
+  --color-on-error-container:#93000a; --color-warning-container:#fef3c7;
+  --color-on-warning-container:#78350f; --color-success-container:#dcfce7;
+  --color-on-success-container:#14532d; --color-info-container:#dcecf3;
+  --color-on-info-container:#0c4a63; --color-lime:#b2df26;
+  --font-head:"Noto Sans Thai",Manrope,sans-serif;
+  --font-body:"Noto Sans Thai",Inter,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--font-body);color:var(--color-on-surface);
+  background:var(--color-surface-container-high);
+  display:flex;align-items:center;justify-content:center;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+.material-symbols-outlined{font-size:20px;line-height:1;font-variation-settings:'FILL' 0,'wght' 500;flex:none}
+.material-symbols-outlined.fill{font-variation-settings:'FILL' 1,'wght' 500}
+
+/* ---------- phone frame ---------- */
+.phone{
+  position:relative;width:390px;height:844px;overflow:hidden;
+  background:var(--color-surface);border-radius:28px;
+  box-shadow:0 18px 50px color-mix(in srgb,var(--color-on-surface) 22%,transparent);
+}
+.scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+@media (max-width:430px){
+  body{display:block}
+  .phone{width:100%;height:100dvh;border-radius:0;box-shadow:none}
+}
+
+/* ---------- header (existing shell) ---------- */
+.hdr{position:relative;overflow:hidden;background:var(--color-primary);color:var(--color-on-primary);padding:16px 16px 36px}
+.hdr .ring{position:absolute;top:-100px;right:-130px;width:250px;height:250px;border-radius:50%;
+  border:32px solid color-mix(in srgb,var(--color-lime) 17%,transparent)}
+.hdr .dot{position:absolute;right:30px;bottom:-14px;width:38px;height:38px;border-radius:50%;
+  background:var(--color-lime);box-shadow:-22px -11px 0 color-mix(in srgb,var(--color-lime) 30%,transparent)}
+.hdr>*:not(.ring):not(.dot){position:relative}
+.back{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+  border:1.5px solid color-mix(in srgb,var(--color-on-primary) 70%,transparent);color:var(--color-on-primary)}
+.back:focus-visible{outline:2px solid var(--color-lime);outline-offset:2px}
+.hdr .eyebrow{margin-top:14px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--color-secondary-container)}
+.hdr h1{font-family:var(--font-head);font-size:23px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+.rules{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-width:300px}
+.rules span{font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:99px;
+  border:1px solid color-mix(in srgb,var(--color-on-primary) 40%,transparent);color:var(--color-on-primary)}
+
+/* ---------- body ---------- */
+.body{position:relative;z-index:1;margin-top:-16px;border-radius:16px 16px 0 0;background:var(--color-surface);padding:16px 16px 28px}
+.sec{margin-bottom:18px}
+.sec-h{margin-bottom:10px}
+.sec-h h2{font-family:var(--font-head);font-size:17px;font-weight:800;color:var(--color-on-surface);letter-spacing:-.01em}
+.sec-h p{font-size:12px;color:var(--color-on-surface-variant);margin-top:1px}
+
+/* ---------- name tags (one style per person) ---------- */
+.tag{
+  --tg-bg:var(--color-surface-container-lowest);--tg-fg:var(--color-on-surface);--tg-bd:var(--color-outline-variant);
+  --av-bg:var(--color-surface-container-lowest);--av-fg:var(--color-on-surface);--pin:var(--color-surface);--rot:0deg;
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;
+  width:100%;padding:9px 2px 4px;border-radius:7px;border:1.5px solid var(--tg-bd);
+  background:var(--tg-bg);color:var(--tg-fg);transform:rotate(var(--rot));min-width:0;
+}
+.tag .pin{position:absolute;top:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;
+  background:var(--pin);box-shadow:inset 0 1px 1px color-mix(in srgb,var(--color-on-surface) 35%,transparent)}
+.tag .av{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;
+  background:var(--av-bg);color:var(--av-fg);font-family:var(--font-head);font-size:10.5px;font-weight:800}
+.tag .nm{max-width:100%;font-size:9px;font-weight:700;line-height:1.15;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.t-Ploy{--tg-bg:var(--color-primary);--tg-fg:var(--color-on-primary);--tg-bd:var(--color-primary);
+  --av-bg:var(--color-lime);--av-fg:var(--color-primary);--pin:var(--color-lime);--rot:-1deg}
+.t-Somchai{--tg-bg:var(--color-secondary-container);--tg-fg:var(--color-on-secondary-container);--tg-bd:var(--color-on-secondary-container);--av-fg:var(--color-on-secondary-container);--rot:1.5deg}
+.t-Nok{--tg-bg:var(--color-info-container);--tg-fg:var(--color-on-info-container);--tg-bd:var(--color-on-info-container);--av-fg:var(--color-on-info-container);--rot:-1.5deg}
+.t-Ann{--tg-bg:var(--color-warning-container);--tg-fg:var(--color-on-warning-container);--tg-bd:var(--color-on-warning-container);--av-fg:var(--color-on-warning-container);--rot:1deg}
+.t-Lek{--tg-fg:var(--color-on-success-container);--tg-bd:var(--color-on-success-container);--av-fg:var(--color-on-success-container);--rot:-1deg;
+  background:radial-gradient(var(--color-on-success-container) 0.8px,transparent 1px) 0 0/5px 5px,var(--color-success-container)}
+.t-Bee{--tg-bg:var(--color-surface-container-lowest);--tg-fg:var(--color-on-surface);--tg-bd:var(--color-on-surface-variant);
+  --av-bg:var(--color-on-surface-variant);--av-fg:var(--color-on-primary);--rot:1.5deg}
+.t-Mint{--tg-fg:var(--color-on-surface);--tg-bd:var(--color-on-surface-variant);--rot:-1.5deg;
+  background:repeating-linear-gradient(135deg,var(--color-surface-container-high) 0 4px,var(--color-surface-container-lowest) 4px 8px)}
+.t-Mint .nm,.t-Lek .nm{background:var(--color-surface-container-lowest);padding:0 3px;border-radius:3px}
+
+/* ---------- who still needs a day off ---------- */
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.st{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.st .tagwrap{position:relative;width:100%}
+.st .tag{padding-top:10px;padding-bottom:5px}
+.st .tag .av{width:24px;height:24px;font-size:12px}
+.st .tag .nm{font-size:9.5px}
+.st.done .tag{opacity:.5}
+.st.need .tag{box-shadow:0 3px 0 color-mix(in srgb,var(--color-on-surface) 18%,transparent)}
+.st .chk{position:absolute;top:-5px;right:-4px;z-index:2;width:16px;height:16px;border-radius:50%;
+  background:var(--color-primary);color:var(--color-on-primary);display:grid;place-items:center}
+.st .chk .material-symbols-outlined{font-size:12px;font-variation-settings:'FILL' 1,'wght' 700}
+.st .cap{font-size:9.5px;font-weight:700;line-height:1;color:var(--color-on-surface-variant);white-space:nowrap}
+.st.need .cap{background:var(--color-warning-container);color:var(--color-on-warning-container);padding:3px 5px;border-radius:99px}
+.st .you{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);z-index:2;font-size:8px;font-weight:800;
+  text-transform:uppercase;letter-spacing:.08em;padding:1px 4px;border-radius:99px;background:var(--color-lime);color:var(--color-primary)}
+
+/* ---------- the board ---------- */
+.board{border:2px solid var(--color-outline-variant);border-radius:16px;background:var(--color-surface-container-low);overflow:hidden;padding:0 4px 4px}
+.rail{margin:0 -4px 6px;background:var(--color-primary);padding:8px 8px 7px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.rail span{text-align:center;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--color-secondary-container)}
+.week{border:2px solid transparent;border-radius:11px;padding:2px;margin-bottom:5px;transition:border-color .15s}
+.week:last-child{margin-bottom:0}
+.week.focus{border-color:var(--color-primary);background:var(--color-surface-container-lowest)}
+.tape{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;height:26px;padding:0 7px;margin-bottom:3px;border-radius:6px;
+  background:var(--color-secondary-container);color:var(--color-on-secondary-container);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.tape .wl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tape .wl em{font-style:normal;font-weight:600;letter-spacing:.02em;text-transform:none;opacity:.85;margin-left:4px}
+.tape .chip{flex:none;text-transform:none;letter-spacing:0;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;display:flex;align-items:center;gap:3px}
+.tape .chip .material-symbols-outlined{font-size:12px}
+.chip.mine{background:var(--color-success-container);color:var(--color-on-success-container)}
+.chip.need{background:var(--color-warning-container);color:var(--color-on-warning-container)}
+.chip.na{background:var(--color-surface-container-lowest);color:var(--color-on-surface-variant)}
+.week.focus .tape{background:var(--color-primary);color:var(--color-on-primary)}
+.tape:focus-visible,.cell:focus-visible,.qb:focus-visible,.nav:focus-visible,.btn:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+
+.cell{
+  position:relative;height:74px;padding:3px;border-radius:8px;display:flex;flex-direction:column;gap:2px;min-width:0;
+  border:1px solid var(--color-outline-variant);background:var(--color-surface-container-lowest);text-align:left;
+}
+.cell .dr{display:flex;align-items:baseline;justify-content:space-between;gap:1px;height:12px;padding:0 1px}
+.cell .dn{font-size:10.5px;font-weight:800;color:var(--color-on-surface);line-height:1;white-space:nowrap}
+.cell .dn small{font-size:7.5px;font-weight:700;color:var(--color-on-surface-variant);margin-left:1px;text-transform:uppercase}
+.cell .dr .material-symbols-outlined{font-size:11px;color:var(--color-on-surface-variant)}
+.cell .body-c{flex:1;display:flex;min-height:0}
+.cell .tag{height:100%;justify-content:center;padding-top:8px}
+
+/* free + bookable: an empty slot asking for a tag */
+.cell.free{border:1.5px dashed var(--color-primary);cursor:pointer}
+.cell.free .body-c{align-items:center;justify-content:center;flex-direction:column;gap:1px;color:var(--color-primary)}
+.cell.free .body-c .material-symbols-outlined{font-size:22px;font-variation-settings:'FILL' 0,'wght' 600}
+.cell.free .body-c b{font-size:8.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.cell.free:active{background:var(--color-secondary-container)}
+/* mine */
+.cell.mine{border:2px solid var(--color-primary);padding:2px}
+.cell.mine .dr .material-symbols-outlined{color:var(--color-primary);font-variation-settings:'FILL' 1,'wght' 600}
+/* taken by someone else */
+.cell.taken{cursor:default}
+/* free but I already have a day off that week */
+.cell.blocked{border-color:var(--color-outline-variant);
+  background:repeating-linear-gradient(135deg,var(--color-surface-container) 0 3px,var(--color-surface-container-lowest) 3px 7px)}
+.cell.blocked .dn{color:var(--color-on-surface-variant)}
+.cell.blocked .body-c{align-items:center;justify-content:center;flex-direction:column;gap:1px;color:var(--color-on-surface-variant)}
+.cell.blocked .body-c b{font-size:8px;font-weight:700;background:var(--color-surface-container-lowest);padding:0 3px;border-radius:3px}
+/* past / today */
+.cell.past,.cell.today{background:var(--color-surface-container);border-color:var(--color-surface-container-high)}
+.cell.past .dn{color:var(--color-on-surface-variant);text-decoration:line-through}
+.cell.past .tag{opacity:.5}
+.cell.today .dn{background:var(--color-primary);color:var(--color-on-primary);padding:2px 4px;border-radius:99px;margin:-2px 0 0 -2px}
+.cell.today .body-c{align-items:flex-end;justify-content:center}
+.cell.today .body-c b{font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--color-on-surface-variant);padding-bottom:3px}
+/* outside the 14-day window */
+.cell.outside{background:transparent;border:1.5px dotted var(--color-outline-variant)}
+.cell.outside .dn{color:var(--color-on-surface-variant);opacity:.7}
+.cell.outside .body-c{align-items:center;justify-content:center;flex-direction:column;color:var(--color-on-surface-variant);opacity:.7}
+.cell.outside .body-c .material-symbols-outlined{font-size:16px}
+.cell.outside .body-c b{font-size:8px;font-weight:700}
+
+/* ---------- week card ---------- */
+.wcard{margin-top:12px;border-radius:16px;padding:14px;background:var(--color-surface-container-lowest);border:1px solid var(--color-outline-variant)}
+.wcard.is-mine{background:var(--color-success-container);border-color:transparent;color:var(--color-on-success-container)}
+.wcard.is-closed{background:var(--color-info-container);border-color:transparent;color:var(--color-on-info-container)}
+.wc-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.wc-top .ttl{flex:1;min-width:0;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;opacity:.8}
+.nav{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid currentColor;flex:none}
+.nav[disabled]{opacity:.3;cursor:default}
+.wcard h3{font-family:var(--font-head);font-size:17px;font-weight:800;letter-spacing:-.02em;line-height:1.25;color:var(--color-on-surface)}
+.wcard.is-mine h3{color:var(--color-on-success-container)}
+.wcard.is-closed h3{color:var(--color-on-info-container)}
+.wcard p{font-size:12.5px;line-height:1.45;margin-top:4px;color:var(--color-on-surface-variant)}
+.wcard.is-mine p,.wcard.is-closed p{color:inherit}
+.ask{display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 10px;border-radius:10px;font-size:12.5px;font-weight:700;
+  background:var(--color-surface-container-lowest);color:var(--color-on-surface)}
+.ask .material-symbols-outlined{color:var(--color-primary)}
+.qbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.qb{height:44px;padding:0 14px 0 10px;border-radius:99px;display:flex;align-items:center;gap:6px;
+  background:var(--color-surface-container-lowest);border:2px solid var(--color-primary);color:var(--color-primary);font-size:13px;font-weight:800}
+
+/* ---------- legend ---------- */
+.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px}
+.lg{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:var(--color-on-surface-variant);line-height:1.15;min-width:0}
+.sw{flex:none;width:22px;height:26px;border-radius:5px;border:1px solid var(--color-outline-variant);background:var(--color-surface-container-lowest);display:grid;place-items:center;overflow:hidden}
+.sw.free{border:1.5px dashed var(--color-primary);color:var(--color-primary)}
+.sw.free .material-symbols-outlined{font-size:14px}
+.sw.mine{border:2px solid var(--color-primary);background:var(--color-primary)}
+.sw.taken{background:var(--color-info-container);border-color:var(--color-on-info-container)}
+.sw.blocked{background:repeating-linear-gradient(135deg,var(--color-surface-container) 0 3px,var(--color-surface-container-lowest) 3px 7px)}
+.sw.past{background:var(--color-surface-container);border-color:var(--color-surface-container-high)}
+.sw.outside{background:transparent;border:1.5px dotted var(--color-outline-variant)}
+
+/* ---------- sheet / toast layer ---------- */
+.layer{position:absolute;inset:0;z-index:10;pointer-events:none}
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--color-on-surface) 45%,transparent);opacity:0;transition:opacity .2s}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;background:var(--color-surface);border-radius:24px 24px 0 0;
+  padding:10px 16px 22px;transform:translateY(105%);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+.layer.open{pointer-events:auto}
+.layer.open .scrim{opacity:1}
+.layer.open .sheet{transform:none}
+.grab{width:40px;height:4px;border-radius:99px;background:var(--color-outline-variant);margin:0 auto 14px}
+.sh-top{display:flex;gap:14px;align-items:flex-start}
+.slot{flex:none;width:92px;border-radius:12px;padding:6px;background:var(--color-surface-container-lowest);border:1px solid var(--color-outline-variant)}
+.slot .sd{font-size:11px;font-weight:800;margin-bottom:5px;color:var(--color-on-surface)}
+.slot .sd small{font-weight:700;color:var(--color-on-surface-variant);text-transform:uppercase;font-size:9px;margin-left:2px}
+.slot .tag{padding:13px 4px 7px;border-radius:9px;gap:4px}
+.slot .tag .pin{top:5px;width:6px;height:6px;margin-left:-3px}
+.slot .tag .av{width:34px;height:34px;font-size:16px}
+.slot .tag .nm{font-size:12px}
+.slot.ghost{border:1.5px dashed var(--color-primary)}
+.slot.ghost .tag{opacity:.45}
+.sh-txt{min-width:0;flex:1}
+.sh-txt h2{font-family:var(--font-head);font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.25;color:var(--color-on-surface)}
+.sh-txt p{font-size:12.5px;line-height:1.45;color:var(--color-on-surface-variant);margin-top:4px}
+.ul{list-style:none;margin:14px 0 16px;display:grid;gap:8px}
+.ul li{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.4;color:var(--color-on-surface)}
+.ul li .material-symbols-outlined{color:var(--color-primary);font-size:18px;margin-top:1px}
+.alert{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px;border-radius:12px;background:var(--color-error-container);color:var(--color-on-error-container);font-size:13px;font-weight:700;line-height:1.4}
+.okbox{display:flex;gap:10px;align-items:flex-start;margin:14px 0 16px;padding:12px;border-radius:12px;background:var(--color-success-container);color:var(--color-on-success-container);font-size:13px;font-weight:700;line-height:1.4}
+.btns{display:grid;gap:10px;margin-top:16px}
+.ul + .btns{margin-top:0}
+.btn{height:52px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:800;text-align:center;padding:0 16px}
+.btn.primary{background:var(--color-primary);color:var(--color-on-primary)}
+.btn.secondary{background:var(--color-surface-container-lowest);border:2px solid var(--color-primary);color:var(--color-primary)}
+.btn[disabled]{opacity:.75;cursor:default}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid color-mix(in srgb,var(--color-on-primary) 35%,transparent);border-top-color:var(--color-on-primary);animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:absolute;left:16px;right:16px;bottom:18px;padding:12px 14px;border-radius:14px;background:var(--color-on-surface);color:var(--color-on-primary);
+  font-size:12.5px;font-weight:600;line-height:1.4;display:flex;gap:10px;align-items:flex-start;opacity:0;transform:translateY(12px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.toast .material-symbols-outlined{color:var(--color-lime);font-size:18px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="scroll">
+    <header class="hdr">
+      <div class="ring"></div><div class="dot"></div>
+      <button class="back" aria-label="Back"><span class="material-symbols-outlined">arrow_back</span></button>
+      <div class="eyebrow">Staff</div>
+      <h1>Day off</h1>
+      <div class="rules"><span>1 day off per week</span><span>1 person per day</span><span>Up to 14 days ahead</span></div>
+    </header>
+
+    <main class="body">
+      <section class="sec">
+        <div class="sec-h"><h2>Still needs a day off</h2><p id="stripSub"></p></div>
+        <div class="strip" id="strip" role="list"></div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-h"><h2>Rota board</h2><p>Open to book: Thu 29 Oct to Wed 11 Nov. Tap a week to focus it.</p></div>
+        <div class="board">
+          <div class="rail" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div id="weeks"></div>
+        </div>
+        <div class="wcard" id="wcard"></div>
+      </section>
+
+      <section class="sec" style="margin-bottom:0">
+        <div class="sec-h"><h2>Reading the board</h2></div>
+        <div class="legend">
+          <div class="lg"><span class="sw free"><span class="material-symbols-outlined">add</span></span>Free, tap to book</div>
+          <div class="lg"><span class="sw mine"></span>Your day off</div>
+          <div class="lg"><span class="sw taken"></span>Taken, name on it</div>
+          <div class="lg"><span class="sw blocked"></span>Closed, you have one this week</div>
+          <div class="lg"><span class="sw past"></span>Past or today</div>
+          <div class="lg"><span class="sw outside"></span>Not open yet</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="layer" id="layer">
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+const STAFF = ['Ploy','Somchai','Nok','Ann','Lek','Bee','Mint'];
+const ME = 'Ploy', TODAY = 2, FIRST = 3, LAST = 16;          // idx 0 = Mon 26 Oct
+const book = {0:'Nok',1:'Lek',4:'Somchai',6:'Ann',7:'Bee',8:'Ploy',10:'Mint',12:'Somchai',16:'Ann'};
+const DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DOWL = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+let focusW = 0, sheetIdx = null, sheetMode = null, conflictDone = false, toastT = null, lastFocus = null;
+
+const $ = id => document.getElementById(id);
+const dt = i => { const d = new Date(Date.UTC(2026,9,26+i)); return {d:d.getUTCDate(), m:MON[d.getUTCMonth()]}; };
+const lab = i => { const x = dt(i); return `${DOW[i%7]} ${x.d} ${x.m}`; };
+const labL = i => { const x = dt(i); return `${DOWL[i%7]} ${x.d} ${x.m}`; };
+const weekOf = i => Math.floor(i/7);
+const wRange = w => { const a = dt(w*7), b = dt(w*7+6); return `${a.d} ${a.m} - ${b.d} ${b.m}`; };
+const wName = w => ['This week','Next week','Week of 9 Nov'][w];
+const idxOf = (w, who) => { for (let i=w*7;i<w*7+7;i++) if (book[i]===who) return i; return -1; };
+const haveDay = (w, who) => idxOf(w, who) >= 0;
+const bookable = i => i>=FIRST && i<=LAST;
+function state(i){
+  if (i < TODAY) return 'past';
+  if (i === TODAY) return 'today';
+  if (book[i]) return book[i]===ME ? 'mine' : 'taken';
+  if (i > LAST) return 'outside';
+  return haveDay(weekOf(i), ME) ? 'blocked' : 'free';
+}
+const tagHTML = n => `<span class="tag t-${n}"><i class="pin"></i><span class="av">${n[0]}</span><span class="nm">${n}</span></span>`;
+const freeDays = w => { const a=[]; for (let i=w*7;i<w*7+7;i++) if (state(i)==='free') a.push(i); return a; };
+
+/* ---------- strip ---------- */
+function renderStrip(){
+  const need = STAFF.filter(n => !haveDay(focusW, n));
+  $('stripSub').textContent = `${wName(focusW)}, ${wRange(focusW)}: ` + (need.length ? `${need.length} of 7 have no day off yet` : 'everyone has a day off');
+  $('strip').innerHTML = STAFF.map(n => {
+    const has = haveDay(focusW, n), i = idxOf(focusW, n);
+    return `<div class="st ${has?'done':'need'}" role="listitem" aria-label="${n}: ${has ? 'day off '+DOW[i%7] : 'no day off yet'}">
+      <div class="tagwrap">${tagHTML(n)}${has ? '<span class="chk"><span class="material-symbols-outlined">check</span></span>' : ''}${n===ME?'<span class="you">You</span>':''}</div>
+      <span class="cap">${has ? DOW[i%7] : 'None yet'}</span></div>`;
+  }).join('');
+}
+
+/* ---------- board ---------- */
+function cellHTML(i){
+  const s = state(i), x = dt(i), who = book[i];
+  const mon = (i===0 || x.d===1) ? `<small>${x.m}</small>` : '';
+  let ico = '', inner = '', lbl = '';
+  if (s==='free'){ inner = `<span class="material-symbols-outlined">add</span><b>Free</b>`; lbl = 'free, tap to book'; }
+  if (s==='mine'){ ico = `<span class="material-symbols-outlined">lock</span>`; inner = tagHTML(who); lbl = 'your day off, locked'; }
+  if (s==='taken'){ inner = tagHTML(who); lbl = `${who} is off`; }
+  if (s==='blocked'){ inner = `<span class="material-symbols-outlined">block</span><b>Closed</b>`; lbl = 'closed, you already have a day off this week'; }
+  if (s==='past'){ inner = who ? tagHTML(who) : ''; lbl = who ? `past, ${who} was off` : 'past'; }
+  if (s==='today'){ inner = `<b>Today</b>`; lbl = 'today, not bookable'; }
+  if (s==='outside'){ inner = `<span class="material-symbols-outlined">schedule</span><b>Later</b>`; lbl = 'not open yet'; }
+  return `<button class="cell ${s}" data-i="${i}" aria-label="${labL(i)}: ${lbl}">
+    <span class="dr"><span class="dn">${x.d}${mon}</span>${ico}</span><span class="body-c">${inner}</span></button>`;
+}
+function chipHTML(w){
+  const m = idxOf(w, ME);
+  if (m >= 0) return `<span class="chip mine"><span class="material-symbols-outlined">lock</span>You: ${DOW[m%7]} ${dt(m).d}</span>`;
+  return freeDays(w).length ? `<span class="chip need">You: none yet</span>` : `<span class="chip na">Nothing open</span>`;
+}
+function renderBoard(){
+  $('weeks').innerHTML = [0,1,2].map(w => {
+    let cells = ''; for (let i=w*7;i<w*7+7;i++) cells += cellHTML(i);
+    return `<div class="week ${w===focusW?'focus':''}">
+      <button class="tape" data-w="${w}" aria-pressed="${w===focusW}">
+        <span class="wl">${wName(w)}<em>${wRange(w)}</em></span>${chipHTML(w)}</button>
+      <div class="row">${cells}</div></div>`;
+  }).join('');
+}
+
+/* ---------- week card ---------- */
+function renderCard(){
+  const w = focusW, m = idxOf(w, ME), fr = freeDays(w), c = $('wcard');
+  let cls = '', h = '';
+  const top = `<div class="wc-top"><span class="ttl">${wName(w)} &middot; ${wRange(w)}</span>
+    <button class="nav" data-nav="-1" aria-label="Previous week" ${w===0?'disabled':''}><span class="material-symbols-outlined">chevron_left</span></button>
+    <button class="nav" data-nav="1" aria-label="Next week" ${w===2?'disabled':''}><span class="material-symbols-outlined">chevron_right</span></button></div>`;
+  if (m >= 0){
+    cls = 'is-mine';
+    h = `${top}<h3>Your day off: ${labL(m)}</h3>
+      <p>That's your one day off for this week. The other days are closed to you.</p>
+      <div class="ask"><span class="material-symbols-outlined">support_agent</span>Need to change it? Ask an admin.</div>`;
+  } else if (fr.length){
+    h = `${top}<h3>No day off booked yet</h3>
+      <p>${fr.length===1 ? 'One slot is free' : fr.length+' slots are free'} this week. First to book gets the day.${w===2 ? ' Thu 12 to Sun 15 open up as the 14-day window moves.' : ''}</p>
+      <div class="qbs">${fr.map(i => `<button class="qb" data-book="${i}"><span class="material-symbols-outlined">add</span>${lab(i)}</button>`).join('')}</div>`;
+  } else {
+    cls = 'is-closed';
+    h = `${top}<h3>Nothing left to book</h3><p>Every open day this week is taken or has passed.</p>`;
+  }
+  c.className = 'wcard ' + cls; c.innerHTML = h;
+}
+
+function renderAll(){ renderStrip(); renderBoard(); renderCard(); }
+
+/* ---------- toast ---------- */
+function toast(msg){
+  const t = $('toast');
+  t.innerHTML = `<span class="material-symbols-outlined">info</span><span>${msg}</span>`;
+  t.classList.add('show'); clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('show'), 3400);
+}
+const tapMsg = i => {
+  const s = state(i), who = book[i];
+  return {
+    past: 'That day has passed. You can book from tomorrow.',
+    today: "Today can't be booked. Pick a day from tomorrow.",
+    outside: 'Not open yet. You can book up to 14 days ahead.',
+    blocked: 'You already have a day off that week. Need to change it? Ask an admin.',
+    taken: `${who} has ${DOWL[i%7]} off. Only 1 person can be off per day.`,
+    mine: 'This is your day off. Need to change it? Ask an admin.'
+  }[s];
+};
+
+/* ---------- sheet ---------- */
+function slotHTML(i, who, ghost){
+  const x = dt(i);
+  return `<div class="slot ${ghost?'ghost':''}"><div class="sd">${DOW[i%7]} ${x.d}<small>${x.m}</small></div>${tagHTML(who)}</div>`;
+}
+function renderSheet(mode, extra){
+  const i = sheetIdx, w = weekOf(i), name = labL(i), dayL = DOWL[i%7];
+  const sh = $('sheet'); let h = '<div class="grab"></div>';
+  if (mode === 'confirm' || mode === 'loading'){
+    const busy = mode === 'loading';
+    h += `<div class="sh-top">${slotHTML(i, ME, true)}
+      <div class="sh-txt"><h2 id="shTitle">Book ${name} off?</h2><p>Your name goes on this day for the whole shop to see.</p></div></div>
+      <ul class="ul">
+        <li><span class="material-symbols-outlined">event_available</span>It becomes your one day off for ${wRange(w)}.</li>
+        <li><span class="material-symbols-outlined">person</span>Nobody else can take ${dayL} once it's yours.</li>
+        <li><span class="material-symbols-outlined">lock</span>You can't change it yourself. Only an admin can.</li>
+      </ul>
+      <div class="btns">
+        <button class="btn primary" id="doBook" ${busy?'disabled':''}>${busy ? '<span class="spin"></span>Booking...' : 'Book '+name+' off'}</button>
+        <button class="btn secondary" id="doClose" ${busy?'disabled':''}>Pick another day</button>
+      </div>`;
+  }
+  if (mode === 'success'){
+    h += `<div class="sh-top">${slotHTML(i, ME, false)}
+      <div class="sh-txt"><h2 id="shTitle">${name} is your day off</h2><p>Your name is on the board.</p></div></div>
+      <div class="okbox"><span class="material-symbols-outlined fill">check_circle</span><span>Booked. Need to change it? Ask an admin.</span></div>
+      <div class="btns"><button class="btn primary" id="doClose">Back to the board</button></div>`;
+  }
+  if (mode === 'conflict'){
+    h += `<div class="sh-top">${slotHTML(i, extra, false)}
+      <div class="sh-txt"><h2 id="shTitle">Too late for ${dayL}</h2><p>Only 1 person can be off per day. First to book gets it.</p></div></div>
+      <div class="alert" role="alert"><span class="material-symbols-outlined fill">error</span><span>${extra} just took ${dayL}. Pick another day.</span></div>
+      <div class="btns"><button class="btn primary" id="doClose">Back to the board</button></div>`;
+  }
+  sh.innerHTML = h; sheetMode = mode;
+  const f = $('doBook') && !$('doBook').disabled ? $('doBook') : $('doClose');
+  if (f && !f.disabled) f.focus({preventScroll:true});
+}
+function openSheet(i){
+  lastFocus = document.activeElement; sheetIdx = i;
+  renderSheet('confirm'); $('layer').classList.add('open'); $('sheet').scrollTop = 0;
+}
+function closeSheet(){
+  if (sheetMode === 'loading') return;
+  $('layer').classList.remove('open'); sheetMode = null;
+  if (lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true});
+}
+function doBook(){
+  const i = sheetIdx; renderSheet('loading');
+  setTimeout(() => {
+    if (i === 5 && !conflictDone){                // Sat 31: Bee booked it a second earlier
+      conflictDone = true; book[i] = 'Bee';
+      renderSheet('conflict', 'Bee'); renderAll();
+    } else {
+      book[i] = ME; renderSheet('success'); renderAll();
+    }
+  }, 900);
+}
+
+/* ---------- events ---------- */
+function focusWeek(w){ focusW = Math.max(0, Math.min(2, w)); renderAll(); }
+$('weeks').addEventListener('click', e => {
+  const cell = e.target.closest('.cell'), tape = e.target.closest('.tape');
+  if (tape) return focusWeek(+tape.dataset.w);
+  if (!cell) return;
+  const i = +cell.dataset.i;
+  if (weekOf(i) !== focusW){ focusW = weekOf(i); renderStrip(); renderCard(); document.querySelectorAll('.week').forEach((el,k) => el.classList.toggle('focus', k===focusW)); }
+  if (state(i) === 'free') openSheet(i); else toast(tapMsg(i));
+});
+$('wcard').addEventListener('click', e => {
+  const n = e.target.closest('[data-nav]'), b = e.target.closest('[data-book]');
+  if (n && !n.disabled) focusWeek(focusW + +n.dataset.nav);
+  if (b) openSheet(+b.dataset.book);
+});
+$('sheet').addEventListener('click', e => {
+  if (e.target.closest('#doBook')) doBook();
+  else if (e.target.closest('#doClose')) closeSheet();
+});
+$('scrim').addEventListener('click', closeSheet);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+renderAll();
+</script>
+</body>
+</html>

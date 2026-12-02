@@ -1,0 +1,32 @@
+1/124 0AnQbf8x FAIL: age, saving only `0AnQbf8x.png` in the current directory. codex The main item appears to be dark charcoal gray shorts. I’m using the attached photo as the reference and will keep the garment’s visible waistband, seams, and fabric appearance while removing the surrounding laundry and background. 
+2/124 0p57rISY FAIL: 
+3/124 1jBqZiyt FAIL: 
+4/124 2XZLKPaV FAIL: 
+5/124 2e7ipako FAIL: 
+6/124 2xEigAlN FAIL: 
+7/124 3QTT3R9l FAIL: 
+8/124 3qW2m30N FAIL: 
+9/124 4951gFLh FAIL: 
+10/124 4OE5xwx7 FAIL: 
+11/124 4ZknpEEL FAIL: 
+12/124 51g0lXK6 FAIL: 
+13/124 5R4AWYoi FAIL: 
+14/124 62LFU1oU FAIL: 
+15/124 6rbM4Sdt FAIL: 
+16/124 6uFMn6Ly FAIL: 
+17/124 77ZYRmFi FAIL: 
+18/124 8wbj2iUP FAIL: 
+19/124 8xEgz2No FAIL: 
+20/124 9vHfcZuC FAIL: 
+21/124 9yez4e7C FAIL: 
+22/124 A1HilIlC FAIL: 
+23/124 ANkBqAAZ FAIL: 
+24/124 BFSjeX7O FAIL: 
+25/124 BTvZYtPA FAIL: 
+26/124 BoC6LESj FAIL: 
+27/124 BqdC5mNA FAIL: 
+28/124 Bv1KfnV8 FAIL: 
+29/124 CdIDjyNe FAIL: 
+30/124 D8BoCnmJ FAIL: 
+31/124 D8RkfBA7 FAIL: odex I’ll create the isolated product image from the supplied garment photo and save only `D8RkfBA7.png` in the current directory. codex I couldn’t generate or save `D8RkfBA7.png` in the current directory. tokens used 20,536 I couldn’t generate or save `D8RkfBA7.png` in the current directory. 
+32/124 DeWwwAeJ OK

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day off - variant A</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+<style>
+:root{
+  --color-primary:#00564b; --color-on-primary:#fff; --color-primary-container:#007a69;
+  --color-secondary-container:#eef6d3; --color-on-secondary-container:#3f5a06;
+  --color-surface:#f8fafa; --color-on-surface:#073f38; --color-on-surface-variant:#5f7772;
+  --color-surface-container-lowest:#fff; --color-surface-container-low:#f2f4f4;
+  --color-surface-container:#eceeee; --color-surface-container-high:#e6e8e8;
+  --color-outline-variant:#cae0dc; --color-error:#c94e3d; --color-error-container:#ffdad6;
+  --color-on-error-container:#93000a; --color-warning-container:#fef3c7;
+  --color-on-warning-container:#78350f; --color-success-container:#dcfce7;
+  --color-on-success-container:#14532d; --color-info-container:#dcecf3;
+  --color-on-info-container:#0c4a63; --color-lime:#b2df26;
+  --font-head:"Noto Sans Thai",Manrope,sans-serif;
+  --font-body:"Noto Sans Thai",Inter,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--color-surface-container-high);font-family:var(--font-body);color:var(--color-on-surface);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--color-primary-container);outline-offset:2px}
+.material-symbols-outlined{font-size:20px;line-height:1;font-variation-settings:'FILL' 0,'wght' 500;user-select:none}
+
+/* phone frame */
+.stage{min-height:100%;display:flex;align-items:center;justify-content:center}
+.phone{position:relative;width:100%;max-width:390px;height:100dvh;overflow:hidden;background:var(--color-surface)}
+@media (min-width:500px){
+  .stage{padding:24px 0}
+  .phone{width:390px;height:844px;border-radius:36px;box-shadow:0 0 0 10px var(--color-on-surface),0 24px 60px rgba(7,63,56,.35)}
+}
+.screen{height:100%;overflow-y:auto;overflow-x:hidden}
+
+/* header shell */
+.head{position:relative;overflow:hidden;background:var(--color-primary);color:var(--color-on-primary);padding:16px 16px 36px}
+.head .ring{position:absolute;top:-100px;right:-130px;width:250px;height:250px;border-radius:50%;border:32px solid var(--color-lime);opacity:.17}
+.head .dot{position:absolute;right:30px;bottom:-14px;width:38px;height:38px;border-radius:50%;background:var(--color-lime)}
+.head .dot2{position:absolute;right:30px;bottom:-14px;width:38px;height:38px;border-radius:50%;background:var(--color-lime);opacity:.35;transform:translate(-22px,-11px)}
+.back{position:relative;width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;color:var(--color-on-primary)}
+.eyebrow{position:relative;margin-top:14px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--color-secondary-container)}
+.title{position:relative;font-family:var(--font-head);font-size:23px;font-weight:800;letter-spacing:-.03em;line-height:1.25}
+
+.body{position:relative;margin-top:-16px;border-radius:16px 16px 0 0;background:var(--color-surface);padding:16px 16px 28px}
+
+/* rules strip: three rules, plain */
+.rules{display:flex;gap:6px;margin-bottom:16px}
+.rule{flex:1;min-width:0;background:var(--color-surface-container-lowest);border:1px solid var(--color-outline-variant);border-radius:12px;padding:8px 8px 9px}
+.rule b{display:block;font-family:var(--font-head);font-size:19px;font-weight:800;letter-spacing:-.03em;line-height:1.1;color:var(--color-primary)}
+.rule span{display:block;margin-top:2px;font-size:10.5px;line-height:1.3;color:var(--color-on-surface-variant)}
+
+/* section header */
+.sec{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:10px}
+.sec h2{font-family:var(--font-head);font-size:17px;font-weight:800;letter-spacing:-.02em;color:var(--color-on-surface)}
+.sec p{font-size:12px;color:var(--color-on-surface-variant);margin-top:1px}
+.nav{display:flex;gap:6px;flex:none}
+.nav button{width:36px;height:36px;border-radius:50%;background:var(--color-surface-container-lowest);border:1.5px solid var(--color-outline-variant);display:flex;align-items:center;justify-content:center;color:var(--color-primary)}
+.nav button:disabled{opacity:.35;cursor:default}
+
+/* calendar */
+.dow{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:4px}
+.dow span{text-align:center;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--color-on-surface-variant)}
+.week{margin-bottom:10px}
+.wlabel{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:6px 8px;margin-bottom:4px;border-radius:10px}
+.wlabel .wl{font-size:12px;font-weight:700;color:var(--color-on-surface-variant);min-width:0}
+.wlabel .wl em{font-style:normal;font-weight:500;margin-left:4px}
+.wlabel .chip{flex:none;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.chip.need{background:var(--color-warning-container);color:var(--color-on-warning-container)}
+.chip.has{background:var(--color-success-container);color:var(--color-on-success-container)}
+.week.sel .wlabel{background:var(--color-secondary-container)}
+.week.sel .wlabel .wl{color:var(--color-on-secondary-container)}
+.row{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+
+.day{position:relative;min-width:0;height:74px;border-radius:10px;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;overflow:hidden}
+.num{font-family:var(--font-head);font-size:15px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.num small{display:block;font-family:var(--font-body);font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;margin-top:1px}
+.lbl{display:flex;flex-direction:column;align-items:center;gap:1px;max-width:100%;font-size:10px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbl .material-symbols-outlined{font-size:17px}
+
+.st-free{background:var(--color-surface-container-lowest);border:2px solid var(--color-primary);color:var(--color-primary);box-shadow:0 2px 0 var(--color-primary)}
+.st-free:active{transform:translateY(1px);box-shadow:0 1px 0 var(--color-primary)}
+.st-taken{background:var(--color-surface-container-high);border:1px solid var(--color-outline-variant);color:var(--color-on-surface)}
+.st-taken .lbl{font-size:10.5px}
+.st-mine{background:var(--color-primary);color:var(--color-on-primary);border:0}
+.st-mine::after{content:"";position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:var(--color-lime)}
+.st-mine .lbl .material-symbols-outlined{color:var(--color-lime);font-variation-settings:'FILL' 1,'wght' 600}
+.st-blocked{border:1px dashed var(--color-outline-variant);color:var(--color-on-surface-variant);
+  background:repeating-linear-gradient(135deg,var(--color-surface-container-low) 0 5px,var(--color-surface) 5px 10px)}
+.st-past{background:var(--color-surface-container-low);color:var(--color-on-surface-variant);opacity:.7}
+.st-past .num{text-decoration:line-through;text-decoration-thickness:1.5px}
+.st-today{background:var(--color-surface-container-low);color:var(--color-on-surface-variant);border:1.5px solid var(--color-primary)}
+.st-today .num{color:var(--color-on-surface)}
+.st-out{background:transparent;border:1px dashed var(--color-outline-variant);color:var(--color-on-surface-variant);opacity:.5}
+.st-out .lbl{font-weight:500}
+
+/* legend */
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:12px 0 14px;padding:0 2px}
+.legend span{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--color-on-surface-variant)}
+.legend i{display:block;width:14px;height:14px;border-radius:4px;flex:none}
+.legend .l-mine{background:var(--color-primary)}
+.legend .l-taken{background:var(--color-surface-container-high);border:1px solid var(--color-outline-variant)}
+.legend .l-free{background:var(--color-surface-container-lowest);border:2px solid var(--color-primary)}
+.legend .l-blocked{border:1px dashed var(--color-outline-variant);background:repeating-linear-gradient(135deg,var(--color-surface-container-low) 0 3px,var(--color-surface) 3px 6px)}
+.legend .l-out{border:1px dashed var(--color-outline-variant);opacity:.6}
+
+/* selected week panel */
+.panel{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:14px}
+.panel .material-symbols-outlined{font-size:24px;flex:none}
+.panel h3{font-family:var(--font-head);font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.3}
+.panel p{font-size:12.5px;line-height:1.45;margin-top:2px}
+.panel.has{background:var(--color-success-container);color:var(--color-on-success-container)}
+.panel.need{background:var(--color-info-container);color:var(--color-on-info-container)}
+.reset{display:block;margin:16px auto 0;font-size:11px;color:var(--color-on-surface-variant);text-decoration:underline;padding:6px 10px}
+
+/* sheet */
+.scrim{position:absolute;inset:0;background:rgba(7,63,56,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:21;background:var(--color-surface-container-lowest);border-radius:24px 24px 0 0;padding:10px 16px 24px;transform:translateY(105%);transition:transform .25s ease}
+.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--color-outline-variant);margin:0 auto 14px}
+.s-eyebrow{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--color-primary-container)}
+.s-title{font-family:var(--font-head);font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.25;margin-top:2px}
+.s-sub{font-size:12.5px;color:var(--color-on-surface-variant);margin-top:2px}
+.notes{list-style:none;margin:14px 0 16px;display:flex;flex-direction:column;gap:8px}
+.notes li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.4}
+.notes .material-symbols-outlined{font-size:18px;color:var(--color-primary);margin-top:1px}
+.btn{width:100%;height:52px;border-radius:99px;font-family:var(--font-head);font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--color-primary);color:var(--color-on-primary)}
+.btn.sec{background:var(--color-surface-container-lowest);color:var(--color-primary);border:2px solid var(--color-primary);margin-top:8px}
+.btn:disabled{opacity:.75;cursor:default}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:var(--color-on-primary);animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.big{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.big .material-symbols-outlined{font-size:30px}
+.big.ok{background:var(--color-primary);color:var(--color-lime)}
+.big.ok .material-symbols-outlined{font-variation-settings:'FILL' 1,'wght' 600}
+.big.bad{background:var(--color-error-container);color:var(--color-on-error-container)}
+.errbox{background:var(--color-error-container);color:var(--color-on-error-container);border-radius:12px;padding:12px 14px;font-size:14px;font-weight:700;line-height:1.35;margin:12px 0 16px}
+
+.toast{position:absolute;left:16px;right:16px;bottom:20px;z-index:30;background:var(--color-on-surface);color:var(--color-on-primary);border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.4;opacity:0;transform:translateY(12px);pointer-events:none;transition:.2s}
+.toast.on{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone">
+    <div class="screen" id="screen">
+      <header class="head">
+        <div class="ring"></div><div class="dot2"></div><div class="dot"></div>
+        <button class="back" aria-label="Back"><span class="material-symbols-outlined">arrow_back</span></button>
+        <div class="eyebrow">Staff</div>
+        <h1 class="title">Day off</h1>
+      </header>
+
+      <main class="body">
+        <div class="rules" aria-label="Rules">
+          <div class="rule"><b>1</b><span>day off each week</span></div>
+          <div class="rule"><b>1</b><span>person off per day</span></div>
+          <div class="rule"><b>14</b><span>days ahead, from tomorrow</span></div>
+        </div>
+
+        <div class="sec">
+          <div>
+            <h2>October – November 2026</h2>
+            <p id="secSub">Hi Ploy. Tap a free day to book it.</p>
+          </div>
+          <div class="nav">
+            <button id="prev" aria-label="Previous week"><span class="material-symbols-outlined">chevron_left</span></button>
+            <button id="next" aria-label="Next week"><span class="material-symbols-outlined">chevron_right</span></button>
+          </div>
+        </div>
+
+        <div class="dow" aria-hidden="true">
+          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+        </div>
+        <div id="cal"></div>
+
+        <div class="legend" aria-label="Legend">
+          <span><i class="l-mine"></i>Your day off</span>
+          <span><i class="l-free"></i>Free</span>
+          <span><i class="l-taken"></i>Taken</span>
+          <span><i class="l-blocked"></i>Free, but you're off that week</span>
+          <span><i class="l-out"></i>Not open</span>
+        </div>
+
+        <div id="panel"></div>
+        <button class="reset" id="reset">Reset demo</button>
+      </main>
+    </div>
+
+    <div class="scrim" id="scrim"></div>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle"></section>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var ME = 'Ploy';
+  var WD = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  var WS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  var MS = ['Oct','Nov'];
+  var TODAY = 2, FIRST = 3, LAST = 16, N = 21;
+
+  // day i = 26 Oct + i
+  function dateOf(i){ var d = new Date(2026, 9, 26 + i); return {d: d.getDate(), m: d.getMonth() - 9}; }
+  function dayName(i){ return WD[i % 7]; }
+  function full(i){ var x = dateOf(i); return dayName(i) + ' ' + x.d + ' ' + MS[x.m]; }
+  function short(i){ var x = dateOf(i); return WS[i % 7] + ' ' + x.d + ' ' + MS[x.m]; }
+  function weekOf(i){ return Math.floor(i / 7); }
+  function rangeOf(w){
+    var a = dateOf(w*7), b = dateOf(w*7+6);
+    return a.m === b.m ? a.d + ' – ' + b.d + ' ' + MS[b.m] : a.d + ' ' + MS[a.m] + ' – ' + b.d + ' ' + MS[b.m];
+  }
+  var WNAME = ['This week','Next week','In 2 weeks'];
+
+  var initTaken = {0:'Nok',1:'Lek',4:'Somchai',6:'Ann',7:'Bee',10:'Mint',12:'Somchai',16:'Ann'};
+  var taken, mine, sel, conflictPending, picked;
+  function reset(){
+    taken = {}; for (var k in initTaken) taken[k] = initTaken[k];
+    mine = {8:true};
+    sel = 0; conflictPending = true; picked = null;
+  }
+  reset();
+
+  function mineInWeek(w){
+    for (var i = w*7; i < w*7+7; i++) if (mine[i]) return i;
+    return -1;
+  }
+  function stateOf(i){
+    if (mine[i]) return 'mine';
+    if (i === TODAY) return 'today';
+    if (i < TODAY) return 'past';
+    if (i > LAST) return 'out';
+    if (taken[i]) return 'taken';
+    return mineInWeek(weekOf(i)) >= 0 ? 'blocked' : 'free';
+  }
+
+  function el(id){ return document.getElementById(id); }
+  function ico(n){ return '<span class="material-symbols-outlined">' + n + '</span>'; }
+
+  function dayHtml(i){
+    var s = stateOf(i), x = dateOf(i);
+    var showMonth = (i === 0 || x.d === 1);
+    var num = '<span class="num">' + x.d + (showMonth ? '<small>' + MS[x.m] + '</small>' : '') + '</span>';
+    var lbl = '', aria = full(i);
+    if (s === 'mine'){ lbl = ico('check_circle') + ME; aria += ', your day off'; }
+    else if (s === 'taken'){ lbl = taken[i]; aria += ', ' + taken[i] + ' is off'; }
+    else if (s === 'past'){ lbl = taken[i] || '–'; aria += ', past'; }
+    else if (s === 'today'){ lbl = 'Today'; aria += ', today'; }
+    else if (s === 'free'){ lbl = ico('add') + 'Free'; aria += ', free, tap to book'; }
+    else if (s === 'blocked'){ lbl = ico('lock') + 'Locked'; aria += ', free but you are already off this week'; }
+    else { lbl = 'Not yet'; aria += ', not open yet'; }
+    return '<button class="day st-' + s + '" data-i="' + i + '" aria-label="' + aria + '">' + num + '<span class="lbl">' + lbl + '</span></button>';
+  }
+
+  function render(){
+    var h = '';
+    for (var w = 0; w < 3; w++){
+      var m = mineInWeek(w);
+      var chip = m >= 0 ? '<span class="chip has">Off ' + short(m).replace(/ \d+ \w+$/, '') + ' ' + dateOf(m).d + ' ' + MS[dateOf(m).m] + '</span>' : '<span class="chip need">No day off yet</span>';
+      h += '<div class="week' + (w === sel ? ' sel' : '') + '">';
+      h += '<button class="wlabel" data-w="' + w + '"><span class="wl">' + WNAME[w] + '<em>' + rangeOf(w) + '</em></span>' + chip + '</button>';
+      h += '<div class="row">';
+      for (var d = 0; d < 7; d++) h += dayHtml(w*7+d);
+      h += '</div></div>';
+    }
+    el('cal').innerHTML = h;
+    el('prev').disabled = sel === 0;
+    el('next').disabled = sel === 2;
+
+    var m2 = mineInWeek(sel), p;
+    if (m2 >= 0){
+      p = '<div class="panel has">' + ico('event_available') + '<div><h3>You\'re off on ' + full(m2) + '</h3><p>That is your day off for ' + rangeOf(sel) + '. Need to change it? Ask an admin.</p></div></div>';
+    } else {
+      var extra = sel === 2 ? ' Days after Wed 11 Nov open up later.' : '';
+      p = '<div class="panel need">' + ico('touch_app') + '<div><h3>Pick your day off for ' + rangeOf(sel) + '</h3><p>You get one this week. Tap a free day to book it.' + extra + ' Once booked, only an admin can change it.</p></div></div>';
+    }
+    el('panel').innerHTML = p;
+  }
+
+  // toast
+  var tt;
+  function toast(msg){
+    var t = el('toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(tt); tt = setTimeout(function(){ t.classList.remove('on'); }, 2600);
+  }
+
+  // sheet
+  function openSheet(html){
+    el('sheet').innerHTML = html;
+    el('scrim').classList.add('on'); el('sheet').classList.add('on');
+  }
+  function closeSheet(){
+    el('scrim').classList.remove('on'); el('sheet').classList.remove('on');
+  }
+  function confirmView(i){
+    picked = i;
+    openSheet(
+      '<div class="grab"></div>' +
+      '<div class="s-eyebrow">Book a day off</div>' +
+      '<h2 class="s-title" id="sTitle">' + full(i) + '</h2>' +
+      '<p class="s-sub">Nobody else is off that day. Week of ' + rangeOf(weekOf(i)) + '.</p>' +
+      '<ul class="notes">' +
+        '<li>' + ico('looks_one') + '<span>This is your one day off for the week.</span></li>' +
+        '<li>' + ico('lock') + '<span>You can\'t cancel or change it yourself. Only an admin can.</span></li>' +
+      '</ul>' +
+      '<button class="btn pri" id="go">Book ' + full(i) + ' off</button>' +
+      '<button class="btn sec" id="no">Not now</button>'
+    );
+    el('go').onclick = function(){ book(i); };
+    el('no').onclick = closeSheet;
+  }
+  function book(i){
+    var b = el('go'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Booking…';
+    el('no').disabled = true;
+    setTimeout(function(){
+      if (i === 5 && conflictPending){
+        conflictPending = false; taken[i] = 'Bee'; sel = weekOf(i); render();
+        openSheet(
+          '<div class="grab"></div>' +
+          '<div class="big bad">' + ico('event_busy') + '</div>' +
+          '<h2 class="s-title" id="sTitle">Too slow</h2>' +
+          '<div class="errbox">Bee just took ' + dayName(i) + '. Pick another day.</div>' +
+          '<button class="btn pri" id="again">Pick another day</button>'
+        );
+        el('again').onclick = closeSheet;
+      } else {
+        mine[i] = true; sel = weekOf(i); render();
+        openSheet(
+          '<div class="grab"></div>' +
+          '<div class="big ok">' + ico('check') + '</div>' +
+          '<h2 class="s-title" id="sTitle">' + full(i) + ' is yours</h2>' +
+          '<p class="s-sub">Booked. Your other days that week are now locked.</p>' +
+          '<ul class="notes"><li>' + ico('support_agent') + '<span>Need to change it? Ask an admin.</span></li></ul>' +
+          '<button class="btn pri" id="done">Done</button>'
+        );
+        el('done').onclick = closeSheet;
+      }
+    }, 800);
+  }
+
+  // events
+  el('cal').addEventListener('click', function(e){
+    var wl = e.target.closest('.wlabel');
+    if (wl){ sel = +wl.getAttribute('data-w'); render(); return; }
+    var b = e.target.closest('.day'); if (!b) return;
+    var i = +b.getAttribute('data-i'), s = stateOf(i);
+    if (weekOf(i) !== sel){ sel = weekOf(i); render(); }
+    if (s === 'free') confirmView(i);
+    else if (s === 'mine') toast('This is your day off. Need to change it? Ask an admin.');
+    else if (s === 'taken') toast(taken[i] + ' is off on ' + full(i) + '. One person per day.');
+    else if (s === 'blocked') toast('You already have ' + full(mineInWeek(weekOf(i))) + ' off this week.');
+    else if (s === 'out') toast('Opens later. You can book up to Wed 11 Nov.');
+    else if (s === 'today') toast('Today can\'t be booked. Booking starts tomorrow.');
+    else toast('That day has passed.');
+  });
+  el('prev').onclick = function(){ if (sel > 0){ sel--; render(); } };
+  el('next').onclick = function(){ if (sel < 2){ sel++; render(); } };
+  el('scrim').onclick = closeSheet;
+  el('reset').onclick = function(){ closeSheet(); reset(); render(); };
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeSheet(); });
+
+  render();
+})();
+</script>
+</body>
+</html>

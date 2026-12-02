@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garment tag: six options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  :root {
+    --z: 1;
+    --ink: #111;
+    --muted: #5d5d5d;
+    --rule: #dcdcdc;
+    --bad: #d92d20;
+    --ok: #137a43;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+    --sans: "Sarabun", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: #fff; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 400 16px/1.5 var(--sans); }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 32px 24px 80px; }
+
+  header h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; font-weight: 700; letter-spacing: -.01em; }
+  header p { margin: 0; max-width: 78ch; color: var(--muted); }
+
+  .controls {
+    position: sticky; top: 0; z-index: 5; background: #fff;
+    display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center;
+    padding: 12px 0; margin: 20px 0 8px; border-bottom: 1px solid var(--rule);
+  }
+  .controls .lbl { font: 500 12px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 6px; overflow: hidden; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { padding: 6px 16px; cursor: pointer; font: 500 14px/1.2 var(--mono); user-select: none; }
+  .seg input + label + input + label { border-left: 1px solid var(--ink); }
+  .seg input:checked + label { background: var(--ink); color: #fff; }
+  .seg input:focus-visible + label { outline: 3px solid #1a73e8; outline-offset: -3px; }
+  .chk { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; font-size: 14px; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--ink); }
+  .hint { font-size: 13px; color: var(--muted); }
+  .status { font: 500 12px/1.3 var(--mono); }
+  .status.ok { color: var(--ok); }
+  .status.bad { color: var(--bad); }
+
+  section { margin-top: 40px; padding-top: 22px; border-top: 2px solid var(--ink); }
+  section.ref { border-top-color: var(--rule); }
+  section > h2 { margin: 0; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+  section > h2 .n { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
+  section > h2 .nm { font-size: 19px; font-weight: 600; color: var(--muted); }
+  .refh { font-size: 18px; }
+  .facts { margin: 6px 0 0; font: 500 13px/1.5 var(--mono); }
+  .idea { margin: 2px 0 20px; color: var(--muted); max-width: 90ch; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 28px 56px; align-items: flex-start; }
+  .item h3 { margin: 0 0 6px; font: 600 11px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .fig { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; gap: 6px 8px; }
+  .tagsvg {
+    display: block; background: #fff; outline: 1px solid #8c8c8c;
+    width: calc(var(--w) * 1mm * var(--z));
+    height: calc(var(--h) * 1mm * var(--z));
+    shape-rendering: crispEdges;
+  }
+  .tagsvg text { shape-rendering: auto; }
+  .dimh { width: calc(var(--w) * 1mm * var(--z)); height: 12px; position: relative; font: 500 11px/1 var(--mono); color: var(--muted); text-align: center; }
+  .dimh::before { content: ""; position: absolute; left: 0; right: 0; top: 3px; border-top: 1px solid #9a9a9a; }
+  .dimh::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px; border-left: 1px solid #9a9a9a; border-right: 1px solid #9a9a9a; }
+  .dimh span, .dimv span { position: relative; z-index: 1; background: #fff; padding: 0 5px; }
+  .dimh span { top: 3px; }
+  .dimv { height: calc(var(--h) * 1mm * var(--z)); width: 12px; position: relative; font: 500 11px/1 var(--mono); color: var(--muted); }
+  .dimv::before { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; border-left: 1px solid #9a9a9a; }
+  .dimv::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 7px; border-top: 1px solid #9a9a9a; border-bottom: 1px solid #9a9a9a; }
+  .dimv span { position: absolute; left: 3px; top: 50%; writing-mode: vertical-rl; transform: translate(-50%, -50%) rotate(180deg); white-space: nowrap; padding: 5px 0; }
+
+  .qz-ok  { fill: rgba(19,122,67,.10); stroke: var(--ok); }
+  .qz-bad { fill: rgba(217,45,32,.10); stroke: var(--bad); }
+  .qz-ok, .qz-bad { stroke-dasharray: 3 2; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .hit { fill: rgba(217,45,32,.55); }
+  body.noqz .ov { display: none; }
+
+  .callout { max-width: 52ch; margin: 0 0 18px; padding: 8px 12px; border-left: 4px solid var(--bad); background: #fdecea; color: #7a1610; font-size: 13.5px; line-height: 1.45; }
+  .callout b { color: var(--bad); }
+
+  @media (max-width: 640px) { .wrap { padding: 20px 16px 60px; } }
+  @media print {
+    .controls, .hint, .status, .callout, header p { display: none !important; }
+    :root { --z: 1 !important; }
+    .ov { display: none !important; }
+    section { break-inside: avoid; margin-top: 8mm; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Garment tag: six options</h1>
+    <p>Every tag is drawn from printer dot coordinates (203 dpi, 8 dots per mm) in CSS millimetres, landscape on the 35 mm roll. The QR codes and Code 128 barcodes are real symbols and scan.</p>
+  </header>
+
+  <div class="controls" role="group" aria-label="View options">
+    <div>
+      <span class="lbl">Zoom</span>
+      <span class="seg">
+        <input type="radio" name="zoom" id="z1" value="1" checked><label for="z1">1x true size</label><input type="radio" name="zoom" id="z4" value="4"><label for="z4">4x</label>
+      </span>
+    </div>
+    <label class="chk"><input type="checkbox" id="qzToggle" checked> Show quiet zones</label>
+    <span class="status" id="status"></span>
+    <span class="hint">1x is exact only if the screen reports its real DPI. Print at 100% for the real size.</span>
+  </div>
+
+  <section class="ref" id="refSec">
+    <h2 class="refh"><span class="n" style="font-size:20px">Reference: old tag</span></h2>
+    <p class="facts" id="refFacts"></p>
+    <div class="callout"><b>Quiet zone violated:</b> the text starts 0.6 mm under the QR, 2.5 mm is needed.</div>
+    <div class="row" id="refRow"></div>
+  </section>
+
+  <div id="options"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var DPM = 8;
+  var ID = "Vkba1uX4";
+  var NOTE = "ห้ามอบแห้ง ซักมือ";
+  var CODE_TEXT = "MGW 3/12";
+  var H = 280;                                 // 35 mm roll width = tag height
+  var NOTE_DOTS = 8 / 72 * 203;                // 8 pt at 203 dpi
+
+  function mm(d) { return d / DPM; }
+  function mmS(d, n) { return mm(d).toFixed(n === undefined ? 1 : n); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  /* ---------- QR (version and ECC forced) ---------- */
+  function makeQR(text, version, ecc) {
+    var q = qrcode(version, ecc);
+    q.addData(text);
+    q.make();
+    return { n: q.getModuleCount(), dark: function (r, c) { return q.isDark(r, c); }, version: version, ecc: ecc };
+  }
+  function qrPath(m, cell, x0, y0) {
+    var d = "";
+    for (var r = 0; r < m.n; r++) {
+      var c = 0;
+      while (c < m.n) {
+        if (m.dark(r, c)) {
+          var s = c;
+          while (c < m.n && m.dark(r, c)) c++;
+          d += "M" + (x0 + s * cell) + " " + (y0 + r * cell) + "h" + ((c - s) * cell) + "v" + cell + "h-" + ((c - s) * cell) + "z";
+        } else c++;
+      }
+    }
+    return d;
+  }
+
+  /* ---------- Code 128 ---------- */
+  var P = ["212222","222122","222221","121223","121322","131222","122213","122312","132212","221213",
+    "221312","231212","112232","122132","122231","113222","123122","123221","223211","221132",
+    "221231","213212","223112","312131","311222","321122","321221","312212","322112","322211",
+    "212123","212321","232121","111323","131123","131321","112313","132113","132311","211313",
+    "231113","231311","112133","112331","132131","113123","113321","133121","313121","211331",
+    "231131","213113","213311","213131","311123","311321","331121","312113","312311","332111",
+    "314111","221411","431111","111224","111422","121124","121421","141122","141221","112214",
+    "112412","122114","122411","142112","142211","241211","221114","413111","241112","134111",
+    "111242","121142","121241","114212","124112","124211","411212","421112","421211","212141",
+    "214121","412121","111143","111341","131141","114113","114311","411113","411311","113141",
+    "114131","311141","411131","211412","211214","211232","2331112"];
+  (function sanity() {
+    if (P.length !== 107) throw new Error("Code 128 table size");
+    P.forEach(function (p, i) {
+      var s = 0; for (var k = 0; k < p.length; k++) s += +p[k];
+      if (s !== (i === 106 ? 13 : 11)) throw new Error("Code 128 pattern " + i);
+    });
+  })();
+  function code128(text) {
+    var numeric = /^\d+$/.test(text) && text.length % 2 === 0;
+    var codes = [], start, set;
+    if (numeric) {
+      start = 105; set = "C";
+      for (var i = 0; i < text.length; i += 2) codes.push(parseInt(text.substr(i, 2), 10));
+    } else {
+      start = 104; set = "B";
+      for (var j = 0; j < text.length; j++) codes.push(text.charCodeAt(j) - 32);
+    }
+    var sum = start; codes.forEach(function (c, k) { sum += c * (k + 1); });
+    var seq = [start].concat(codes, [sum % 103, 106]);
+    var bars = [], pos = 0;
+    seq.forEach(function (val) {
+      var p = P[val];
+      for (var k = 0; k < p.length; k++) {
+        var w = +p[k];
+        if (k % 2 === 0) bars.push([pos, w]);
+        pos += w;
+      }
+    });
+    return { bars: bars, modules: pos, set: set };
+  }
+
+  /* ---------- items ---------- */
+  function box(x, y, w, h) { return { x: x, y: y, w: w, h: h }; }
+  function inter(a, b) {
+    var x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y);
+    var x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+    return (x2 > x1 && y2 > y1) ? box(x1, y1, x2 - x1, y2 - y1) : null;
+  }
+  function itemQR(o) {
+    var m = makeQR(o.text, o.version, o.ecc);
+    var side = m.n * o.cell, qzd = 4 * o.cell;
+    return {
+      kind: "qr", name: "QR", m: m, cell: o.cell, side: side,
+      svg: '<path d="' + qrPath(m, o.cell, o.x, o.y) + '" fill="#000"/>',
+      box: box(o.x, o.y, side, side),
+      qz: box(o.x - qzd, o.y - qzd, side + 2 * qzd, side + 2 * qzd), qzd: qzd
+    };
+  }
+  function itemBarH(o) {
+    var enc = code128(o.text), d = "";
+    enc.bars.forEach(function (b) {
+      d += "M" + (o.x0 + b[0] * o.mod) + " " + o.y + "h" + (b[1] * o.mod) + "v" + o.bh + "h-" + (b[1] * o.mod) + "z";
+    });
+    var len = enc.modules * o.mod, qzd = 10 * o.mod;
+    return {
+      kind: "bar", name: "Code 128", enc: enc, mod: o.mod, bh: o.bh, len: len,
+      svg: '<path d="' + d + '" fill="#000"/>',
+      box: box(o.x0, o.y, len, o.bh),
+      qz: box(o.x0 - qzd, o.y, len + 2 * qzd, o.bh), qzd: qzd, qzOnlyEnds: true
+    };
+  }
+  function itemMono(str, cw, ch, x, y, name, weight, fill) {
+    var fs = cw / 0.6, xs = [];
+    for (var i = 0; i < str.length; i++) xs.push(x + i * cw + cw / 2);
+    return {
+      kind: "text", name: name,
+      svg: '<text x="' + xs.join(" ") + '" y="' + (y + ch * 0.8) + '" font-family="IBM Plex Mono, monospace" font-weight="' + (weight || 500) + '" font-size="' + fs.toFixed(2) + '" text-anchor="middle" fill="' + (fill || "#000") + '" xml:space="preserve">' + esc(str) + '</text>',
+      box: box(x, y, str.length * cw, ch), inverted: fill === "#fff"
+    };
+  }
+  function itemThai(str, x, y, maxW, anchor, name) {
+    var bx = anchor === "middle" ? x - maxW / 2 : anchor === "end" ? x - maxW : x;
+    return {
+      kind: "text", name: name,
+      svg: '<text class="fit" data-max="' + maxW + '" x="' + x + '" y="' + (y + 20) + '" font-family="Sarabun, sans-serif" font-weight="500" font-size="' + NOTE_DOTS.toFixed(2) + '" text-anchor="' + anchor + '" fill="#000">' + esc(str) + '</text>',
+      box: box(bx, y, maxW, 26)
+    };
+  }
+  function itemRect(x, y, w, h, name) {
+    return { kind: "rect", name: name, svg: '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#000"/>', box: box(x, y, w, h) };
+  }
+  function itemCutH(W, y) {
+    var d = "";
+    for (var x = 0; x < W; x += 10) d += "M" + x + " " + y + "h" + Math.min(6, W - x) + "v2h-" + Math.min(6, W - x) + "z";
+    return { kind: "cut", name: "Cut line", svg: '<path d="' + d + '" fill="#000"/>', box: box(0, y, W, 2) };
+  }
+  function itemCutV(x) {
+    var d = "";
+    for (var y = 0; y < H; y += 10) d += "M" + x + " " + y + "h2v" + Math.min(6, H - y) + "h-2z";
+    return { kind: "cut", name: "Cut line", svg: '<path d="' + d + '" fill="#000"/>', box: box(x, 0, 2, H) };
+  }
+
+  /* Inverted text sits on a black rect: its own box is not an intrusion, so give it a null box for the zone test. */
+  var problems = 0;
+  function buildTag(def) {
+    var items = def.items, overlays = "";
+    items.forEach(function (it) {
+      if (!it.qz) return;
+      var hits = [];
+      items.forEach(function (o) {
+        if (o === it || o.inverted) return;
+        var h = inter(it.qz, o.box);
+        if (h) hits.push({ other: o, hit: h });
+      });
+      it.clear = hits.length === 0;
+      if (!def.expectViolation && (hits.length || it.qz.x < 0 || it.qz.y < 0 || it.qz.x + it.qz.w > def.W || it.qz.y + it.qz.h > def.L)) problems++;
+      var cls = hits.length ? "qz-bad" : "qz-ok";
+      if (it.qzOnlyEnds) {
+        [box(it.qz.x, it.box.y, it.qzd, it.box.h), box(it.box.x + it.box.w, it.box.y, it.qzd, it.box.h)].forEach(function (z) {
+          overlays += '<rect class="' + cls + '" x="' + z.x + '" y="' + z.y + '" width="' + z.w + '" height="' + z.h + '"/>';
+        });
+      } else {
+        overlays += '<rect class="' + cls + '" x="' + it.qz.x + '" y="' + it.qz.y + '" width="' + it.qz.w + '" height="' + it.qz.h + '"/>';
+      }
+      hits.forEach(function (h) { overlays += '<rect class="hit" x="' + h.hit.x + '" y="' + h.hit.y + '" width="' + h.hit.w + '" height="' + h.hit.h + '"/>'; });
+    });
+    // every drawn element must also sit inside the tag
+    items.forEach(function (i) {
+      if (def.expectViolation) return;
+      var b = i.box;
+      if (b.x < 0 || b.y < 0 || b.x + b.w > def.W || b.y + b.h > def.L) problems++;
+    });
+    return '<svg class="tagsvg" style="--w:' + (def.W / DPM) + ';--h:' + (def.L / DPM) + '" viewBox="0 0 ' + def.W + ' ' + def.L +
+      '" role="img" aria-label="' + esc(def.aria) + '" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect width="' + def.W + '" height="' + def.L + '" fill="#fff"/>' +
+      '<g class="ov">' + overlays + '</g>' + items.map(function (i) { return i.svg; }).join("") + '</svg>';
+  }
+
+  /* ---------- old tag (reference, unchanged geometry) ---------- */
+  function oldTag() {
+    var W = 200, L = 208;
+    var qr = itemQR({ text: ID, version: 2, ecc: "H", cell: 5, x: 37, y: 48 });
+    var items = [qr, itemMono(CODE_TEXT, 12, 20, 52, 178, "Code text"), itemCutH(W, 204)];
+    return { W: W, L: L, items: items, qr: qr, expectViolation: true, aria: "Old tag, QR of " + ID };
+  }
+
+  /* ---------- NEW options ---------- */
+  function QR(x, y, cell) { return itemQR({ text: ID, version: 1, ecc: "M", cell: cell, x: x, y: y }); }
+  function BAR(x0, y, mod, bh) { return itemBarH({ text: ID, x0: x0, y: y, mod: mod, bh: bh }); }
+  function qzEnd(it) { return it.qz.x + it.qz.w; }
+  function finish(n, items, rowEnd, extra) {
+    var cutX = rowEnd + 3;
+    items.push(itemCutV(cutX));
+    var d = { W: cutX + 2 + 4, L: H, items: items, aria: "Option " + n + (extra.notes ? " with notes" : " plain") };
+    d.qr = items.filter(function (i) { return i.kind === "qr"; })[0];
+    d.bar = items.filter(function (i) { return i.kind === "bar"; })[0];
+    return d;
+  }
+
+  var OPTIONS = [
+    { name: "Slim bar, big left line",
+      idea: "QR left, barcode cut to the 8 mm minimum and centred on it. One large left-aligned MGW 3/12 line; ID and notes share the line below.",
+      build: function (notes) {
+        var qr = QR(24, 24, 5);
+        var bar = BAR(qzEnd(qr) + 20, 44, 2, 64);
+        var items = [qr, bar,
+          itemMono(CODE_TEXT, 40, 64, 24, 156, "Code text", 700),
+          itemMono(ID, 16, 24, 24, 226, "ID")];
+        if (notes) items.push(itemThai(NOTE, bar.box.x + bar.box.w, 226, 200, "end", "Notes"));
+        return finish(1, items, qzEnd(bar), { notes: notes });
+      } },
+    { name: "Black band, short tag",
+      idea: "Barcode left, small 10.5 mm QR right. MGW 3/12 reversed out of a full-width black band; ID and notes under it. Shortest tag of the six.",
+      build: function (notes) {
+        var bar = BAR(24, 24, 2, 84);
+        var qr = QR(qzEnd(bar) + 16, 24, 4);
+        var rowEnd = qzEnd(qr);
+        var bandX = 4, bandW = rowEnd - 4;
+        var items = [bar, qr,
+          itemRect(bandX, 132, bandW, 56, "Band"),
+          itemMono(CODE_TEXT, 32, 48, bandX + (bandW - 256) / 2, 136, "Code text", 700, "#fff"),
+          itemMono(ID, 16, 24, 24, 198, "ID")];
+        if (notes) items.push(itemThai(NOTE, 24, 228, 300, "start", "Notes"));
+        return finish(2, items, rowEnd, { notes: notes });
+      } },
+    { name: "Count as the hero",
+      idea: "Biggest QR (15.75 mm) and tallest bars (15.75 mm). The item count 3/12 is printed huge on the right; MGW, ID and notes stack small on the left.",
+      build: function (notes) {
+        var qr = QR(28, 24, 6);
+        var bar = BAR(qzEnd(qr) + 20, 24, 2, 126);
+        var rowEnd = qzEnd(bar);
+        var items = [qr, bar,
+          itemMono("MGW", 32, 48, 28, 178, "Customer code", 700),
+          itemMono(ID, 12, 20, 28, 230, "ID"),
+          itemMono("3/12", 60, 88, bar.box.x + bar.box.w - 240, 176, "Count", 700)];
+        if (notes) items.push(itemThai(NOTE, 28, 252, 170, "start", "Notes"));
+        return finish(3, items, rowEnd, { notes: notes });
+      } },
+    { name: "Ruled and centred",
+      idea: "Barcode left, 13.1 mm QR right, a thin vertical divider between them and a horizontal rule under the row. Everything below is centred.",
+      build: function (notes) {
+        var bar = BAR(24, 24, 2, 105);
+        var divX = qzEnd(bar) + 2;
+        var qr = QR(divX + 2 + 2 + 20, 24, 5);
+        var rowEnd = qzEnd(qr);
+        var cx = (4 + rowEnd) / 2;
+        var items = [bar, qr,
+          itemRect(divX, 24, 2, 105, "Divider"),
+          itemRect(4, 154, rowEnd - 4, 2, "Rule"),
+          itemMono(CODE_TEXT, 32, 48, cx - 128, 166, "Code text", 700),
+          itemMono(ID, 16, 24, cx - 64, 220, "ID")];
+        if (notes) items.push(itemThai(NOTE, cx, 248, 300, "middle", "Notes"));
+        return finish(4, items, rowEnd, { notes: notes });
+      } },
+    { name: "Long and robust, 3-dot bars",
+      idea: "Barcode at 3 dots per module (0.375 mm) next to a 10.5 mm QR: the most forgiving barcode for curled paper, at the price of the longest tag.",
+      build: function (notes) {
+        var qr = QR(20, 24, 4);
+        var bar = BAR(qzEnd(qr) + 30, 24, 3, 84);
+        var rowEnd = qzEnd(bar);
+        var items = [qr, bar,
+          itemMono(CODE_TEXT, 48, 72, 20, 132, "Code text", 700),
+          itemMono(ID, 16, 24, 20, 214, "ID")];
+        if (notes) items.push(itemThai(NOTE, bar.box.x + bar.box.w, 214, 250, "end", "Notes"));
+        return finish(5, items, rowEnd, { notes: notes });
+      } },
+    { name: "Count tab",
+      idea: "Barcode left, 15.75 mm QR right. Below, the count 3/12 sits in a black tab like a luggage tag, with MGW and the ID beside it and notes under the tab.",
+      build: function (notes) {
+        var bar = BAR(24, 24, 2, 126);
+        var qr = QR(qzEnd(bar) + 24, 24, 6);
+        var rowEnd = qzEnd(qr);
+        var items = [bar, qr,
+          itemRect(4, 180, 146, 56, "Tab"),
+          itemMono("3/12", 28, 44, 4 + (146 - 112) / 2, 186, "Count", 700, "#fff"),
+          itemMono("MGW", 32, 48, 168, 180, "Customer code", 700),
+          itemMono(ID, 16, 24, 168, 234, "ID")];
+        if (notes) items.push(itemThai(NOTE, 8, 244, 150, "start", "Notes"));
+        return finish(6, items, rowEnd, { notes: notes });
+      } }
+  ];
+
+  /* ---------- rendering ---------- */
+  function figure(def, label) {
+    var svg = buildTag(def);
+    var wmm = def.W / DPM, hmm = def.L / DPM;
+    return '<div class="item"><h3>' + label + '</h3><div class="fig" style="--w:' + wmm + ';--h:' + hmm + '">' + svg +
+      '<div class="dimv"><span>' + hmm + ' mm</span></div>' +
+      '<div class="dimh"><span>' + wmm + ' mm</span></div></div></div>';
+  }
+
+  var old = oldTag();
+  document.getElementById("refRow").innerHTML = figure(old, "Old, plain");
+  document.getElementById("refFacts").textContent = "25 x 26 mm | QR " + mmS(old.qr.side) + " mm, ECC H, 5 dots | no barcode";
+
+  var out = "";
+  var summary = [];
+  OPTIONS.forEach(function (o, i) {
+    var plain = o.build(false), notes = o.build(true);
+    var q = plain.qr, b = plain.bar;
+    var facts = mmS(plain.W, 2).replace(/\.00$/, "") + " x 35 mm | QR " + mmS(q.side, 1) + " mm (" + q.cell + " dots) | Code 128 " + b.mod + " dots = " + mmS(b.mod, 3) + " mm, " + mmS(b.enc.modules * b.mod, 2) + " mm (" + mmS((b.enc.modules + 20) * b.mod, 2) + " mm with quiet zones), " + mmS(b.bh, 1) + " mm tall";
+    summary.push({ n: i + 1, tag: mmS(plain.W, 2), qr: mmS(q.side, 1), mod: b.mod, len: mmS(b.enc.modules * b.mod, 2) });
+    out += '<section><h2><span class="n">Option ' + (i + 1) + '</span><span class="nm">' + o.name + '</span></h2>' +
+      '<p class="facts">' + facts + '</p><p class="idea">' + o.idea + '</p>' +
+      '<div class="row">' + figure(plain, "Plain") + figure(notes, "With notes") + '</div></section>';
+  });
+  document.getElementById("options").innerHTML = out;
+  window.__summary = summary;
+
+  var st = document.getElementById("status");
+  if (problems === 0) { st.className = "status ok"; st.textContent = "Quiet zones and edges checked in code: all clear"; }
+  else { st.className = "status bad"; st.textContent = "Layout problems found: " + problems; }
+
+  /* ---------- controls ---------- */
+  [].forEach.call(document.querySelectorAll('input[name="zoom"]'), function (r) {
+    r.addEventListener("change", function () { if (r.checked) document.documentElement.style.setProperty("--z", r.value); });
+  });
+  document.getElementById("qzToggle").addEventListener("change", function (e) {
+    document.body.classList.toggle("noqz", !e.target.checked);
+  });
+
+  function fit() {
+    [].forEach.call(document.querySelectorAll("text.fit"), function (el) {
+      el.removeAttribute("textLength"); el.removeAttribute("lengthAdjust");
+      var max = +el.getAttribute("data-max"), w = el.getComputedTextLength();
+      if (w > max) { el.setAttribute("textLength", max); el.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); else window.addEventListener("load", fit);
+})();
+</script>
+</body>
+</html>

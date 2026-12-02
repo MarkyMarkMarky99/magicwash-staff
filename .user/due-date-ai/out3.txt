@@ -1,0 +1,505 @@
+OpenAI Codex v0.172.0
+--------
+workdir: C:\MagicwashGemini\webapp-vue\.user\due-date-ai
+model: gpt-6.2-sol
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a23b1c-7f4b-7362-bd7f-6c02d03d080a
+--------
+user
+Plan v3; all four fixed. Re-check. One locked note: a separate service-only key is now used. Remaining MUST-FIX only, small-shop sized, verdict PASS/FAIL.
+# AI due-date rescheduler — plan v3 (not approved by owner)
+
+## Decision rule — pure module in MagicwashAI `src/appointments/due-date-rule.js` (runs in the service, no LLM)
+Dates canonicalized first (GViz Date(), serial, ISO); invalid → ask. Open orders only. The whole appointments collection is paged with no date cutoff and indexed locally.
+1. Live (PENDING/CONFIRMED/IN_TRANSIT) DELIVERY or PICKUP_DELIVERY rows whose linked ids (`deliveryOrderIds`, plus scalar) contain the order:
+   one distinct date → expected E; several → ask.
+2. Else any unlinked live DELIVERY or PICKUP_DELIVERY for the customer dated on or after receivedDate → ask.
+3. Else recurring with `returnsWithPickup: true`: E = first recurring weekday after receivedDate (no Tuesday, no exception, ≤ endDate).
+   `clear` only if a live PICKUP row exists on E, AND no other live/completed/no-show/cancelled PICKUP row for that customer lies in (receivedDate, E),
+   AND no cancelled/no-show PICKUP row on E. So a moved, cancelled, skipped or extra pickup → ask.
+   Also ask when a live PICKUP of that customer in [E, E+7] is on a non-recurring weekday, or any recurring day in [receivedDate, E+7] holds two or more live PICKUP rows (a moved pickup whose old day was refilled). A same-day-as-received extra live PICKUP also asks.
+   If no row on E: E > today+7 → `wait` (silent, rows not created yet); otherwise ask.
+   `pickupOrderId` on the shortlisted row (detail read) that names a different order is fine (that is the next order); no check.
+4. Else noref (silent, counted). Recurring without the flag and due not on a recurring weekday → ask.
+Downgrade clear→ask: E <= today; E > receivedDate+31 ; rule-3 gap <2 or >8 days; blank due.
+recurring.json validated at load (array, weekdays 1–7, exceptions, boolean flag, endDate; one customer must not have mixed flags): invalid → rule 3 off for the whole run and reported.
+AGENTS.md: the 08:00 creator honours `endDate`; moved occurrence needs no extra record because rule 3 asks on it.
+
+## Authorization at the write
+The due-date POST is sent by the MagicwashAI *service*, not by the script. Listener operations:
+- `POST /due-dates/check` any turn, read-only.
+- `POST /due-dates/run` no arguments; only when capability's turn is a running system `daily` turn with slot 08:15/20:15; service reads mode;
+  report mode returns the check only. Dates come from the rule, never from the caller. Cap 20, sequential, stop at first unknown/stock-take rejection.
+- `POST /due-dates/set` {orderId, dueDate} and `/due-dates/unlock` only on an authenticated admin turn; allowed dates today..receivedDate+31.
+Scripts `due-dates.mjs check|run|set|unlock` are thin callers.
+Credential: separate key DUE_DATE_SERVICE_KEY, in Vercel and the MagicwashAI service env only, not in any agent envAllowlist. Gateway accepts it (timing-safe, x-service-key) only for this exact POST, staff identity AI; AI_SERVICE_KEY is NOT accepted there. Service reads keep AI_SERVICE_KEY.
+Secretary path untouched.
+
+## webapp: POST /api/work-orders/:id/due-date
+itemActions['due-date'].collection, POST only. DUE_DATE_SERVICE_KEY allowed for exactly this method+path (AI key rules unchanged). updatedBy from the authenticated staff.
+Whole mutation in withStockTakeFreezeGuard. Body {expectedDueDate, dueDate}. Fresh header and ticket reads (readFresh), dates canonicalized incl. serials
+(extend a local helper; normalizeSheetDate stays compatible), calendar-valid.
+Open status else 409. Fresh stored must equal expectedDueDate, always, else 409 {currentDueDate, certainty:'rejected'}. dueDate == expectedDueDate is an explicit repair: sync differing tickets, header untouched, bounds skipped (overdue allowed).
+Bounds: today <= dueDate, receivedDate <= dueDate <= receivedDate+31.
+Otherwise existing eligible tickets (not deleted, not Cancelled) that differ, then header. Response {orderId, previousDueDate, dueDate, ticketsUpdated}.
+
+## Ledger — `/app/logs/appointments/due-dates.json`, service-owned, existing atomic save
+orderId → {firstSeenDue, lastDue, locked?, pending?: {from:A, to:B}}; baseline once per newly seen order.
+First-ever run (no ledger) baselines all orders as `baseline:true`: reported, never auto-changed by run (set works).
+Stored due != lastDue with no pending → locked (human). Lock stays until admin `unlock`; `set` does not clear it but is allowed.
+Before POST: save pending. After confirmed success: lastDue=B, clear pending, save, then publish result event.
+Every rejection raised before any write carries certainty:'rejected'; only that clears pending. Everything else (5xx, timeout, no certainty) is unknown: keep pending.
+Reconcile pending {from A,to B} before rules, run/set only (report mode just reports). The endpoint is the fresh read: POST A→A (repair).
+ - ok (header A): if B still clear, send A→B normally (pending kept until confirmed); else pending cleared, normal rules.
+ - 409 current B: POST B→B; ok → lastDue=B, pending cleared, order LOCKED (authorship uncertain), reported.
+ - 409 current C: POST C→C to repair tickets, header preserved, lock, clear pending on ok, reported.
+ - anything unknown: keep pending, report, try next run.
+
+## Agent/scheduler
+dailySlots ['08:00','08:15','20:00','20:15'] with dailyPrompts and per-slot labels (enqueue + history rendering). Prompt: run `due-dates.mjs run`, short Thai report,
+changed before→after, ≤10 questions, pack day (due−1 of confirmed due) today/past flagged; nothing → one line. Service emits attempt/result action events
+('change-due', orderId identity, before/after text). Mode env DUE_DATES_MODE=report|auto, read by the service only, default report.
+recurring.json: optional returnsWithPickup,endDate; backfill in live notes only for customers whose note says admin confirmed "รับพร้อมส่งคืน", list approved by the owner first. Separate step (startup preserves notes).
+Codex thread untouched.
+
+## Tests
+Rule: moved pickup with two weekdays, cancelled pickup, unlinked delivery, wait, recreated Monday + pickup moved Mon→Thu, invalid recurring, date formats. Service: gate (staff, 08:00 slot, 20:00 slot, admin), report mode no POST, lost response then header A/B/C, stock-take stop, cap.
+webapp: gateway (exact path/method), conflict, closed order, bounds, ticket success + header failure then retry, stored==dueDate repair, serial dates.
+
+## Rollout
+webapp deploy → MagicwashAI rebuild (report) → KLX live test of set → owner reviews 3–5 days → DUE_DATES_MODE=auto.
+
+codex
+I’ll re-check v3 against the four blockers, with particular attention to the recurring-pickup evidence and what happens when a repair cannot finish.
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "git rev-parse HEAD; rg -n 'date|PENDING' work/appointments/scripts/reschedule.mjs; rg -n 'recurring|next 7' work/appointments/AGENTS.md src/team-agents/configs.js; rg -n '15000|60000|certainty' work/appointments/scripts/api.mjs; rg -n 'timeoutMs|envAllowlist' src/appointments/runtime.js; rg -n 'turns\\.get|revoke|finishSchedule|dailySlots|dailyPrompts' src/appointments/service.js" in C:\MagicwashAI
+ succeeded in 290ms:
+72978b3c238517f4267deb974a1838ab034e5d7b
+1:import { cli, date, id, slot, write } from './api.mjs';
+6:    appointmentDate: date(process.argv[3]), timeSlot: slot(process.argv[4]), status: 'PENDING', updatedBy: 'AI',
+src/team-agents/configs.js:23:  dailyPrompt: 'Daily review: review today and tomorrow, pending confirmations and notes/recurring.json. Create missing recurring appointments for the next 7 days within the create date policy. Check all existing appointments INCLUDING CANCELLED before creating so intentional cancellations are never recreated. Summarize for the team.',
+work/appointments/AGENTS.md:32:ลูกค้าประจำเก็บใน `notes/recurring.json` เป็น JSON array ใช้รูปแบบเดียวเสมอ:
+work/appointments/AGENTS.md:73:Daily at 08:00 Bangkok: review today/tomorrow, pending confirmations, and recurring notes. Create missing recurring appointments for the next 7 days within the date policy.
+9:    signal: AbortSignal.timeout(15000),
+22:    signal: AbortSignal.timeout(60000),
+27:    // Server-specified certainty wins. Other write failures remain unknown unless rejected at a boundary.
+29:    const certainty = error.details?.certainty;
+30:    error.outcome = certainty === 'rejected' ? 'failed' : certainty === 'unknown' ? 'unknown' :
+66:          envAllowlist: config.envAllowlist, listenerEnv: config.listenerEnv, inheritShellEnv: true,
+68:          timeoutMs: 10 * 60 * 1000, waitForCapacity: true, waitForClose: true,
+100:    if (config.dailySlots.length > 1 && typeof this.daily === 'string') {
+101:      this.daily = { [config.dailySlots[0]]: this.daily };
+145:        this.finishSchedule(turn);
+224:    const existing = this.turns.get(id);
+284:      finally { if (capability) this.listenerRegistry.revoke(capability.token); }
+299:      this.finishSchedule(done);
+303:  finishSchedule(turn) {
+306:      const slot = turn.source.slot ?? this.config.dailySlots[0];
+307:      const completed = this.config.dailySlots.length === 1 ? this.daily : this.daily?.[slot];
+309:        this.daily = this.config.dailySlots.length === 1 ? turn.source.date : { ...this.daily, [slot]: turn.source.date };
+326:    for (const slot of this.config.dailySlots) {
+327:      const completed = this.config.dailySlots.length === 1 ? this.daily : this.daily?.[slot];
+330:            (turn.source.slot ?? this.config.dailySlots[0]) === slot)) {
+331:        this.enqueue(this.config.dailyPrompts?.[slot] ?? this.config.dailyPrompt, { visibleText: this.config.labels.daily,
+332:          source: { kind: 'daily', date: clock.date, ...(this.config.dailySlots.length === 1 ? {} : { slot }) } });
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command 'git rev-parse origin/main; $paths=@(@('"'server/modules/appointments/appointment.routes.ts',34,54),@('server/modules/work-orders/work-order.service.ts',438,454),@('server/shared/services/stock-take-freeze.ts',6,27),@('server/shared/http/api-gateway.ts',55,71),@('server/shared/repositories/sheet.repository.ts',577,592)); foreach("'$s in $paths){$p=$s[0]; Write-Output $p; $n=0; git show "origin/main:$p" | ForEach-Object {$n++; if($n -ge $s[1] -and $n -le $s[2]){'"'{0}: {1}' -f "'$n,$_}}}' in C:\MagicwashGemini\webapp-vue
+ succeeded in 411ms:
+b8550f2f29eaad9054df0a9407d76a474f150d4d
+server/modules/appointments/appointment.routes.ts
+34:       PATCH: async (req) => {
+35:         if (req.staff?.staffId.trim().toUpperCase() === 'AI' || req.staff?.onBehalfOf) {
+36:           const id = req.params.id
+37:           if (id === undefined) throw ApiError.notFound('Resource id is required')
+38:           const data = parseOrThrow(appointmentApiContract.request.update, bodyWithSessionActor(req, 'updatedBy'))
+39:           const editsLinks = requestedDeliveryOrderIds(data) !== undefined
+40:           const newDate = data.status === 'CANCELLED' ? undefined : data.appointmentDate
+41:           if (editsLinks || newDate !== undefined) {
+42:             const existing = await service.getById(id)
+43:             if (editsLinks && ['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(existing.status)) {
+44:               throw ApiError.badRequest('Cannot edit delivery order links on a completed, cancelled, or no-show appointment')
+45:             }
+46:             if (newDate !== undefined && newDate !== normalizeSheetDate(existing.appointmentDate)) {
+47:               const date = validateDateWindow(newDate, now(), 1, 14)
+48:               if (date.getUTCDay() === 2) throw ApiError.validation('AI cannot move appointments to Tuesday: the shop is closed (Asia/Bangkok)')
+49:             }
+50:           }
+51:           return ok(await service.update(id, data, { reportCascadeFailure: true }))
+52:         }
+53:         return routes.item!.handleRequest(req)
+54:       },
+server/modules/work-orders/work-order.service.ts
+438:   private async updateWithDueDate(id: string, request: WorkOrderUpdate & { dueDate: string }): Promise<WorkOrderListResponse> {
+439:     const order = await super.getById(id)
+440:     const orderId = id.trim()
+441:     if (normalizeSheetDate(order.dueDate) !== request.dueDate) {
+442:       const repository = this.jobTicketCompletionRepository()
+443:       const rows = await repository.read({ where: { order_id: orderId } })
+444:       const updates = rows
+445:         .filter(row => !row.deleted_at && row.status !== 'Cancelled')
+446:         .flatMap(row => typeof row.id === 'string' && row.id !== '' ? [{
+447:           keyValue: row.id,
+448:           patch: { due_date: request.dueDate, updated_by: request.updatedBy },
+449:         }] : [])
+450:       if (updates.length > 0) await repository.updateMany(updates)
+451:     }
+452: 
+453:     return super.update(id, request)
+454:   }
+server/shared/services/stock-take-freeze.ts
+6: export async function readActiveStockTakes(repository: StockTakeSessionReader = getStockTakesRepository()) {
+7:   const rows = await repository.readFresh()
+8:   const sessions = rows.filter(row => row.id || row.status)
+9:   if (sessions.some(row => !row.id || !row.status || !['OPEN', 'CLOSED', 'APPLIED', 'CANCELLED'].includes(row.status))) {
+10:     throw ApiError.internal('The stock-take status sheet contains an invalid session.')
+11:   }
+12:   return sessions.filter(row => row.status === 'OPEN' || row.status === 'CLOSED')
+13: }
+14: 
+15: let tail: Promise<unknown> = Promise.resolve()
+16: 
+17: export function serializeStockTakeWrite<T>(write: () => Promise<T>): Promise<T> {
+18:   const result = tail.then(write)
+19:   tail = result.catch(() => undefined)
+20:   return result
+21: }
+22: 
+23: export async function withStockTakeFreezeGuard<T>(write: () => Promise<T>): Promise<T> {
+24:   if ((await readActiveStockTakes()).length) {
+25:     throw new ApiError('STOCK_TAKE_ACTIVE', 'This operation is paused while a stock-take is active.')
+26:   }
+27:   return write()
+server/shared/http/api-gateway.ts
+55:     const hasAiServiceKey = hasAiRouteServiceKey(req, segments)
+56:     if (hasAiServiceKey && moduleName === 'laundry-items' && Object.keys(req.body ?? {}).some((field) => field !== 'itemId' && field !== 'updatedBy')) {
+57:       throw ApiError.forbidden('AI service key may only update itemId (and optional updatedBy)')
+58:     }
+59:     if (hasAiServiceKey && moduleName === 'work-orders' && req.method === 'PATCH'
+60:       && (req.body?.status !== 'COMPLETED' || Object.keys(req.body ?? {}).some((field) => field !== 'status' && field !== 'updatedBy'))) {
+61:       throw ApiError.forbidden('AI service key may only set work order status to COMPLETED')
+62:     }
+63:     const identity = moduleName === 'staff' && !hasAiServiceKey && !secretary ? await this.authenticateIdentity(req) : undefined
+64:     let staff = secretary ?? (hasAiServiceKey
+65:       ? await findStaffById('AI')
+66:       : moduleName === 'staff'
+67:         ? identity?.staff
+68:         : isPublicModule(moduleName) || hasInvoicePrintKey(req, segments)
+69:           ? undefined
+70:           : await this.authenticate(req))
+71:     if (hasAiServiceKey && !staff) throw ApiError.forbidden('AI is not an active staff member')
+server/shared/repositories/sheet.repository.ts
+577:     await client.updateCells(ranges, 'USER_ENTERED')
+578: 
+579:     let returnedValues: SheetsApiValues
+580:     try {
+581:       returnedValues = await client.readRange(buildRowRange(headerMap, rowNumber), {
+582:         valueRenderOption: 'UNFORMATTED_VALUE',
+583:         dateTimeRenderOption: 'FORMATTED_STRING',
+584:       })
+585:     } catch (error) {
+586:       throw new WriteCommittedUnreadableError(
+587:         'UPDATE',
+588:         `UPDATE committed, but the persisted row could not be read back: ${
+589:           error instanceof Error ? error.message : String(error)
+590:         }`,
+591:       )
+592:     }
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command '$sections=@(@('"'server/modules/work-orders/work-order.service.ts',321,339),@('server/modules/work-orders/work-order.service.ts',406,434),@('server/shared/http/api-error.ts',1,24),@('server/shared/repositories/sheet.repository.ts',140,151),@('server/modules/appointments/appointment.service.ts',93,112)); foreach("'$s in $sections){$p=$s[0]; Write-Output $p; $n=0; git show "origin/main:$p" | ForEach-Object {$n++; if($n -ge $s[1] -and $n -le $s[2]){'"'{0}: {1}' -f "'$n,$_}}}' in C:\MagicwashGemini\webapp-vue
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command '$sections=@(@('"'work/appointments/scripts/api.mjs',1,34),@('src/appointments/http.js',118,159),@('src/appointments/service.js',257,311),@('src/codex-process.js',5,24)); foreach("'$s in $sections){$p=$s[0]; Write-Output $p; $n=0; Get-Content -LiteralPath $p | ForEach-Object {$n++; if($n -ge $s[1] -and $n -le $s[2]){'"'{0}: {1}' -f "'$n,$_}}}' in C:\MagicwashAI
+ succeeded in 248ms:
+work/appointments/scripts/api.mjs
+1: import { randomUUID } from 'node:crypto';
+2: import { actionText } from './history-text.mjs';
+3: 
+4: export async function local(route, body) {
+5:   const response = await fetch(process.env.APPOINTMENTS_LISTENER_URL + route, {
+6:     method: body === undefined ? 'GET' : 'POST',
+7:     headers: { 'Content-Type': 'application/json' },
+8:     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+9:     signal: AbortSignal.timeout(15000),
+10:   });
+11:   const envelope = await response.json();
+12:   if (!response.ok || !envelope.ok) throw new Error(envelope.error?.message || 'Local listener failed');
+13:   return envelope.result;
+14: }
+15: 
+16: export async function request(route, method = 'GET', body) {
+17:   if (!process.env.WEBAPP_API_URL || !process.env.WEBAPP_SERVICE_KEY) throw new Error('Missing webapp configuration');
+18:   const base = process.env.WEBAPP_API_URL.replace(/\/$/, '');
+19:   const response = await fetch(base + '/api' + route, {
+20:     method, headers: { 'Content-Type': 'application/json', 'x-service-key': process.env.WEBAPP_SERVICE_KEY },
+21:     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+22:     signal: AbortSignal.timeout(60000),
+23:   });
+24:   const envelope = await response.json();
+25:   if (!response.ok || envelope.success !== true) {
+26:     const error = new Error(envelope.error?.message || `Webapp HTTP ${response.status}`);
+27:     // Server-specified certainty wins. Other write failures remain unknown unless rejected at a boundary.
+28:     error.details = envelope.error?.details;
+29:     const certainty = error.details?.certainty;
+30:     error.outcome = certainty === 'rejected' ? 'failed' : certainty === 'unknown' ? 'unknown' :
+31:       [400, 401, 403, 404, 405, 409, 422].includes(response.status) ? 'failed' : 'unknown';
+32:     throw error;
+33:   }
+34:   return envelope;
+src/appointments/http.js
+118:   const routes = express.Router({ mergeParams: true });
+119:   routes.use((req, res, next) => {
+120:     try {
+121:       req.listenerCapability = registry.resolve(req.params.token);
+122:       req.teamAgent = req.listenerCapability.service;
+123:       next();
+124:     }
+125:     catch (error) { sendError(res, error); }
+126:   });
+127:   routes.use(express.json({ limit: '32kb' }));
+128:   for (const [method, route, handler] of [
+129:     ['post', '/actions', req => {
+130:       if (req.teamAgent.config.agentId === 'appointments') {
+131:         const role = req.listenerCapability.speaker?.role;
+132:         const type = req.body?.type;
+133:         if (['complete-order', 'complete-appointment'].includes(type) && !['admin', 'staff'].includes(role)) {
+134:           throw gatewayError('FORBIDDEN', 'Delivery completion requires a staff turn.');
+135:         }
+136:         if ((type === 'link-orders' && role !== 'admin') ||
+137:             (role === 'staff' && ['create', 'reschedule', 'cancel'].includes(type))) {
+138:           throw gatewayError('FORBIDDEN', 'Changing appointments requires an admin turn.');
+139:         }
+140:       }
+141:       return req.teamAgent.reportAction(req.body);
+142:     }],
+143:     ['post', '/reminders', req => req.teamAgent.createReminder(req.body)],
+144:     ['get', '/reminders', req => req.teamAgent.listReminders()],
+145:     ['get', '/my-tickets', req => { requirePersonal(req); return myTickets(req.teamAgent.config.staffId); }],
+146:     ['get', '/my-score', req => { requirePersonal(req); return myScore(req.teamAgent.config.staffId, req.query); }],
+147:     ['get', '/staff', req => assignmentRegistry(registry).staff(req.listenerCapability)],
+148:     ['post', '/assign', req => assignmentRegistry(registry).create(req.listenerCapability, req.body)],
+149:     ['get', '/agent-assignments', req => assignmentRegistry(registry).agentAssignments(req.listenerCapability)],
+150:     ['post', '/assignment-close', req => assignmentRegistry(registry).close(req.listenerCapability, req.body)],
+151:     ['get', '/my-assignments', req => assignmentRegistry(registry).mine(req.listenerCapability)],
+152:     ['post', '/assignment-done', req => assignmentRegistry(registry).update(req.listenerCapability, req.body, true)],
+153:     ['post', '/assignment-note', req => assignmentRegistry(registry).update(req.listenerCapability, req.body)],
+154:   ]) {
+155:     routes[method](route, async (req, res) => {
+156:       try { res.json(appointmentsResponse(await handler(req)).body); } catch (error) { sendError(res, error); }
+157:     });
+158:   }
+159:   app.use('/t/:token', routes);
+src/appointments/service.js
+257:       const prepared = next.source?.kind === 'assignment' ? this.assignmentsRegistry?.prepareTurn(next) : next;
+258:       if (!prepared) {
+259:         this.journal({ ...next, status: 'done', success: false, suppressed: true });
+260:         continue;
+261:       }
+262:       const turn = { ...prepared, status: 'running' };
+263:       this.journal(turn);
+264:       let reply;
+265:       let proposal;
+266:       let card;
+267:       let failure;
+268:       let capability;
+269:       try {
+270:         if (this.config.listenerEnv) {
+271:           capability = this.listenerRegistry?.issue({ service: this, turnId: turn.id, speaker: turn.event.speaker });
+272:         }
+273:         const interrupted = (this.config.turnPrompt ?? '') + (turn.interrupted ? this.config.interruptedPrompt : '');
+274:         const output = await this.execute({
+275:           prompt: `${this.profile ? `ผู้ช่วยส่วนตัวของ ${this.profile.name} (${this.profile.staffId})\n` : ''}${interrupted}Current Bangkok time: ${bangkokClock(this.now()).at}\n${turn.event.speaker.name} [${turn.event.speaker.role || 'staff'}]: ${turn.text}`,
+276:           images: (turn.event.images || []).map(image => this.imagePath(image)),
+277:           listenerUrl: capability?.url,
+278:           threadId: this.thread,
+279:           onThread: id => { save(this.file(this.config.threadFile ?? 'thread.json'), id); this.thread = id; },
+280:         });
+281:         ({ reply, proposal, card } = typeof output === 'string' ? { reply: output } : output);
+282:         requireText(reply, 'agent reply', 100000);
+283:       } catch (error) { failure = error; }
+284:       finally { if (capability) this.listenerRegistry.revoke(capability.token); }
+285:       if (turn.source?.kind === 'assignment' && !this.assignmentsRegistry.canPublish(turn)) {
+286:         this.journal({ ...turn, status: 'done', success: false, suppressed: true });
+287:         this.assignmentsRegistry.process();
+288:         continue;
+289:       }
+290:       if (failure) {
+291:         this.event('system', this.config.labels.failure, {
+292:           id: `${turn.id}:error`, speaker: this.systemSpeaker,
+293:         });
+294:       } else {
+295:         this.event('agent', staffText(reply, this.config.labels.fallbackReply), { id: `${turn.id}:reply`, proposal, card });
+296:       }
+297:       const done = { ...turn, status: 'done', success: !failure };
+298:       this.journal(done);
+299:       this.finishSchedule(done);
+300:     }
+301:   }
+302: 
+303:   finishSchedule(turn) {
+304:     if (turn.source?.kind === 'assignment') this.assignmentsRegistry?.finishTurn(turn);
+305:     if (turn.source?.kind === 'daily') {
+306:       const slot = turn.source.slot ?? this.config.dailySlots[0];
+307:       const completed = this.config.dailySlots.length === 1 ? this.daily : this.daily?.[slot];
+308:       if (!completed || turn.source.date > completed) {
+309:         this.daily = this.config.dailySlots.length === 1 ? turn.source.date : { ...this.daily, [slot]: turn.source.date };
+310:         save(this.file('daily.json'), this.daily);
+311:       }
+src/codex-process.js
+5: export function codexSpawnOptions({ env = process.env, platform = process.platform, agentId, listenerUrl, envAllowlist, listenerEnv, codexHome = CODEX_HOME } = {}) {
+6:   const childEnv = { CODEX_HOME: codexHome };
+7:   const names = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ'];
+8:   if (platform === 'win32') names.push('SystemRoot', 'APPDATA', 'USERPROFILE');
+9:   for (const name of names) {
+10:     const key = Object.keys(env).find(key => platform === 'win32' ? key.toLowerCase() === name.toLowerCase() : key === name);
+11:     if (key !== undefined) childEnv[name] = env[key];
+12:   }
+13:   const config = agentId === 'personal' || agentId?.startsWith('personal:') ? personalConfig :
+14:     agentId && teamAgentConfigs.find(config => config.agentId === agentId);
+15:   const allowed = envAllowlist ?? config?.envAllowlist ?? [];
+16:   const listenerName = listenerEnv ?? config?.listenerEnv;
+17:   for (const name of allowed) {
+18:     if (name === listenerName) childEnv[name] = listenerUrl;
+19:     else if (env[name] !== undefined) childEnv[name] = env[name];
+20:   }
+21:   if (CODEX_UID !== undefined) {
+22:     childEnv.HOME = codexHome;
+23:     childEnv.TMPDIR = codexHome + '/tmp';
+24:   }
+
+ succeeded in 383ms:
+server/modules/work-orders/work-order.service.ts
+321:   override async update(id: string, payload: unknown, options?: WorkOrderUpdateOptions): Promise<WorkOrderUpdateResponse> {
+322:     if (id.trim() === '') throw ApiError.badRequest('id is required')
+323:     const request = parseOrThrow(workOrderApiContract.request.update, payload)
+324:     const updatedOrder = request.dueDate === undefined
+325:       ? await super.update(id, request)
+326:       : await this.updateWithDueDate(id, { ...request, dueDate: parseOrThrow(z.string().date(), request.dueDate) })
+327:     const emptyProvisioning = {
+328:       ticketsCreated: 0,
+329:       scoreFailed: 0,
+330:       skippedGarments: [],
+331:       failure: null,
+332:     }
+333: 
+334:     if (request.status !== 'APPROVED') {
+335:       if (request.status === 'COMPLETED') {
+336:         await this.closeOpenTicketsForCompletedOrder(updatedOrder.orderId, request.updatedBy, options)
+337:       }
+338:       return { ...updatedOrder, ticketProvisioning: emptyProvisioning }
+339:     }
+server/modules/work-orders/work-order.service.ts
+406:   async closeOpenTicketsForCompletedOrder(
+407:     orderId: string,
+408:     updatedBy: string,
+409:     options?: Pick<WorkOrderUpdateOptions, 'reportCascadeFailure'>,
+410:   ): Promise<void> {
+411:     try {
+412:       const repository = this.jobTicketCompletionRepository()
+413:       const rows = await repository.read({ where: { order_id: orderId } })
+414:       const timestamp = formatBangkokTimestamp(this.now())
+415:       const updates = rows
+416:         .filter((row) => (row.deleted_at == null || row.deleted_at === '')
+417:           && (row.status === 'Pending' || row.status === 'In Progress'))
+418:         .flatMap((row) => typeof row.id === 'string' && row.id !== '' ? [{
+419:           keyValue: row.id,
+420:           patch: {
+421:             status: 'Completed' as const,
+422:             completed_at: timestamp,
+423:             ...(!hasStartedAt(row.started_at) ? { started_at: timestamp,
+424:               ...(!row.started_by ? { started_by: updatedBy } : {}) } : {}),
+425:             scanned_by: updatedBy,
+426:             updated_by: updatedBy,
+427:           },
+428:         }] : [])
+429:       if (updates.length > 0) await repository.updateMany(updates)
+430:     } catch (error) {
+431:       console.error('Failed to close open tickets for completed order', error)
+432:       if (options?.reportCascadeFailure) {
+433:         throw ApiError.internal('Order completed, but job ticket completion could not be confirmed', { orderId })
+434:       }
+server/shared/http/api-error.ts
+1: import { z } from 'zod'
+2: import { API_ERROR_CODES, apiErrorCodeSchema } from '../../../contracts/shared/api.schema.js'
+3: 
+4: type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>
+5: 
+6: /** HTTP status code that each API error code maps to. */
+7: export const STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
+8:   [API_ERROR_CODES.BAD_REQUEST]: 400,
+9:   [API_ERROR_CODES.VALIDATION_ERROR]: 422,
+10:   [API_ERROR_CODES.UNAUTHORIZED]: 401,
+11:   [API_ERROR_CODES.FORBIDDEN]: 403,
+12:   [API_ERROR_CODES.NOT_FOUND]: 404,
+13:   [API_ERROR_CODES.METHOD_NOT_ALLOWED]: 405,
+14:   [API_ERROR_CODES.CONFLICT]: 409,
+15:   [API_ERROR_CODES.TAG_CONFLICT]: 409,
+16:   [API_ERROR_CODES.STOCK_TAKE_ACTIVE]: 409,
+17:   [API_ERROR_CODES.INTERNAL_ERROR]: 500,
+18: }
+19: 
+20: /**
+21:  * Error that services and controllers throw to short-circuit a request with a
+22:  * typed API error. ApiHandler catches it and converts it to an ApiErrorResponse
+23:  * with the matching HTTP status.
+24:  */
+server/shared/repositories/sheet.repository.ts
+140:   /** Authenticated, uncached read for a write precondition or readback. */
+141:   async readFresh(): Promise<Array<Partial<TDbRow>>> {
+142:     if (!this.sheetsApiClient) throw new Error('Fresh reads require an authenticated Sheets API client')
+143:     const columns = Object.keys(this.contract.row.shape)
+144:     const [header, ...rows] = await this.sheetsApiClient.readRange(
+145:       'A1:' + columnLetterForIndex(columns.length - 1),
+146:       { valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' },
+147:     )
+148:     if (!header) throw new Error('Fresh sheet read returned no headers')
+149:     const map = buildSheetHeaderMap(header, columns, this.contract.primaryKey)
+150:     return rows.map(row => parseRowValues(row, map) as Partial<TDbRow>)
+151:   }
+server/modules/appointments/appointment.service.ts
+93: 
+94:   override async update(id: string, payload: unknown, options?: { reportCascadeFailure: boolean }): Promise<AppointmentUpdateResponse> {
+95:     const request = parseOrThrow(appointmentApiContract.request.update, payload)
+96:     const appointment = await super.update(id, request)
+97:     if (request.status === 'COMPLETED' && isDelivery(appointment.appointmentType)) {
+98:       const failedOrderIds: string[] = []
+99:       for (const orderId of appointment.deliveryOrderIds) {
+100:         try {
+101:           await this.completeOrder(orderId, appointment.customerId, request.updatedBy)
+102:         } catch (error) {
+103:           failedOrderIds.push(orderId)
+104:           console.error('Failed to complete delivery order', { orderId, error })
+105:         }
+106:       }
+107:       if (failedOrderIds.length > 0 && options?.reportCascadeFailure) {
+108:         throw ApiError.internal('Appointment completed, but linked order completion could not be confirmed', {
+109:           appointmentId: appointment.appointmentId,
+110:           ...(appointment.deliveryOrderId === null ? {} : { orderId: appointment.deliveryOrderId }),
+111:           failedOrderIds,
+112:         })
+
+codex
+**FAIL**
+
+## Remaining MUST-FIX
+
+1. **A move to another recurring weekday still looks like a normal pickup.** For a Monday/Thursday customer, move Monday’s pickup to Thursday before a Thursday row exists. The 08:00 creator can refill Monday and leave the single Thursday row alone. Both rows are on recurring weekdays, neither date has duplicates, and v3 still selects Monday. Preserve the skipped Monday when a pickup moves, or send recurrence-based cases with an ambiguous later pickup to `ask`. Test exactly one live row on each date. (`MagicwashAI/work/appointments/scripts/reschedule.mjs:3–7`, `MagicwashAI/src/team-agents/configs.js:23–25`)
+
+2. **Give pending repairs an explicit outcome when the order closes or stock-take starts.** Tickets can change before the header write fails, then staff can complete the order before the next run. Completion leaves ticket due dates as they were, and v3’s open-status guard prevents even a ticket-only repair. Record and report the unresolved mismatch once, then retire the closed order from retries. Keep pending on `STOCK_TAKE_ACTIVE` and stop the batch. Distinguish those outcomes from a date conflict by error code or details, since all can return 409. (`webapp/server/modules/work-orders/work-order.service.ts:406–453`, `webapp/server/shared/services/stock-take-freeze.ts:23–27`, `webapp/server/shared/http/api-error.ts:12–17`)
+
+3. **Keep the batch within its authorized turn.** The current listener client times out after 15 seconds, while one upstream request can take 60. The listener awaits the handler, and revoking the turn token only blocks later requests. A timed-out scan or batch can therefore keep writing while a retry starts. Give the new command a bounded deadline within the turn budget, allow one due-date mutation operation in flight, and check that the turn is still running before starting each POST. Let an in-flight POST settle or retain it as pending. (`MagicwashAI/work/appointments/scripts/api.mjs:4–23`, `MagicwashAI/src/appointments/http.js:119–125,154–157`, `MagicwashAI/src/appointments/service.js:262–284`, `MagicwashAI/src/appointments/runtime.js:64–69`)
+tokens used
+115,717
+**FAIL**
+
+## Remaining MUST-FIX
+
+1. **A move to another recurring weekday still looks like a normal pickup.** For a Monday/Thursday customer, move Monday’s pickup to Thursday before a Thursday row exists. The 08:00 creator can refill Monday and leave the single Thursday row alone. Both rows are on recurring weekdays, neither date has duplicates, and v3 still selects Monday. Preserve the skipped Monday when a pickup moves, or send recurrence-based cases with an ambiguous later pickup to `ask`. Test exactly one live row on each date. (`MagicwashAI/work/appointments/scripts/reschedule.mjs:3–7`, `MagicwashAI/src/team-agents/configs.js:23–25`)
+
+2. **Give pending repairs an explicit outcome when the order closes or stock-take starts.** Tickets can change before the header write fails, then staff can complete the order before the next run. Completion leaves ticket due dates as they were, and v3’s open-status guard prevents even a ticket-only repair. Record and report the unresolved mismatch once, then retire the closed order from retries. Keep pending on `STOCK_TAKE_ACTIVE` and stop the batch. Distinguish those outcomes from a date conflict by error code or details, since all can return 409. (`webapp/server/modules/work-orders/work-order.service.ts:406–453`, `webapp/server/shared/services/stock-take-freeze.ts:23–27`, `webapp/server/shared/http/api-error.ts:12–17`)
+
+3. **Keep the batch within its authorized turn.** The current listener client times out after 15 seconds, while one upstream request can take 60. The listener awaits the handler, and revoking the turn token only blocks later requests. A timed-out scan or batch can therefore keep writing while a retry starts. Give the new command a bounded deadline within the turn budget, allow one due-date mutation operation in flight, and check that the turn is still running before starting each POST. Let an in-flight POST settle or retain it as pending. (`MagicwashAI/work/appointments/scripts/api.mjs:4–23`, `MagicwashAI/src/appointments/http.js:119–125,154–157`, `MagicwashAI/src/appointments/service.js:262–284`, `MagicwashAI/src/appointments/runtime.js:64–69`)

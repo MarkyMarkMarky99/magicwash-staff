@@ -1,0 +1,55 @@
+Review the plan below as an independent reviewer. Read real code in both repos (webapp-vue via `git show origin/main:`; C:\MagicwashAI). Check every claim against code: gateway routing/itemActions, AI key gate, updateWithDueDate, sheet date normalization, stock-take guard, secretary policy interplay, appointments list filters, listener gate and turn source availability, scheduler slots, write() identityField handling, work volume sync of scripts and where the ledger can live, recurring.json handling (does other code validate its shape?). Look for wrong date outcomes: rule 2 when pickup was moved or customers with several weekdays, partial failure, lock semantics after partial writes, ledger update ordering. Size it to a small shop: do not demand machinery for rare races. Output MUST-FIX (with path:line evidence and a concrete fix), SHOULD, and verdict PASS/FAIL.
+
+# AI due-date rescheduler — plan (draft, not approved)
+
+Repos: webapp = C:\MagicwashGemini\webapp-vue (review origin/main = b8550f2f, NOT the stale main checkout; use `git show origin/main:<path>`).
+MagicwashAI = C:\MagicwashAI (main 72978b3).
+
+## Goal
+Staff who create the order are not the staff who agreed the return date, so order due dates are wrong.
+The appointments agent wakes on a schedule, compares open orders with the agreed return date, and moves
+order + ticket due dates together through the API. Small shop: ~130 open orders, 29 recurring customers.
+
+## Decision rule (pure code, no LLM): `work/appointments/scripts/due-date-rule.mjs`
+Input: open orders (PENDING/RECEIVED/SUBMITTED/APPROVED), appointments, recurring.json, ledger, Bangkok today.
+1. Live DELIVERY appointments (PENDING/CONFIRMED/IN_TRANSIT) linked to the order: exactly one date → expected.
+   More than one distinct date → ask.
+2. Else recurring customer with `returnsWithPickup: true`: next live PICKUP appointment after receivedDate,
+   or the next recurring weekday after receivedDate (not Tuesday, not an exception, until `endDate`), whichever is earlier.
+   A cancelled PICKUP row on that recurring date with no live one that day → ask.
+3. Else no reference → untouched. Unlinked live DELIVERY for the customer, or recurring without the flag
+   and due not on a recurring weekday → ask.
+Result classes: `same`, `clear`, `ask`, `noref`, `locked`.
+Downgrade `clear` to `ask` when: expected <= today; rule-2 gap receivedDate→expected < 2 days; gap > 8 days under rule 2; due date blank or unparsable;
+customer is one of the order's multiple open orders with the same receivedDate is NOT a reason to ask (each is judged alone).
+
+## Human edits win (ledger)
+`logs/appointments/due-dates.json`, owned by the MagicwashAI service through the local listener:
+orderId → {firstSeenDue, lastDue, lastBy: 'seen'|'AI'}.
+- First run baselines every open order: reported only, never auto-changed.
+- Stored due differs from ledger lastDue and AI did not write it → `locked` for auto (a person changed it); only an admin request may change it.
+- Due equals the last value AI wrote (or first seen) and expected moves → may change again.
+Known limit: a person changing due within the ≤12 h before first sight is indistinguishable; the before/after is in chat.
+
+## webapp change
+`POST /api/work-orders/:id/due-date` body `{expectedDueDate, dueDate, reason, updatedBy}` via itemActions.
+- AI service key allowed for exactly this path+method; PATCH restriction stays as is. Session staff also pass normal auth.
+- New WorkOrderService.changeDueDate: fresh header read; 404; status must be open else 409;
+  stored normalized due must equal expectedDueDate else 409 (if already == dueDate, continue to repair tickets and return ok);
+  dueDate must be > today Bangkok? no: >= today and >= receivedDate and <= receivedDate+31.
+- Sync tickets exactly as updateWithDueDate (non-deleted, non-Cancelled), writing only rows that differ, tickets first then header. Stock-take guard as PATCH.
+- Returns {orderId, previousDueDate, dueDate, ticketsUpdated}.
+- No new sheet columns. reason is logged by MagicwashAI only (dropped from the API body if unused).
+Tests + docs/features/orders/due-date-sync doc.
+
+## MagicwashAI change
+- `due-dates.mjs check` → JSON of classes; `due-dates.mjs run` → applies `clear` only when mode=auto, cap 20, sequential, stops on first unknown outcome; `due-dates.mjs set ORDER_ID NEW_DATE` on an admin turn.
+- Mode: env DUE_DATES_MODE=report|auto (default report), on the envAllowlist.
+- All writes go through `write('change-due', …)` in api.mjs so attempt+result with before/after are in the journal and chat. After an unknown outcome the next run re-reads state; same expectedDueDate makes it safe.
+- Listener gate: 'change-due' allowed for admin turns, or a system daily turn with slot 08:15/20:15 while mode=auto; staff and other automatic turns refused.
+- configs.js: dailySlots add 08:15, 20:15 with dailyPrompts and per-slot visible label. Prompt: run the script, report briefly; nothing to report → one short line; list `ask` items as questions at most 10; orders whose pack day (due−1) is today/past flagged; never `set` in this turn.
+- recurring.json: optional `returnsWithPickup`, `endDate`. Backfill only for customers whose note has an admin-confirmed "รับพร้อมส่งคืน"; owner approves the list. AGENTS.md/SKILL.md updated; agent keeps flag up to date on new admin instructions.
+- Agent's Codex thread untouched.
+
+## Rollout
+1 webapp deploy, 2 MagicwashAI rebuild in report mode, 3 KLX live test of set, 4 owner reviews 3–5 days of reports, 5 mode=auto.

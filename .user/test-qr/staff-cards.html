@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Magicwash Staff Cards</title>
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      color: #000;
+      font-family: "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+    }
+    .print-note { display: none; }
+    .sheet {
+      width: 210mm;
+      height: 297mm;
+      display: grid;
+      place-items: center;
+      background: #fff;
+      break-inside: avoid;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, 85mm);
+      grid-template-rows: repeat(5, 55mm);
+      gap: 0;
+    }
+    .card {
+      width: 85mm;
+      height: 55mm;
+      padding: 4mm;
+      /* Overlapping outlines make each shared cut line exactly 0.2mm. */
+      outline: 0.2mm solid #bbb;
+      outline-offset: -0.1mm;
+      display: flex;
+      align-items: center;
+      gap: 2mm;
+      background: #fff;
+    }
+    .qr {
+      width: 38mm;
+      height: 38mm;
+      flex: 0 0 38mm;
+    }
+    .qr svg {
+      display: block;
+      width: 38mm;
+      height: 38mm;
+      shape-rendering: crispEdges;
+    }
+    .details { flex: 1; min-width: 0; }
+    .label {
+      margin: 0 0 2mm;
+      font-size: 7pt;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    .name {
+      margin: 0 0 2mm;
+      font-size: 14pt;
+      font-weight: 700;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+    .code {
+      margin: 0;
+      font-family: "Courier New", monospace;
+      font-size: 9pt;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    @media screen {
+      body { padding: 6mm; background: #ddd; }
+      .print-note {
+        display: block;
+        margin: 0 auto 5mm;
+        width: 210mm;
+        font-size: 12px;
+      }
+      .sheet { margin: 0 auto; }
+    }
+    @media print {
+      .print-note { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <p class="print-note">Print: A4, Scale 100% / Actual size, margins None, Background graphics off.</p>
+  <main class="sheet" aria-label="A4 sheet of staff ID cards">
+    <div class="cards">
+      <article class="card">
+        <div class="qr" data-code="MWS-b8624701" aria-label="QR code: MWS-b8624701"></div>
+        <div class="details"><p class="label">MAGICWASH STAFF</p><p class="name">Mark</p><p class="code">MWS-b8624701</p></div>
+      </article>
+      <article class="card">
+        <div class="qr" data-code="MWS-a420734e" aria-label="QR code: MWS-a420734e"></div>
+        <div class="details"><p class="label">MAGICWASH STAFF</p><p class="name">Sai Sar Sein</p><p class="code">MWS-a420734e</p></div>
+      </article>
+      <article class="card">
+        <div class="qr" data-code="MWS-32c97f5f" aria-label="QR code: MWS-32c97f5f"></div>
+        <div class="details"><p class="label">MAGICWASH STAFF</p><p class="name">MG</p><p class="code">MWS-32c97f5f</p></div>
+      </article>
+      <article class="card">
+        <div class="qr" data-code="MWS-8c08041b" aria-label="QR code: MWS-8c08041b"></div>
+        <div class="details"><p class="label">MAGICWASH STAFF</p><p class="name" lang="th">จารุวรรณ ภูทองเงิน</p><p class="code">MWS-8c08041b</p></div>
+      </article>
+      <article class="card">
+        <div class="qr" data-code="MWS-5b2b38fb" aria-label="QR code: MWS-5b2b38fb"></div>
+        <div class="details"><p class="label">MAGICWASH STAFF</p><p class="name">B</p><p class="code">MWS-5b2b38fb</p></div>
+      </article>
+      <article class="card">
+        <div class="qr" data-code="MWS-b04e08ea" aria-label="QR code: MWS-b04e08ea"></div>
+        <div class="details"><p class="label">MAGICWASH STAFF</p><p class="name">Mehm Chan Sike Mon</p><p class="code">MWS-b04e08ea</p></div>
+      </article>
+      <div aria-hidden="true"></div>
+      <div aria-hidden="true"></div>
+      <div aria-hidden="true"></div>
+      <div aria-hidden="true"></div>
+    </div>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script>
+    document.querySelectorAll('.qr').forEach((el) => {
+      const code = el.dataset.code;
+      const q = qrcode(0, 'M');
+      q.addData(code);
+      q.make();
+      el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+    });
+  </script>
+</body>
+</html>

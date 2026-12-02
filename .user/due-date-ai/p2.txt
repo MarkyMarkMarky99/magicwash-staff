@@ -1,0 +1,62 @@
+Revised plan v2 below. Re-check your 5 MUST-FIX against it and the code. The single-key decision is deliberate and consistent with every existing agent write; only object if it creates a NEW exposure. Judge for a small shop. Verdict PASS/FAIL with remaining MUST-FIX only.
+# AI due-date rescheduler — plan v2 (not approved by owner)
+
+## Decision rule — pure module in MagicwashAI `src/appointments/due-date-rule.js` (runs in the service, no LLM)
+Dates canonicalized first (GViz Date(), serial, ISO); invalid → ask. Open orders only. All appointments scanned per date from
+min(open receivedDate) through max(today+14, …) via the AI key list, every status; linked rows come from that scan plus nothing else
+(create/reschedule allow at most today+14, so no live delivery can be beyond it).
+1. Live (PENDING/CONFIRMED/IN_TRANSIT) DELIVERY or PICKUP_DELIVERY rows whose linked ids (`deliveryOrderIds`, plus scalar) contain the order:
+   one distinct date → expected E; several → ask.
+2. Else any unlinked live DELIVERY for the customer dated after receivedDate → ask.
+3. Else recurring with `returnsWithPickup: true`: E = first recurring weekday after receivedDate (no Tuesday, no exception, ≤ endDate).
+   `clear` only if a live PICKUP row exists on E, AND no other live/completed/no-show/cancelled PICKUP row for that customer lies in (receivedDate, E),
+   AND no cancelled/no-show PICKUP row on E. So a moved, cancelled, skipped or extra pickup → ask.
+   If no row on E: E > today+7 → `wait` (silent, rows not created yet); otherwise ask.
+   `pickupOrderId` on the shortlisted row (detail read) that names a different order is fine (that is the next order); no check.
+4. Else noref (silent, counted). Recurring without the flag and due not on a recurring weekday → ask.
+Downgrade clear→ask: E <= today; E > receivedDate+31 ; rule-3 gap <2 or >8 days; blank due.
+recurring.json validated at load (array, weekdays 1–7, exceptions, boolean flag, endDate; one customer must not have mixed flags): invalid → rule 3 off for the whole run and reported.
+AGENTS.md: the 08:00 creator honours `endDate`; moved occurrence needs no extra record because rule 3 asks on it.
+
+## Authorization at the write
+The due-date POST is sent by the MagicwashAI *service*, not by the script. Listener operations:
+- `POST /due-dates/check` any turn, read-only.
+- `POST /due-dates/run` no arguments; only when capability's turn is a running system `daily` turn with slot 08:15/20:15; service reads mode;
+  report mode returns the check only. Dates come from the rule, never from the caller. Cap 20, sequential, stop at first unknown/stock-take rejection.
+- `POST /due-dates/set` {orderId, dueDate} and `/due-dates/unlock` only on an authenticated admin turn; allowed dates today..receivedDate+31.
+Scripts `due-dates.mjs check|run|set|unlock` are thin callers.
+Credential: reuse the existing service key. DECIDED: no second key. The Codex child already holds this key for every other write
+(create/cancel appointments, complete orders) under the same trust model; the endpoint's own guards bound the damage. Owner-sized.
+Secretary path untouched.
+
+## webapp: POST /api/work-orders/:id/due-date
+itemActions['due-date'].collection, POST only. AI key allowed for exactly this method+path (PATCH restriction unchanged). updatedBy from the authenticated staff.
+Whole mutation in withStockTakeFreezeGuard. Body {expectedDueDate, dueDate}. Fresh header and ticket reads (readFresh), dates canonicalized incl. serials
+(extend a local helper; normalizeSheetDate stays compatible), calendar-valid.
+Open status else 409. stored==dueDate → sync differing tickets only, header untouched, ok. stored != expectedDueDate → 409 with currentDueDate, certainty rejected.
+Bounds: today <= dueDate, receivedDate <= dueDate <= receivedDate+31.
+Otherwise existing eligible tickets (not deleted, not Cancelled) that differ, then header. Response {orderId, previousDueDate, dueDate, ticketsUpdated}.
+
+## Ledger — `/app/logs/appointments/due-dates.json`, service-owned, existing atomic save
+orderId → {firstSeenDue, lastDue, locked?, pending?: {from:A, to:B}}; baseline once per newly seen order.
+First-ever run (no ledger) baselines all orders as `baseline:true`: reported, never auto-changed by run (set works).
+Stored due != lastDue with no pending → locked (human). Lock stays until admin `unlock`; `set` does not clear it but is allowed.
+Before POST: save pending. After confirmed success: lastDue=B, clear pending, save, then publish result event.
+Definite rejection (4xx): clear pending. Unknown: keep pending.
+Start of each run/set, reconcile pending: header A → clear pending, rule decides again (if B still clear, POST re-syncs tickets; if not, ask with "tickets may differ", and POST A→A via set repairs);
+header B → POST B→B (repairs tickets only), then lastDue=B; header C → lock, ask with ticket mismatch warning. In report mode reconcile only reports.
+Check for header A with tickets at B: when reconciling A and B is no longer clear, service POSTs A→A automatically (same endpoint, stored==dueDate path) — run only.
+
+## Agent/scheduler
+dailySlots ['08:00','08:15','20:00','20:15'] with dailyPrompts and per-slot labels (enqueue + history rendering). Prompt: run `due-dates.mjs run`, short Thai report,
+changed before→after, ≤10 questions, pack day (due−1 of confirmed due) today/past flagged; nothing → one line. Service emits attempt/result action events
+('change-due', orderId identity, before/after text). Mode env DUE_DATES_MODE=report|auto, read by the service only, default report.
+recurring.json: optional returnsWithPickup,endDate; backfill in live notes only for customers whose note says admin confirmed "รับพร้อมส่งคืน", list approved by the owner first. Separate step (startup preserves notes).
+Codex thread untouched.
+
+## Tests
+Rule: moved pickup with two weekdays, cancelled pickup, unlinked delivery, wait, invalid recurring, date formats. Service: gate (staff, 08:00 slot, 20:00 slot, admin), report mode no POST, lost response then header A/B/C, stock-take stop, cap.
+webapp: gateway (exact path/method), conflict, closed order, bounds, ticket success + header failure then retry, stored==dueDate repair, serial dates.
+
+## Rollout
+webapp deploy → MagicwashAI rebuild (report) → KLX live test of set → owner reviews 3–5 days → DUE_DATES_MODE=auto.

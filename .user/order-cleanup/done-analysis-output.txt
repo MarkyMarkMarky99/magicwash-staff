@@ -1,0 +1,339 @@
+BASELINE DAYS {
+  "overall": {
+    "n": 0,
+    "median": null,
+    "p75": null,
+    "p90": null,
+    "min": null,
+    "max": null
+  },
+  "byService": {
+    "WSIR": {
+      "n": 0,
+      "median": null,
+      "p75": null,
+      "p90": null,
+      "min": null,
+      "max": null
+    },
+    "IRON": {
+      "n": 0,
+      "median": null,
+      "p75": null,
+      "p90": null,
+      "min": null,
+      "max": null
+    },
+    "DRCL": {
+      "n": 0,
+      "median": null,
+      "p75": null,
+      "p90": null,
+      "min": null,
+      "max": null
+    },
+    "WASH": {
+      "n": 0,
+      "median": null,
+      "p75": null,
+      "p90": null,
+      "min": null,
+      "max": null
+    }
+  }
+}
+COUNTS {"LIKELY_DONE":21,"PROBABLY_DONE":0,"IN_PROGRESS":188}
+OPEN TICKETS BY DEPARTMENT / CLASS {
+  "LIKELY_DONE": {
+    "Tagging": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    },
+    "Washing": {
+      "Pending": 0,
+      "In Progress": 23,
+      "total": 23
+    },
+    "DryCleaning": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    },
+    "Ironing": {
+      "Pending": 42,
+      "In Progress": 0,
+      "total": 42
+    },
+    "Packaging": {
+      "Pending": 93,
+      "In Progress": 0,
+      "total": 93
+    },
+    "Logistics": {
+      "Pending": 22,
+      "In Progress": 0,
+      "total": 22
+    }
+  },
+  "PROBABLY_DONE": {
+    "Tagging": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    },
+    "Washing": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    },
+    "DryCleaning": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    },
+    "Ironing": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    },
+    "Packaging": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    },
+    "Logistics": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    }
+  },
+  "IN_PROGRESS": {
+    "Tagging": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    },
+    "Washing": {
+      "Pending": 58,
+      "In Progress": 971,
+      "total": 1029
+    },
+    "DryCleaning": {
+      "Pending": 45,
+      "In Progress": 5,
+      "total": 50
+    },
+    "Ironing": {
+      "Pending": 1259,
+      "In Progress": 0,
+      "total": 1259
+    },
+    "Packaging": {
+      "Pending": 1334,
+      "In Progress": 0,
+      "total": 1334
+    },
+    "Logistics": {
+      "Pending": 0,
+      "In Progress": 0,
+      "total": 0
+    }
+  }
+}
+| Order | Kept | Service | Received | Age d | Idle d | Class | Reasons |
+|---|---|---|---|---:|---:|---|---|
+| bc6c8cc5 | true | WASH | 2026-10-27 | 21 | 17 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| c0a8ac4e | true | DRCL | 2026-10-28 | 20 | none | LIKELY_DONE | Invoice INV261066008986: VERIFIED paid 900 / total 900 (payment can precede completion) |
+| e199c105 | true | WASH | 2026-10-29 | 19 | 14 | LIKELY_DONE | Invoice INV261056227421: VERIFIED paid 400 / total 3.5 (payment can precede completion) |
+| 036a020a | true | WSIR | 2026-11-02 | 15 | 11 | LIKELY_DONE | 2 WEIGHT photos; Human-completed Packaging ticket; Human-completed Packaging while earlier department still open |
+| 57c04516 | true | WASH | 2026-11-04 | 13 | 1 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket; Human-completed Packaging while earlier department still open |
+| b0f87a23 | true | WASH | 2026-11-09 | 8 | 4 | LIKELY_DONE | 2 WEIGHT photos; Human-completed Packaging ticket; Human-completed Packaging while earlier department still open |
+| ad5721b4 | true | WASH | 2026-11-11 | 6 | 3 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| 34e7fbe3 | true | WASH | 2026-11-13 | 4 | 2 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| e75cc141 | true | WASH | 2026-11-13 | 4 | 2 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| 5d5a9da9 | true | WASH | 2026-11-13 | 4 | 2 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| 39cc7821 | true | WASH | 2026-11-13 | 4 | 1 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| 9df9fddc | true | WASH | 2026-11-14 | 3 | 2 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| 5442c9f5 | true | WASH | 2026-11-14 | 3 | 2 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| 282ea3bf | true | WASH | 2026-11-14 | 3 | 2 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| d2628a08 | true | WASH | 2026-11-14 | 3 | 2 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| 5e24d13a | true | WASH | 2026-11-14 | 3 | 1 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| 463d799d | true | WASH | 2026-11-15 | 2 | 1 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| e5d7ea9c | true | WASH | 2026-11-15 | 2 | 1 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| ef646c59 | true | WASH | 2026-11-15 | 2 | 0 | LIKELY_DONE | 3 WEIGHT photos; Human-completed Packaging ticket |
+| fe76e41b | true | WASH | 2026-11-16 | 1 | 0 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+| 16496a2d | true | WASH | 2026-11-16 | 1 | 0 | LIKELY_DONE | 1 WEIGHT photos; Human-completed Packaging ticket |
+SIGNAL DIAGNOSTICS {
+  "sheetRows": {
+    "OrderForm": 9484,
+    "JobTickets": 23473,
+    "OrderImages": 20646,
+    "BagItems": 1,
+    "Appointments": 535,
+    "Invoices": 274,
+    "InvoiceItems": 736,
+    "Payments": 168,
+    "WorkTransactions": 8650
+  },
+  "keptOpenFileCount": 109,
+  "analyzedOpenOrders": 209,
+  "keptStillOpen": 109,
+  "openNotInKeptFile": [
+    "3453024c",
+    "c6c791d8",
+    "dd4a3121",
+    "0277b0a9",
+    "16f1472b",
+    "04201e5a",
+    "6a537875",
+    "c867ccfe",
+    "db753214",
+    "20c6a4de",
+    "0664b7b0",
+    "5d70368b",
+    "e79958e2",
+    "48a42a9c",
+    "e7781ebe",
+    "e68dcba2",
+    "7746ffe6",
+    "dda05c9a",
+    "e163d558",
+    "5fdf1d91",
+    "701cbdcc",
+    "d2cb0db9",
+    "25a4aa1b",
+    "a76089a5",
+    "c9002371",
+    "890c0e81",
+    "40781d07",
+    "4f379e85",
+    "e399bb41",
+    "c11a47a6",
+    "247f8020",
+    "6f353e56",
+    "9871c7fb",
+    "4256b638",
+    "906f6bb5",
+    "47fa9ec1",
+    "33ce0bfe",
+    "d10ad775",
+    "d390d2cc",
+    "544ed753",
+    "4a6922c4",
+    "0fe3b372",
+    "8a910f2f",
+    "7046df38",
+    "b9811de8",
+    "1d3cc6c5",
+    "9147a115",
+    "dcda7c30",
+    "aa54b254",
+    "dcf77f91",
+    "39ac5b0d",
+    "79a541b8",
+    "eb17c7d0",
+    "268a5565",
+    "539c27b8",
+    "2f949fa5",
+    "f9d4d402",
+    "84398882",
+    "c0ad9de3",
+    "5003cb73",
+    "670c4eb4",
+    "1ddbabdb",
+    "2d57324e",
+    "7ba5d9a6",
+    "4da7718c",
+    "c10872b3",
+    "eb89034f",
+    "d662251c",
+    "f4da1745",
+    "bc5cb4f2",
+    "3b43fcca",
+    "c70f1d71",
+    "1c3dbbb5",
+    "35686a15",
+    "e81bd899",
+    "d5d27476",
+    "03429b27",
+    "08bae868",
+    "a5995ca2",
+    "7c76c44b",
+    "223161fa",
+    "2f445b98",
+    "ca28524a",
+    "d48d3545",
+    "662968b9",
+    "d7e34cf3",
+    "1726699d",
+    "f8305912",
+    "69748bc9",
+    "63039513",
+    "68c7f5ae",
+    "13002c40",
+    "473a66c7",
+    "0c2cfb86",
+    "f7fc7096",
+    "55d61175",
+    "f6510247",
+    "c3500637",
+    "71331d32",
+    "30c8ce31"
+  ],
+  "keptNoLongerOpen": [],
+  "baselineRejectedReasons": {
+    "known cleanup closure": 649,
+    "AI/admin/automation/unknown or missing scanner": 640,
+    "administrative/automation/test/unknown completion actor": 254,
+    "no human EARN corroboration": 84,
+    "score-eligible completion lacks human EARN (possible admin closure)": 287
+  },
+  "openOrdersWithSignal": {
+    "bagItems": 0,
+    "weightPhotos": 19,
+    "logBagTickets": 19,
+    "invoiceIdOnOrder": 6,
+    "invoiceLinkViaItems": 6,
+    "paidInvoice": 2,
+    "matchingPastDelivery": 0,
+    "completedPastDelivery": 0,
+    "confirmedOnlyPastDelivery": 0,
+    "laterDepartmentCompleted": 3,
+    "humanLaterDepartmentCompleted": 3,
+    "noTicketActivity": 110
+  },
+  "appointmentTypes": {
+    "PICKUP": 431,
+    "DELIVERY": 76,
+    "PICKUP_DELIVERY": 28
+  },
+  "appointmentStatuses": {
+    "CONFIRMED": 503,
+    "COMPLETED": 14,
+    "CANCELLED": 3,
+    "IN_TRANSIT": 15
+  },
+  "imageTypes": {
+    "DELIVERY": 2,
+    "PICKUP": 272,
+    "Document": 1,
+    "FORM": 295,
+    "BAG": 9325,
+    "HANGER": 132,
+    "HANGERS": 146,
+    "(blank)": 1329,
+    "DELIVERED": 120,
+    "BAGS / BASKETS": 6,
+    "WEIGHT": 4740,
+    "PickupConfirmation": 32,
+    "DOCUMENT": 2762,
+    "GARMENT": 2,
+    "BELONGING": 1481,
+    "PACK": 1
+  },
+  "workTransactionTypes": {
+    "EARN": 8643,
+    "VOID": 7
+  }
+}

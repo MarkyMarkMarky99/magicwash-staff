@@ -1,0 +1,194 @@
+{
+ "type": "object",
+ "properties": {
+  "counts": {
+   "type": "object",
+   "properties": {
+    "ITM-0117": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0100": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0101": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0102": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0103": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0104": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0105": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0106": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0107": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0108": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0109": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0080": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0110": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0111": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0112": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0023": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0113": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0114": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0044": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0006": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0115": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "ITM-0116": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "ITM-0117",
+    "ITM-0100",
+    "ITM-0101",
+    "ITM-0102",
+    "ITM-0103",
+    "ITM-0104",
+    "ITM-0105",
+    "ITM-0106",
+    "ITM-0107",
+    "ITM-0108",
+    "ITM-0109",
+    "ITM-0080",
+    "ITM-0110",
+    "ITM-0111",
+    "ITM-0112",
+    "ITM-0023",
+    "ITM-0113",
+    "ITM-0114",
+    "ITM-0044",
+    "ITM-0006",
+    "ITM-0115",
+    "ITM-0116"
+   ],
+   "additionalProperties": false
+  },
+  "unlisted": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "count": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "count"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "counts",
+  "unlisted"
+ ],
+ "additionalProperties": false
+}

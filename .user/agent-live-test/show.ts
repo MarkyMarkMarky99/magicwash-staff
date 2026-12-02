@@ -1,0 +1,6 @@
+const { getJobTicketsRepository } = await import('../../server/sheets/JobTickets/JobTickets.repository.js')
+const { getWorkTransactionsRepository } = await import('../../server/sheets/WorkTransactions/WorkTransactions.repository.js')
+const tickets = await getJobTicketsRepository().read({ where: { order_id: '6dc8190f' } })
+for (const t of tickets) console.log(t.id, t.department, t.laundry_item_id, t.step_no, t.status, t.started_by, t.completed_at, JSON.stringify(t.notes))
+const tx = (await getWorkTransactionsRepository().read()).filter(r => String(r.job_ticket_id).includes('6dc8190f'))
+for (const r of tx) console.log('TX', r.id, r.job_ticket_id, r.type, r.minutes, r.created_by, JSON.stringify(r.notes))
