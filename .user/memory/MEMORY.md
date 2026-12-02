@@ -5,6 +5,7 @@
 - **`feat/live-order-helper`** — stale read-only helper awaiting revival and live parity checks; see `.user/memory/feat-live-order-helper.md`.
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
+- **`feat/intake-ai-classification`** — one-page Intake with AI grouping; UI round done, backend + MagicwashAI next; see `.user/memory/feat-intake-ai-classification.md`.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
 
 ## Pending work
@@ -42,8 +43,7 @@
   - No backfill: bags weighed before 2026-10-08 have no LOG-BAG ticket, so those orders never reach the Logistics list.
   - Watch: legacy OrderImages `DELIVERY` (2) and `PICKUP` (271) rows; tracking proof may pick a legacy DELIVERY row.
 - **Orders report (`/reports/orders`)**
-  - Check whether `/api/order-reports` and the server date/keyword path of `/api/work-orders` still have a frontend caller; delete if not.
-  - Deferred by owner: status cards show current status, not status on that day; check whether orders ever reach COMPLETED.
+  - Check `/api/order-reports` and the `/api/work-orders` date/keyword path for callers (delete if none); deferred: status cards show current status, check orders reach COMPLETED.
 - **Staff KPI (WorkTransactions / WorkRates)**
   - Browser-check `/staff/:staffId` (Day strip, Week leaderboard) and the staff list ranking as non-admin; only unit-tested.
   - Accepted risk: two simultaneous completions of one ticket can write two EARNs; correct with a VOID row.

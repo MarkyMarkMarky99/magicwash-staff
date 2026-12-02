@@ -18,22 +18,31 @@ export function useOrderIntakeDraft(customerId: () => string) {
     photos: [],
   })
   let sequence = 0
+  let garmentSequence = 0
 
   function garmentOf(tag: string): OrderIntakeGarment | undefined {
     return draft.garments.find((garment) => garment.tag === tag)
   }
 
-  function addGarment(garment: OrderIntakeGarment): void {
-    if (!garmentOf(garment.tag)) draft.garments.push(garment)
-  }
-
-  function removeGarment(tag: string): void {
-    draft.garments = draft.garments.filter((entry) => entry.tag !== tag)
+  function addGarment(tag: string, file: File): string {
+    const id = `garment-${++garmentSequence}`
+    draft.garments.push({
+      id,
+      tag,
+      file: markRaw(file),
+      previewUrl: URL.createObjectURL(file),
+      itemId: null,
+      typeSource: null,
+      analysed: false,
+    })
+    return id
   }
 
   function setGarmentItem(tag: string, itemId: string | null): void {
     const garment = garmentOf(tag)
-    if (garment) garment.itemId = itemId
+    if (!garment) return
+    garment.itemId = itemId
+    garment.typeSource = itemId === null ? null : 'staff'
   }
 
   function addPhoto(category: OrderIntakePhotoCategory, file: File): string {
@@ -56,7 +65,8 @@ export function useOrderIntakeDraft(customerId: () => string) {
 
   onScopeDispose(() => {
     for (const photo of draft.photos) URL.revokeObjectURL(photo.previewUrl)
+    for (const garment of draft.garments) URL.revokeObjectURL(garment.previewUrl)
   })
 
-  return { draft, addGarment, removeGarment, setGarmentItem, addPhoto, removePhoto }
+  return { draft, addGarment, setGarmentItem, addPhoto, removePhoto }
 }

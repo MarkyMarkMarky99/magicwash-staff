@@ -19,7 +19,7 @@ function figureClass(count: number): string {
     </div>
     <div v-if="rows.length === 0" class="paper__state" role="status">
       <span class="material-symbols-outlined paper__state-icon" aria-hidden="true">checkroom</span>
-      <p>Scan a garment tag to add it</p>
+      <p>Scan a tag and take a photo to add a garment</p>
     </div>
     <ul v-else class="paper__rows">
       <li v-for="row in rows" :key="row.key">

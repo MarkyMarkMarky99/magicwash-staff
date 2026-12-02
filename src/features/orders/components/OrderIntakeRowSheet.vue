@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import CloseButton from '@/shared/components/CloseButton.vue'
 import SquareImageCard from '@/shared/components/SquareImageCard.vue'
+import UploadStateOverlay from '@/shared/components/UploadStateOverlay.vue'
+import type { GarmentUpload } from '@/shared/composables/useGarmentPhotoUploads'
 import DetailOverlay from '@/shared/layouts/DetailOverlay.vue'
 import type { OrderIntakeGarment } from '@/features/orders/utils/order-intake-draft'
 
-defineProps<{ open: boolean, title: string, garments: readonly OrderIntakeGarment[] }>()
-const emit = defineEmits<{ close: [], openItem: [tag: string] }>()
+defineProps<{ open: boolean, title: string, garments: readonly OrderIntakeGarment[], uploads: Readonly<Record<string, GarmentUpload>> }>()
+const emit = defineEmits<{ close: [], pick: [tag: string], retry: [id: string] }>()
 </script>
 
 <template>
@@ -23,7 +25,15 @@ const emit = defineEmits<{ close: [], openItem: [tag: string] }>()
     </template>
     <ul class="grid grid-cols-3 content-start gap-2.5 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
       <li v-for="garment in garments" :key="garment.tag" class="relative min-w-0" :aria-label="garment.tag">
-        <button type="button" class="block w-full rounded-xl focus-visible:outline-2 focus-visible:outline-lime" :aria-label="`Open ${garment.tag}`" @click="emit('openItem', garment.tag)"><SquareImageCard :image-url="garment.imageUrl" /></button>
+        <button
+          type="button"
+          class="relative block w-full rounded-xl focus-visible:outline-2 focus-visible:outline-lime"
+          :aria-label="uploads[garment.id]?.status === 'failed' ? `Retry upload of ${garment.tag}` : `Choose type for ${garment.tag}`"
+          @click="uploads[garment.id]?.status === 'failed' ? emit('retry', garment.id) : emit('pick', garment.tag)"
+        >
+          <SquareImageCard :image-url="garment.previewUrl" />
+          <UploadStateOverlay :status="uploads[garment.id]?.status" />
+        </button>
       </li>
     </ul>
   </DetailOverlay>

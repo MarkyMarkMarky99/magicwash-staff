@@ -1,5 +1,3 @@
-import type { z } from 'zod'
-import type { orderIntakeCreateSchema } from '@contracts/order-intakes/order-intake-api.schema'
 import type { GarmentUpload } from '@/shared/composables/useGarmentPhotoUploads'
 import { serviceTypeSchema } from '@contracts/shared/service-type.schema'
 import { serviceTypePresentation } from '@/shared/utils/service-type-labels'
@@ -9,7 +7,6 @@ import type { OrderIntakeRow } from '@/features/orders/utils/order-intake-items'
 export type OrderIntakeServiceType = (typeof serviceTypeSchema.options)[number]
 export type OrderIntakeCategory = 'garments' | 'document' | 'belonging'
 export type OrderIntakePhotoCategory = 'document' | 'belonging'
-export type OrderIntakeImageType = 'DOCUMENT' | 'BELONGING'
 
 export const ORDER_INTAKE_DEFAULT_SERVICE_TYPE: OrderIntakeServiceType = 'WSIR'
 
@@ -31,7 +28,7 @@ export function orderIntakeServiceLabel(serviceType: OrderIntakeServiceType): st
 }
 
 export const orderIntakeCategories: readonly { key: OrderIntakeCategory, icon: string, name: string, hint: string }[] = [
-  { key: 'garments', icon: 'checkroom', name: 'Garments', hint: 'Scan the tag with the camera' },
+  { key: 'garments', icon: 'checkroom', name: 'Garments', hint: 'Scan a tag, then take its photo' },
   { key: 'document', icon: 'description', name: 'Document', hint: 'Slip or customer form' },
   { key: 'belonging', icon: 'diamond', name: 'Customer assets', hint: 'Items found with the laundry' },
 ]
@@ -41,11 +38,6 @@ export const orderIntakePhotoCategories: readonly { key: OrderIntakePhotoCategor
   { key: 'belonging', icon: 'diamond', name: 'Customer assets' },
 ]
 
-const IMAGE_TYPES: Record<OrderIntakePhotoCategory, OrderIntakeImageType> = {
-  document: 'DOCUMENT',
-  belonging: 'BELONGING',
-}
-
 export interface OrderIntakePhoto {
   id: string
   category: OrderIntakePhotoCategory
@@ -53,10 +45,16 @@ export interface OrderIntakePhoto {
   previewUrl: string
 }
 
+export type OrderIntakeTypeSource = 'ai' | 'staff'
+
 export interface OrderIntakeGarment {
+  id: string
   tag: string
+  file: File
+  previewUrl: string
   itemId: string | null
-  imageUrl: string | null
+  typeSource: OrderIntakeTypeSource | null
+  analysed: boolean
 }
 
 export interface OrderIntakeDraft {
@@ -78,8 +76,6 @@ export interface OrderIntakeDetails {
   dueDate: string
 }
 
-export type OrderIntakeSaveBody = z.input<typeof orderIntakeCreateSchema>
-
 export function dueBeforeReceived(receivedDate: string, dueDate: string): boolean {
   const days = sheetDateDaysBetween(dueDate, receivedDate)
   return days !== null && days < 0
@@ -89,20 +85,30 @@ export function photosOf(photos: readonly OrderIntakePhoto[], category: OrderInt
   return photos.filter((photo) => photo.category === category)
 }
 
-export function orderIntakeSaveBody(draft: OrderIntakeDraft, rows: readonly OrderIntakeRow[], uploads: Readonly<Record<string, GarmentUpload>>): OrderIntakeSaveBody {
-  if (rows.some((row) => row.uncategorized)) throw new Error('Choose a type for every Uncategorized garment before saving')
-  return {
-    customerId: draft.customerId,
-    receivedDate: draft.receivedDate,
-    dueDate: draft.dueDate,
-    serviceType: draft.serviceType,
-    orderName: draft.orderName.trim() || null,
-    note: draft.note.trim() || null,
-    items: rows.flatMap((row) => (row.itemId === null ? [] : [{ itemId: row.itemId, tags: row.garments.map((garment) => garment.tag) }])),
-    images: draft.photos.map((photo) => {
-      const upload = uploads[photo.id]
-      if (upload?.status !== 'done' || !upload.url) throw new Error('Wait for every photo to upload before saving')
-      return { imageType: IMAGE_TYPES[photo.category], imageUrl: upload.url }
-    }),
-  }
+export function garmentImageUrl(garment: OrderIntakeGarment, uploads: Readonly<Record<string, GarmentUpload>>): string | null {
+  const upload = uploads[garment.id]
+  return upload?.status === 'done' ? upload.url : null
+}
+
+export interface OrderIntakeApproveState {
+  garments: readonly OrderIntakeGarment[]
+  photos: readonly OrderIntakePhoto[]
+  rows: readonly OrderIntakeRow[]
+  uploads: Readonly<Record<string, GarmentUpload>>
+  aiRunning: boolean
+}
+
+/** The short reason Approve is disabled, or null when the order can be approved. */
+export function orderApproveBlockReason(state: OrderIntakeApproveState): string | null {
+  if (state.garments.length === 0) return 'Add at least one garment'
+  if (state.aiRunning) return 'AI is analysing'
+  if (state.rows.some((row) => row.uncategorized)) return 'Choose a type for every garment'
+  const entries = [...state.garments, ...state.photos]
+  if (entries.some((entry) => state.uploads[entry.id]?.status === 'failed')) return 'A photo failed to upload'
+  if (entries.some((entry) => state.uploads[entry.id]?.status !== 'done')) return 'Photos still uploading'
+  return null
+}
+
+export function canCreateOrder(state: OrderIntakeApproveState): boolean {
+  return orderApproveBlockReason(state) === null
 }

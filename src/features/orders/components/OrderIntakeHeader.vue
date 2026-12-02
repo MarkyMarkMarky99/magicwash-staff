@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import CustomerTabCard from '@/shared/components/CustomerTabCard.vue'
 import FormPageHeader from '@/shared/components/FormPageHeader.vue'
 import { dueStubLabel, receivedLabel } from '@/features/orders/utils/corporate-order-draft'
+import OrderIntakeMenu from '@/features/orders/components/OrderIntakeMenu.vue'
 import { dueBeforeReceived } from '@/features/orders/utils/order-intake-draft'
 
 const props = defineProps<{
@@ -15,8 +16,9 @@ const props = defineProps<{
   serviceLabel: string
   receivedDate: string
   dueDate: string
+  printDisabled: boolean
 }>()
-const emit = defineEmits<{ close: [], edit: [] }>()
+const emit = defineEmits<{ close: [], edit: [], printTags: [], cancelOrder: [] }>()
 
 const due = computed(() => dueStubLabel(props.dueDate))
 const bad = computed(() => dueBeforeReceived(props.receivedDate, props.dueDate))
@@ -24,6 +26,9 @@ const bad = computed(() => dueBeforeReceived(props.receivedDate, props.dueDate))
 
 <template>
   <FormPageHeader eyebrow="New laundry intake" title="New order" @close="emit('close')">
+    <template #leading>
+      <OrderIntakeMenu :print-disabled="printDisabled" @print-tags="emit('printTags')" @cancel-order="emit('cancelOrder')" />
+    </template>
     <CustomerTabCard
       class="cust-edit"
       :customer-name="customerName"

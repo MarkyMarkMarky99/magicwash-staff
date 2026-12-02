@@ -1,83 +1,64 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  orderIntakeSaveBody,
-  type OrderIntakeDraft,
-  type OrderIntakeGarment,
-  type OrderIntakePhoto,
-} from '@/features/orders/utils/order-intake-draft'
+import { canCreateOrder, garmentImageUrl, orderApproveBlockReason } from '@/features/orders/utils/order-intake-draft'
 import { groupOrderIntakeGarments } from '@/features/orders/utils/order-intake-items'
+import { doneUploads, garment, photo } from './order-intake.fixtures'
 
 const catalog = [
   { id: 'i-shirt', displayNameTh: 'เสื้อเชิ้ต', displayNameEn: 'Shirt' },
   { id: 'i-dress', displayNameTh: 'ชุดเดรส', displayNameEn: 'Dress' },
 ]
 
-function photo(id: string, category: OrderIntakePhoto['category']): OrderIntakePhoto {
-  return { id, category, file: new File([], `${id}.jpg`), previewUrl: `blob:${id}` }
-}
-
-function garment(tag: string, itemId: string | null): OrderIntakeGarment {
-  return { tag, itemId, imageUrl: `https://example.test/${tag}.jpg` }
-}
-
-function draftOf(garments: OrderIntakeGarment[], photos: OrderIntakePhoto[] = []): OrderIntakeDraft {
+function state(overrides: Partial<Parameters<typeof canCreateOrder>[0]> & { garments: Parameters<typeof canCreateOrder>[0]['garments'] }) {
   return {
-    customerId: 'CUS-1',
-    orderName: '  Weekend  ',
-    note: '   ',
-    serviceType: 'WSIR',
-    receivedDate: '2026-10-24',
-    dueDate: '2026-10-26',
-    garments,
-    photos,
+    photos: [],
+    rows: groupOrderIntakeGarments(overrides.garments, catalog).rows,
+    uploads: doneUploads(...overrides.garments.map((entry) => entry.id)),
+    aiRunning: false,
+    ...overrides,
   }
 }
 
-test('save body lists items from rows and uploaded image URLs', () => {
-  const garments = [
-    garment('AAAA0001', 'i-shirt'),
-    garment('AAAA0002', 'i-dress'),
-    garment('AAAA0003', 'i-shirt'),
-  ]
-  const draft = draftOf(garments, [
-    photo('p1', 'document'),
-    photo('p3', 'belonging'),
-  ])
-  const body = orderIntakeSaveBody(draft, groupOrderIntakeGarments(garments, catalog).rows, {
-    p1: { status: 'done', url: 'https://firebasestorage.googleapis.com/document' },
-    p3: { status: 'done', url: 'https://firebasestorage.googleapis.com/belonging' },
-  })
-  assert.deepEqual(body, {
-    customerId: 'CUS-1',
-    receivedDate: '2026-10-24',
-    dueDate: '2026-10-26',
-    serviceType: 'WSIR',
-    orderName: 'Weekend',
-    note: null,
-    items: [
-      { itemId: 'i-dress', tags: ['AAAA0002'] },
-      { itemId: 'i-shirt', tags: ['AAAA0001', 'AAAA0003'] },
-    ],
-    images: [
-      { imageType: 'DOCUMENT', imageUrl: 'https://firebasestorage.googleapis.com/document' },
-      { imageType: 'BELONGING', imageUrl: 'https://firebasestorage.googleapis.com/belonging' },
-    ],
-  })
-  const itemTags = body.items.flatMap((item) => item.tags).sort()
-  assert.deepEqual(itemTags, garments.map((entry) => entry.tag).sort())
+test('Approve is enabled when every garment has a type and every upload is done', () => {
+  const garments = [garment('AAAA0001', 'i-shirt', 'ai'), garment('AAAA0002', 'i-dress', 'staff')]
+  assert.equal(canCreateOrder(state({ garments, photos: [photo('p1')], uploads: doneUploads('g-AAAA0001', 'g-AAAA0002', 'p1') })), true)
 })
 
-test('save body refuses Uncategorized garments', () => {
-  const garments = [garment('AAAA0001', null)]
-  assert.throws(() => orderIntakeSaveBody(draftOf(garments), groupOrderIntakeGarments(garments, catalog).rows, {}), /Uncategorized/)
+test('Approve is disabled with no garments', () => {
+  assert.equal(canCreateOrder(state({ garments: [] })), false)
 })
 
-test('save body refuses missing, uploading and failed photos', () => {
-  const garments = [garment('AAAA0001', 'i-shirt')]
-  const draft = draftOf(garments, [photo('p1', 'document')])
-  const rows = groupOrderIntakeGarments(garments, catalog).rows
-  for (const uploads of [{}, { p1: { status: 'uploading' as const, url: null } }, { p1: { status: 'failed' as const, url: null } }, { p1: { status: 'done' as const, url: null } }]) {
-    assert.throws(() => orderIntakeSaveBody(draft, rows, uploads), /every photo to upload/)
+test('Approve is disabled while Uncategorized holds a garment', () => {
+  const garments = [garment('AAAA0001', 'i-shirt', 'ai'), garment('AAAA0002', null)]
+  assert.equal(canCreateOrder(state({ garments })), false)
+})
+
+test('Approve is disabled while AI is running', () => {
+  assert.equal(canCreateOrder(state({ garments: [garment('AAAA0001', 'i-shirt', 'ai')], aiRunning: true })), false)
+})
+
+test('Approve is disabled while any garment or order photo is uploading, failed or missing', () => {
+  const garments = [garment('AAAA0001', 'i-shirt', 'staff')]
+  for (const status of [{ status: 'uploading' as const, url: null }, { status: 'failed' as const, url: null }]) {
+    assert.equal(canCreateOrder(state({ garments, uploads: { 'g-AAAA0001': status } })), false)
+    assert.equal(canCreateOrder(state({ garments, photos: [photo('p1')], uploads: { ...doneUploads('g-AAAA0001'), p1: status } })), false)
   }
+  assert.equal(canCreateOrder(state({ garments, uploads: {} })), false)
+})
+
+test('the Approve block reason names the first thing in the way and is null when ready', () => {
+  const ready = [garment('AAAA0001', 'i-shirt', 'staff')]
+  assert.equal(orderApproveBlockReason(state({ garments: [] })), 'Add at least one garment')
+  assert.equal(orderApproveBlockReason(state({ garments: ready, aiRunning: true })), 'AI is analysing')
+  assert.equal(orderApproveBlockReason(state({ garments: [garment('AAAA0002', null)] })), 'Choose a type for every garment')
+  assert.equal(orderApproveBlockReason(state({ garments: ready, uploads: { 'g-AAAA0001': { status: 'uploading', url: null } } })), 'Photos still uploading')
+  assert.equal(orderApproveBlockReason(state({ garments: ready, uploads: { 'g-AAAA0001': { status: 'failed', url: null } } })), 'A photo failed to upload')
+  assert.equal(orderApproveBlockReason(state({ garments: ready })), null)
+})
+
+test('a garment image URL exists only once its upload is done', () => {
+  const entry = garment('AAAA0001')
+  assert.equal(garmentImageUrl(entry, {}), null)
+  assert.equal(garmentImageUrl(entry, { 'g-AAAA0001': { status: 'uploading', url: null } }), null)
+  assert.equal(garmentImageUrl(entry, doneUploads('g-AAAA0001')), 'https://firebasestorage.googleapis.com/g-AAAA0001.jpg')
 })

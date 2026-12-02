@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { OrderIntakeGarment } from '@/features/orders/utils/order-intake-draft'
 import { groupOrderIntakeGarments, orderIntakeItemName } from '@/features/orders/utils/order-intake-items'
+import { garment as newGarment } from './order-intake.fixtures'
 
 const catalog = [
   { id: 'i-shirt', displayNameTh: 'เสื้อเชิ้ต', displayNameEn: 'Shirt', imageUrl: 'https://example.test/shirt.png' },
@@ -9,8 +9,8 @@ const catalog = [
   { id: 'i-th', displayNameTh: 'ผ้าห่ม', displayNameEn: '  ' },
 ]
 
-function garment(tag: string, itemId: string | null): OrderIntakeGarment {
-  return { tag, itemId, imageUrl: null }
+function garment(tag: string, itemId: string | null) {
+  return newGarment(tag, itemId, itemId === null ? null : 'staff')
 }
 
 test('names come from English, falling back to Thai when English is blank', () => {
@@ -76,4 +76,12 @@ test('changing a garment type moves it to the other row and drops an emptied one
   assert.deepEqual(groupOrderIntakeGarments(garments, catalog).rows.map((row) => [row.key, row.garments.length]), [['i-dress', 1], ['i-shirt', 1]])
   garments[1]!.itemId = 'i-dress'
   assert.deepEqual(groupOrderIntakeGarments(garments, catalog).rows.map((row) => [row.key, row.garments.length]), [['i-dress', 2]])
+})
+
+test('new garments start Uncategorized and move to their row once a type is set', () => {
+  const garments = [newGarment('AAAA0001'), newGarment('AAAA0002')]
+  assert.deepEqual(groupOrderIntakeGarments(garments, catalog).rows.map((row) => [row.key, row.garments.length]), [['uncategorized', 2]])
+  garments[0]!.itemId = 'i-shirt'
+  garments[0]!.typeSource = 'ai'
+  assert.deepEqual(groupOrderIntakeGarments(garments, catalog).rows.map((row) => [row.key, row.garments.length]), [['i-shirt', 1], ['uncategorized', 1]])
 })

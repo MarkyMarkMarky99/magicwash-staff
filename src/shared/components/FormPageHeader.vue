@@ -11,7 +11,8 @@ const emit = defineEmits<{ close: [] }>()
 <template>
   <header class="hdr">
     <div class="relative z-[1] flex items-start justify-between">
-      <div>
+      <slot name="leading" />
+      <div class="min-w-0 flex-1" :class="{ 'ml-4 mr-3': $slots.leading }">
         <p class="font-label text-[10px] font-extrabold uppercase tracking-[0.12em] text-secondary-container">{{ eyebrow }}</p>
         <h1 class="font-headline text-[23px] font-extrabold leading-[1.2] tracking-[-0.03em]">{{ title }}</h1>
       </div>

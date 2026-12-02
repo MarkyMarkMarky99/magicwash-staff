@@ -6,11 +6,10 @@ export type OrderIntakeOverlay =
   | { kind: 'view', id: string }
   | { kind: 'row', key: string }
   | { kind: 'pick', tag: string }
-  | { kind: 'item', tag: string }
 
 const QUERY_KEY = 'intake'
 const PLAIN_KINDS = ['garments', 'document', 'belonging', 'photos'] as const
-const VALUE_KINDS = ['view', 'row', 'pick', 'item'] as const
+const VALUE_KINDS = ['view', 'row', 'pick'] as const
 
 export function parseOrderIntakeOverlay(raw: unknown): OrderIntakeOverlay | null {
   const value = Array.isArray(raw) ? raw[0] : raw
@@ -33,7 +32,6 @@ export function serializeOrderIntakeOverlay(overlay: OrderIntakeOverlay): string
     case 'view': return `view:${overlay.id}`
     case 'row': return `row:${overlay.key}`
     case 'pick': return `pick:${overlay.tag}`
-    case 'item': return `item:${overlay.tag}`
     default: return overlay.kind
   }
 }
@@ -55,7 +53,7 @@ export function useOrderIntakeOverlayRoute() {
   function open(next: OrderIntakeOverlay): void {
     const query = { ...route.query, [QUERY_KEY]: serializeOrderIntakeOverlay(next) }
     const path = router.resolve({ query }).fullPath
-    if (overlay.value !== null && next.kind !== 'item') {
+    if (overlay.value !== null && !(next.kind === 'pick' && overlay.value.kind === 'row')) {
       if (ownedEntries.has(route.fullPath)) ownedEntries.add(path)
       void router.replace({ query })
       return
