@@ -15,7 +15,7 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
   const rows = ref(new Map<string, JobTicketDto>())
   const orders = reactive(new Map<string, TicketView>())
   const departments = reactive(new Map<Department, DepartmentView>())
-  const departmentPromises = new Map<Department, { id: number; promise: Promise<void> }>()
+  const departmentPromises = new Map<Department, { id: number; promise: Promise<boolean> }>()
   const activeDepartment = ref<Department>()
   const activeOrders = new Map<string, { orderId: string; department: Department | undefined; users: number }>()
   const departmentRows = computed(() => {
@@ -62,30 +62,35 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
     return state.loaded && !state.stale && Date.now() - state.loadedAt < DEPARTMENT_WORK_FRESH_MS
   }
 
-  async function loadDepartmentState(department: Department, state: DepartmentView): Promise<void> {
-    if (isFresh(state)) return
+  async function loadDepartmentState(department: Department, state: DepartmentView, background: boolean): Promise<boolean> {
+    if (isFresh(state)) return true
     const inFlight = departmentPromises.get(department)
     if (inFlight) {
       if (inFlight.id === state.requestId) return inFlight.promise
       await inFlight.promise
-      return loadDepartmentState(department, state)
+      return loadDepartmentState(department, state, background)
     }
     const id = ++state.requestId
-    state.loading = true
-    state.error = null
+    if (!background) {
+      state.loading = true
+      state.error = null
+    }
     const promise = (async () => {
       try {
         const tickets = await loadDepartmentWork(department)
-        if (id !== state.requestId) return
+        if (id !== state.requestId) return false
         merge(tickets)
         state.ids = tickets.map(ticket => ticket.id)
         state.loaded = true
         state.loadedAt = Date.now()
         state.stale = false
+        if (background) state.error = null
+        return true
       } catch (reason) {
-        if (id === state.requestId) state.error = reason instanceof Error ? reason.message : 'โหลดรายการงานไม่สำเร็จ'
+        if (id === state.requestId && !background) state.error = reason instanceof Error ? reason.message : 'โหลดรายการงานไม่สำเร็จ'
+        return false
       } finally {
-        if (id === state.requestId) state.loading = false
+        if (id === state.requestId && !background) state.loading = false
         if (departmentPromises.get(department)?.id === id) departmentPromises.delete(department)
       }
     })()
@@ -93,11 +98,12 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
     return promise
   }
 
-  async function loadDepartment(department: Department, forceReload = false): Promise<void> {
+  async function loadDepartment(department: Department, forceReload = false, { background = false } = {}): Promise<boolean> {
     activeDepartment.value = department
     const state = departmentView(department)
     if (forceReload) invalidate(state)
-    await loadDepartmentState(department, state)
+    const succeeded = await loadDepartmentState(department, state, background)
+    return background ? succeeded && !state.stale : state.loaded && !state.stale
   }
 
   function activateDepartment(department: Department): void {

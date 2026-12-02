@@ -21,7 +21,7 @@ globalThis.fetch = (async (input, init) => {
   calls.push(url)
   if (init?.method === 'POST') {
     const payload = JSON.parse(String(init.body))
-    const advanced = { ticketId: 'shared', laundryItemId: 'shared', status: 'In Progress', startedAt: '2026-10-09 10:00:00', completedAt: null }
+    const advanced = { ticketId: 'shared', laundryItemId: 'shared', status: 'In Progress', startedAt: '2026-10-09 10:00:00', startedBy: 'staff-1', completedAt: null }
     const data = { kind: 'completed', advanced: [advanced], blocked: [], skipped: [], skippedWithoutTag: 0, scoreFailed: 0 }
     assert.equal(payload.scannedBy, 'staff-1')
     return Response.json(data)

@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue'
 import { parse } from '@vue/compiler-sfc'
 import { transpileModule, ScriptTarget } from 'typescript'
+import { ApiError } from '@/shared/api/api-client'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import * as departmentWork from '@/features/job-tickets/department-work'
@@ -17,7 +18,7 @@ const template = sfc.template!.content
 const completeButton = template.split('\n').find(line => line.includes('v-if="showCompleteOrder"'))!
 const startButton = template.split('\n').find(line => line.includes('v-if="showStartOrder"'))!
 assert.match(completeButton, /@click\.stop="completeOrderId = order.orderId"/)
-assert.match(completeButton, /:disabled="syncingOrderIds.has\(order.orderId\) \|\| submitting"/)
+assert.match(completeButton, /:disabled="syncingOrderIds.has\(order.orderId\) \|\| sending"/)
 assert.equal(completeButton.match(/class="([^"]*)"/)![1], startButton.match(/class="([^"]*)"/)![1])
 assert.match(startButton, /@click="startOrder\(order.orderId\)"/)
 assert.match(template, /<ConfirmOverlay .*Complete all \$\{completeOrderJobs.length\} open jobs of order \$\{completeOrderId\} in \$\{department\?\.label\}\? This skips the workflow and gives no score\./)
@@ -38,13 +39,23 @@ function harness() {
   const tickets = ref([job('pending'), job('progress', 'In Progress'), { ...job('no-tag'), laundryItemId: null },
     { ...job('weight'), scope: 'ORDER' as const, taskCode: 'PCK-WEIGHT-KG' }, job('done', 'Completed')])
   let result: unknown = { kind: 'completed', completed: ['pending', 'progress', 'no-tag'].map(ticketId => ({ ticketId })) }
+  const refreshes: unknown[] = []
+  const savedQueues = new Map<string, string>()
+  const timers = new Map<number, { run: () => void; delay: number }>()
+  let nextTimer = 0
+  let advance = async (_payload: unknown): Promise<unknown> => ({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0 })
   let scanGun!: (value: string) => void
+  let leave!: () => boolean | void
+  let update!: (to: { params: typeof route.params; query: { status: string; scan?: string } }) => boolean | void
   const dependencies = {
-    ...departmentWork, computed, nextTick, ref, watch,
+    ...departmentWork, ApiError, computed, nextTick, ref, watch,
     useScannerGunInput: (onScan: (value: string) => void) => { scanGun = onScan }, useScanNotice,
     useAuthStore: () => auth, useCustomerStore: () => ({ customers: [] }),
     useJobTicketStore: () => ({
-      get tickets() { return tickets.value }, loadDepartment: async () => {}, releaseDepartment: () => {},
+      get tickets() { return tickets.value },
+      loadDepartment: async (...args: unknown[]) => { refreshes.push(args); return true },
+      releaseDepartment: () => {},
+      advanceTickets: async (payload: unknown) => { requests.push(payload); return advance(payload) },
       completeOrder: async (payload: unknown) => { requests.push(payload); if (result instanceof Error) throw result; return await result },
     }),
     useRoute: () => route, useRouter: () => ({
@@ -52,38 +63,97 @@ function harness() {
       replace: async () => {}, back: () => {},
     }),
     onActivated: () => {}, onDeactivated: () => {}, onBeforeUnmount: () => {},
-    onBeforeRouteLeave: () => {}, onBeforeRouteUpdate: () => {},
-    setTimeout: () => 1, clearTimeout: () => {},
+    onBeforeRouteLeave: (guard: typeof leave) => { leave = guard },
+    onBeforeRouteUpdate: (guard: typeof update) => { update = guard },
+    setTimeout: (run: () => void, delay: number) => { timers.set(++nextTimer, { run, delay }); return nextTimer },
+    clearTimeout: (id: number) => { timers.delete(id) },
     currentActor: () => 'staff-id', formatSheetDate: () => '', feedback: () => {}, primeFeedbackAudio: () => {},
     presentStartOrderResult: () => ({ tone: 'success', message: 'Started' }),
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    localStorage: {
+      getItem: (key: string) => savedQueues.get(key),
+      setItem: (key: string, value: string) => savedQueues.set(key, value),
+      removeItem: (key: string) => savedQueues.delete(key),
+    },
   }
   const page = scope.run(() => new Function(...Object.keys(dependencies),
-    code + '; return { showStartOrder, showCompleteOrder, completeOrderId, completeOrderJobs, completeOrder, sendConfirmed, syncingOrderIds, selectedTicketIds, scannedTicketIds, scanQueue, pageNotice, submitting, pendingTickets, toggleTicket };')(...Object.values(dependencies)))!
-  return { page, route, auth, tickets, requests, navigation, scope, scanGun, setResult(value: unknown) { result = value } }
+    code + '; return { showStartOrder, showCompleteOrder, completeOrderId, completeOrderJobs, completeOrder, sendConfirmed, syncingOrderIds, selectedTicketIds, scannedTicketIds, pendingQueue, inFlightBatch, pageNotice, handleScan, clearSelection, toggleTicket };')(...Object.values(dependencies)))!
+  return {
+    page, route, auth, tickets, requests, refreshes, navigation, scope, scanGun, savedQueues, leave, update,
+    setResult(value: unknown) { result = value },
+    setAdvance(next: typeof advance) { advance = next },
+    runTimer(delay: number) {
+      const match = [...timers].find(([, timer]) => timer.delay === delay)
+      assert.ok(match, `expected a timer after ${delay} ms`)
+      timers.delete(match[0])
+      match[1].run()
+    },
+  }
 }
 const gun = harness()
 gun.scanGun('progress')
 assert.deepEqual([...gun.page.selectedTicketIds.value], ['progress'])
-assert.deepEqual(gun.page.scanQueue.value, [])
-assert.deepEqual(gun.page.pendingTickets.value.map((entry: { ticketId: string }) => entry.ticketId), ['progress'])
-const selectedBeforeDuplicate = gun.page.selectedTicketIds.value
-const queueBeforeDuplicate = gun.page.scanQueue.value
+const queuedGun = { ticketId: 'progress', orderId: '123', tag: 'progress', source: 'gun' }
+assert.deepEqual(gun.page.pendingQueue.value, [queuedGun])
+const queueBeforeDuplicate = gun.page.pendingQueue.value
 gun.scanGun('progress')
-assert.equal(gun.page.selectedTicketIds.value, selectedBeforeDuplicate)
-assert.equal(gun.page.scanQueue.value, queueBeforeDuplicate)
-assert.deepEqual(gun.page.pageNotice.value, { title: 'progress', customerName: '123', message: 'Already selected', tone: 'warning', scan: { customerIndex: null, photoUrl: null, matched: true } })
+assert.equal(gun.page.pendingQueue.value, queueBeforeDuplicate)
+assert.deepEqual(gun.page.pageNotice.value, { title: 'progress', customerName: '123', message: 'Already queued', tone: 'warning', scan: { customerIndex: null, photoUrl: null, matched: true } })
 assert.deepEqual(gun.page.scannedTicketIds.value, ['progress'])
 gun.page.toggleTicket(gun.tickets.value[1])
-assert.deepEqual(gun.page.pendingTickets.value, [], 'deselecting a gun scan removes it from pending work')
+assert.deepEqual(gun.page.pendingQueue.value, [], 'deselecting a gun scan removes it from pending work')
 gun.scanGun('progress')
-gun.page.selectedTicketIds.value = new Set()
-assert.deepEqual(gun.page.pendingTickets.value, [], 'Clear selection removes gun scans from pending work')
-gun.page.scanQueue.value = [{ ticketId: 'camera-ticket', orderId: '123', tag: 'camera-tag' }]
-gun.scanGun('progress')
-assert.deepEqual(gun.page.scanQueue.value, [{ ticketId: 'camera-ticket', orderId: '123', tag: 'camera-tag' }])
-assert.equal(gun.page.pageNotice.value.message, 'Queued')
+gun.page.clearSelection()
+assert.deepEqual(gun.page.pendingQueue.value, [], 'Clear selection removes gun scans from pending work')
 gun.scope.stop()
+
+const flow = harness()
+flow.tickets.value = Array.from({ length: 12 }, (_, index) => job(`tag-${index}`, 'In Progress'))
+let rejectBatch!: (error: Error) => void
+flow.setAdvance(() => new Promise((_resolve, reject) => { rejectBatch = reject }))
+for (let index = 0; index < 9; index++) flow.scanGun(`tag-${index}`)
+assert.equal(flow.requests.length, 0)
+assert.equal(flow.leave(), undefined, 'pending work stays on the device when leaving')
+flow.page.handleScan('tag-9')
+assert.equal(flow.requests.length, 1)
+assert.equal(flow.page.inFlightBatch.value.length, 10)
+assert.equal(flow.leave(), false)
+assert.equal(flow.update({ params: flow.route.params, query: { status: 'PENDING' } }), false)
+assert.equal(flow.update({ params: flow.route.params, query: { ...flow.route.query, scan: '1' } }), undefined)
+flow.scanGun('tag-0')
+assert.equal(flow.page.pageNotice.value.message, 'Already queued')
+flow.scanGun('tag-10')
+assert.equal(flow.requests.length, 1)
+assert.deepEqual(flow.page.pendingQueue.value.map((entry: { ticketId: string }) => entry.ticketId), ['tag-10'])
+const savedQueueKey = 'department-work:scan-queue:Packaging:In Progress'
+assert.equal(JSON.parse(flow.savedQueues.get(savedQueueKey)!).length, 11)
+const settle = () => new Promise(resolve => setImmediate(resolve))
+rejectBatch(new ApiError('Too many requests', 429))
+await settle()
+assert.equal(flow.refreshes.length, 1, 'uncertain batches wait before refresh')
+assert.equal(flow.page.inFlightBatch.value.length, 10)
+flow.page.handleScan('tag-11')
+flow.tickets.value[0]!.status = 'Completed'
+flow.runTimer(5_000)
+await settle()
+assert.deepEqual(flow.refreshes[1], ['Packaging', true, { background: true }])
+assert.equal(flow.page.inFlightBatch.value.length, 0)
+assert.equal(flow.requests.length, 1, 'returned jobs wait for the next trigger')
+assert.deepEqual(flow.page.pendingQueue.value.map((entry: { ticketId: string }) => entry.ticketId),
+  Array.from({ length: 11 }, (_, index) => `tag-${index + 1}`))
+
+flow.setAdvance(async () => ({ kind: 'write_failed', certainty: 'rejected' }))
+flow.runTimer(departmentWork.AUTO_SUBMIT_IDLE_MS)
+await settle()
+assert.equal(flow.requests.length, 2)
+assert.equal(flow.page.pendingQueue.value.length, 11, 'rejected batches return intact')
+assert.equal(flow.page.pageNotice.value.tone, 'error')
+flow.setAdvance(async () => ({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0 }))
+flow.page.sendConfirmed()
+await settle()
+assert.equal(flow.requests.length, 3)
+assert.equal(flow.page.pendingQueue.value.length, 0)
+assert.equal(flow.savedQueues.has(savedQueueKey), false)
+flow.scope.stop()
 
 const ui = harness()
 for (const department of ['washing', 'drycleaning', 'ironing', 'packaging', 'logistics']) {
@@ -110,7 +180,7 @@ assert.equal(ui.requests.length, 0, 'lost admin access cannot submit')
 ui.auth.isAdmin = true
 let finish!: (value: unknown) => void
 ui.setResult(new Promise(resolve => { finish = resolve }))
-ui.page.selectedTicketIds.value = new Set(['progress'])
+ui.page.toggleTicket(ui.tickets.value[1])
 const saving = ui.page.completeOrder()
 await ui.page.sendConfirmed()
 assert.deepEqual(ui.requests, [{ orderId: '123', department: 'Packaging' }])
@@ -143,7 +213,7 @@ const shared = store.rows.get('pending')!
 const originalFetch = globalThis.fetch
 let status = 200
 let response: unknown = { kind: 'completed', scannedBy: 'server-admin', completed: [{
-  ticketId: 'pending', status: 'Completed', startedAt: '2026-10-09 12:00:00', completedAt: '2026-10-09 12:00:00',
+  ticketId: 'pending', status: 'Completed', startedAt: '2026-10-09 12:00:00', startedBy: 'server-admin', completedAt: '2026-10-09 12:00:00',
 }] }
 globalThis.fetch = (async (input, init) => {
   assert.equal(String(input), '/api/job-tickets/complete-order')

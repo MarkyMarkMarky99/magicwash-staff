@@ -13,7 +13,31 @@ export type TicketStatus = z.infer<typeof jobTicketStatusSchema>
 export type StatusFilter = 'ALL' | 'PENDING' | 'IN PROGRESS' | 'COMPLETED'
 export type Grouper = 'item' | 'order'
 export type AdvanceStatus = 'Pending' | 'In Progress'
-export type ScanQueueEntry = { ticketId: string; orderId: string; tag: string }
+export type ScanQueueEntry = { ticketId: string; orderId: string; tag: string; source?: 'gun' | 'selection' }
+
+export const AUTO_SUBMIT_SCAN_COUNT = 10
+export const AUTO_SUBMIT_IDLE_MS = 15_000
+export const ADVANCE_BATCH_LIMIT = 200
+
+export function autoSubmitDecision(pendingCount: number, scannedCount: number, inFlight: boolean, idleElapsed = false): 'wait' | 'idle' | 'flush' {
+  if (inFlight || pendingCount === 0) return 'wait'
+  return idleElapsed || scannedCount >= AUTO_SUBMIT_SCAN_COUNT ? 'flush' : 'idle'
+}
+
+export function mergeReturnedBatch(batch: readonly ScanQueueEntry[], pending: readonly ScanQueueEntry[]): ScanQueueEntry[] {
+  const entries = new Map<string, ScanQueueEntry>()
+  for (const entry of [...batch, ...pending]) {
+    if (!entries.has(entry.ticketId)) entries.set(entry.ticketId, entry)
+  }
+  return [...entries.values()]
+}
+
+export function filterAlreadyAdvanced(batch: readonly ScanQueueEntry[], tickets: readonly Pick<JobTicketDto, 'id' | 'status'>[], fromStatus: AdvanceStatus): ScanQueueEntry[] {
+  const advancedIds = new Set(tickets.filter(ticket =>
+    ticket.status === 'Completed' || (fromStatus === 'Pending' && ticket.status === 'In Progress'),
+  ).map(ticket => ticket.id))
+  return batch.filter(entry => !advancedIds.has(entry.ticketId))
+}
 
 export function statusForFilter(filter: StatusFilter): AdvanceStatus | null {
   return filter === 'PENDING' ? 'Pending' : filter === 'IN PROGRESS' ? 'In Progress' : null
@@ -36,14 +60,15 @@ export function ticketSelectLabel(ticket: JobTicketDto): string {
   return `Select tag ${ticket.laundryItemId ?? 'missing'}${task ? `, task ${task}` : ''}; current status ${ticket.status}`
 }
 
-export function resolveScanTag(value: string, tickets: readonly JobTicketDto[], status: AdvanceStatus, queue: readonly ScanQueueEntry[], department: Department): { entry?: ScanQueueEntry; ticket?: JobTicketDto; message: string } {
+export function resolveScanTag(value: string, tickets: readonly JobTicketDto[], status: AdvanceStatus, queue: readonly Pick<ScanQueueEntry, 'ticketId'>[], department: Department): { entry?: ScanQueueEntry; ticket?: JobTicketDto; message: string } {
   const tag = normalizeGarmentTagId(readScanCode(value).id)
   const matching = tickets.filter(ticket => ticket.id && ticket.department === department && ticket.laundryItemId === tag)
+  const queued = matching.find(ticket => queue.some(entry => entry.ticketId === ticket.id))
+  if (queued) return { ticket: queued, message: 'Already queued' }
   const candidates = matching.filter(row => row.status === status)
   if (candidates.length > 1) return { ticket: candidates[0], message: `${candidates.length} tasks for this tag (${candidates.map(row => taskLabel(row) ?? 'no task').join(', ')}). Select them from the list` }
   const ticket = candidates[0]
   if (!ticket) return { ticket: matching[0], message: matching.length ? 'Not in this tab' : 'No job for this tag' }
-  if (queue.some(entry => entry.ticketId === ticket.id)) return { ticket, message: 'Already queued' }
   return { entry: { ticketId: ticket.id, orderId: ticket.orderId, tag: tag! }, ticket, message: 'Queued' }
 }
 
@@ -67,16 +92,17 @@ export function sortScannedFirst<T extends { id: string }>(tickets: readonly T[]
 export function restoreScanQueue(value: unknown, tickets: readonly JobTicketDto[], status: AdvanceStatus, department: Department): ScanQueueEntry[] {
   if (!Array.isArray(value)) return []
   const valid = new Map(tickets.filter(ticket => ticket.id && ticket.status === status && ticket.department === department).map(ticket => [ticket.id, ticket]))
-  const restored: ScanQueueEntry[] = []
+  const restored = new Map<string, ScanQueueEntry>()
   for (const entry of value) {
-    if (restored.length >= 200) break
     if (!entry || typeof entry !== 'object' || typeof entry.ticketId !== 'string') continue
     const ticket = valid.get(entry.ticketId)
-    if (ticket && ticket.laundryItemId && !restored.some(item => item.ticketId === ticket.id)) {
-      restored.push({ ticketId: ticket.id, orderId: ticket.orderId, tag: ticket.laundryItemId })
+    if (ticket?.laundryItemId && !restored.has(ticket.id)) {
+      const restoredEntry: ScanQueueEntry = { ticketId: ticket.id, orderId: ticket.orderId, tag: ticket.laundryItemId }
+      if (entry.source === 'selection' || entry.source === 'gun') restoredEntry.source = entry.source
+      restored.set(ticket.id, restoredEntry)
     }
   }
-  return restored
+  return [...restored.values()]
 }
 
 export function advanceSummary(result: Extract<JobTicketAdvanceResult, { kind: 'completed' }>, status: AdvanceStatus): string {

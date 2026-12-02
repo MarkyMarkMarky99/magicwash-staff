@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
 
-defineProps<{ title: string; message: string; count: number; sendLabel: string; showCancel: boolean }>()
+defineProps<{ title: string; message: string; count: number; sendLabel: string; showCancel: boolean; sendDisabled: boolean }>()
 defineEmits<{ send: []; discard: []; cancel: [] }>()
 
 let overlayRoot: HTMLElement | null = null
@@ -28,7 +28,7 @@ onBeforeUnmount(() => {
         <div class="mt-5 flex flex-wrap justify-end gap-2">
           <button v-if="showCancel" type="button" class="rounded-full px-4 py-2 font-label text-sm focus-visible:outline-2 focus-visible:outline-lime" autofocus @click="$emit('cancel')">Cancel</button>
           <button type="button" class="rounded-full border border-outline px-4 py-2 font-label text-sm focus-visible:outline-2 focus-visible:outline-lime" @click="$emit('discard')">Discard</button>
-          <button type="button" class="rounded-full bg-primary px-4 py-2 font-label text-sm text-on-primary focus-visible:outline-2 focus-visible:outline-lime" @click="$emit('send')">{{ sendLabel }}</button>
+          <button type="button" class="rounded-full bg-primary px-4 py-2 font-label text-sm text-on-primary focus-visible:outline-2 focus-visible:outline-lime disabled:opacity-40" :disabled="sendDisabled" @click="$emit('send')">{{ sendLabel }}</button>
         </div>
       </div>
     </div>

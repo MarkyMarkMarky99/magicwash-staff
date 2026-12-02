@@ -32,7 +32,7 @@ try {
   responseStatus = 200
   rawResponse = {
     kind: 'completed',
-    advanced: [{ ticketId: row.id, laundryItemId: 9305753, status: 'In Progress', startedAt: '2026-09-23 10:00:00' }],
+    advanced: [{ ticketId: row.id, laundryItemId: 9305753, status: 'In Progress', startedAt: '2026-09-23 10:00:00', startedBy: 'staff-2' }],
     blocked: [{ ticketId: 'ticket-2', laundryItemId: 9305754, blockedByDepartment: 'DryCleaning' }],
     skippedWithoutTag: 1,
   }
@@ -41,7 +41,7 @@ try {
   assert.deepEqual(requests.at(-1)?.body, startPayload)
   assert.deepEqual(started, {
     kind: 'completed',
-    advanced: [{ ticketId: row.id, laundryItemId: '09305753', status: 'In Progress', startedAt: '2026-09-23 10:00:00' }],
+    advanced: [{ ticketId: row.id, laundryItemId: '09305753', status: 'In Progress', startedAt: '2026-09-23 10:00:00', startedBy: 'staff-2' }],
     blocked: [{ ticketId: 'ticket-2', laundryItemId: '09305754', blockedByDepartment: 'DryCleaning' }],
     skippedWithoutTag: 1,
   })
@@ -50,7 +50,7 @@ try {
   assert.equal(store.orderTickets('order-1')[0]?.startedAt, '2026-09-23 10:00:00')
   assert.equal(store.orderTickets('order-1')[0]?.scannedBy, 'staff-2')
   const advancePayload = { department: 'Washing', fromStatus: 'In Progress', tickets: [{ ticketId: row.id, orderId: 'order-1' }], scannedBy: 'staff-3' } as const
-  rawResponse = { kind: 'completed', advanced: [{ ticketId: row.id, laundryItemId: 9305753, status: 'Completed', startedAt: '2026-09-23 10:00:00', completedAt: '2026-09-23 11:00:00' }], blocked: [{ ticketId: 'ticket-2', laundryItemId: 9305754, blockedByDepartment: 'DryCleaning' }], skipped: [], scoreFailed: 0 }
+  rawResponse = { kind: 'completed', advanced: [{ ticketId: row.id, laundryItemId: 9305753, status: 'Completed', startedAt: '2026-09-23 10:00:00', startedBy: 'staff-2', completedAt: '2026-09-23 11:00:00' }], blocked: [{ ticketId: 'ticket-2', laundryItemId: 9305754, blockedByDepartment: 'DryCleaning' }], skipped: [], scoreFailed: 0 }
   const advanced = await store.advanceTickets(advancePayload)
   assert.equal(requests.at(-1)?.url, '/api/job-tickets/advance')
   assert.deepEqual(requests.at(-1)?.body, advancePayload)

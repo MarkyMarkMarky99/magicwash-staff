@@ -165,6 +165,41 @@ try {
   await settle()
   assert.equal(store.loading, false)
   assert.deepEqual(store.tickets.map(row => row.id), ['Packaging-new', 'Packaging-older'])
+  waiting = new Promise<void>(resolve => { finish = resolve })
+  const background = store.loadDepartment('Ironing', true, { background: true })
+  await settle()
+  assert.equal(calls.at(-1)?.searchParams.get('department'), 'Ironing')
+  assert.equal(store.loading, false, 'a background request does not show the first-load skeleton')
+  finish()
+  assert.equal(await background, true)
+  assert.deepEqual(store.tickets.map(row => row.id), ['Ironing-new', 'Ironing-older'])
+
+  mode = 'failed'
+  await store.loadDepartment('Ironing', true)
+  assert.equal(store.error, 'Work offline')
+  const existingTickets = store.tickets
+  waiting = new Promise<void>(resolve => { finish = resolve })
+  const failedBackground = store.loadDepartment('Ironing', true, { background: true })
+  await settle()
+  assert.equal(store.loading, false)
+  assert.equal(store.error, 'Work offline')
+  assert.equal(store.tickets, existingTickets)
+  finish()
+  assert.equal(await failedBackground, false)
+  assert.equal(store.error, 'Work offline')
+  assert.equal(store.tickets, existingTickets)
+
+  mode = 'normal'
+  generation = 'refreshed'
+  assert.equal(await store.loadDepartment('Ironing', true, { background: true }), true)
+  assert.equal(store.error, null)
+  assert.deepEqual(store.tickets.map(row => row.id), ['Ironing-refreshed', 'Ironing-older'])
+
+  now += 60 * 60 * 1000
+  mode = 'failed'
+  assert.equal(await store.loadDepartment('Ironing', false, { background: true }), false)
+  assert.equal(store.error, null)
+  assert.deepEqual(store.tickets.map(row => row.id), ['Ironing-refreshed', 'Ironing-older'])
   console.log('job-ticket-open-work.dry-test: OK (department requests, reuse, refresh, retry, cap, invalidation races)')
 } finally {
   store.$dispose()

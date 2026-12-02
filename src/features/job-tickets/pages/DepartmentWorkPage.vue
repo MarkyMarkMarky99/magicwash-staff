@@ -2,7 +2,7 @@
 import { computed, nextTick, onActivated, onDeactivated, onBeforeUnmount, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import type { LocationQueryRaw, RouteLocationNormalized } from 'vue-router'
+import type { LocationQueryRaw } from 'vue-router'
 import GenericTabs from '@/shared/components/GenericTabs.vue'
 import ListContainer from '@/shared/components/ListContainer.vue'
 import QrScannerOverlay from '@/shared/components/QrScannerOverlay.vue'
@@ -22,11 +22,12 @@ import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import { useCustomerStore } from '@/data/customers/customer.store'
 import { currentActor } from '@/shared/config/actor'
+import { ApiError } from '@/shared/api/api-client'
 import { feedback, primeFeedbackAudio } from '@/shared/utils/scan-feedback'
 import { formatSheetDate } from '@/shared/utils/sheet-date'
-import { advanceSummary, countDepartmentStatuses, filterTickets, groupDepartmentOrders, presentGunScan, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, taskLabel, ticketSelectLabel, toggleTicketSelection } from '../department-work'
-import type { AdvanceStatus, Grouper, OrderInfo, ScanQueueEntry, TicketStatus } from '../department-work'
-import { presentStartOrderResult, type ScanDisplay, type ScanTone } from '../scan-result'
+import { ADVANCE_BATCH_LIMIT, AUTO_SUBMIT_IDLE_MS, advanceSummary, autoSubmitDecision, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, groupDepartmentOrders, mergeReturnedBatch, presentGunScan, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, taskLabel, ticketSelectLabel, toggleTicketSelection } from '../department-work'
+import type { AdvanceStatus, Department, Grouper, OrderInfo, ScanQueueEntry, TicketStatus } from '../department-work'
+import { presentStartOrderResult, type ScanDisplay } from '../scan-result'
 import { useScanNotice } from '../composables/useScanNotice'
 import { useScannerGunInput } from '@/shared/composables/useScannerGunInput'
 import { failureMessage, failureNotice } from '../stock-take-pause'
@@ -52,44 +53,29 @@ const { notice: pageNotice, seq: noticeSeq, show: showPageNotice, dismiss: dismi
 const syncingOrderIds = ref(new Set<string>())
 const tapStates = ref(new Map<string, TicketTapState>())
 const tapTimers = new Map<string, ReturnType<typeof setTimeout>>()
-const selectedTicketIds = ref(new Set<string>())
 const scannedTicketIds = ref<string[]>([])
 const itemList = ref<ComponentPublicInstance | null>(null)
 const orderList = ref<ComponentPublicInstance | null>(null)
-const scanQueue = ref<ScanQueueEntry[]>([])
-const submitting = ref(false)
-const confirmIntent = ref<'action' | 'scanner' | 'navigation' | null>(null)
-let pendingDestination: RouteLocationNormalized | null = null
-let bypassGuard = false
+const pendingQueue = ref<ScanQueueEntry[]>([])
+const inFlightBatch = ref<ScanQueueEntry[]>([])
+const sending = computed(() => inFlightBatch.value.length > 0)
+const inFlightOrderIds = computed(() => new Set(inFlightBatch.value.map(entry => entry.orderId)))
+const selectedTicketIds = computed(() => new Set(pendingQueue.value.filter(entry => entry.source).map(entry => entry.ticketId)))
+const confirmIntent = ref<'action' | 'scanner' | null>(null)
+const eligiblePending = computed(() => pendingQueue.value.filter(entry => !syncingOrderIds.value.has(entry.orderId)))
+const confirmDisabled = computed(() => sending.value || !pendingQueue.value.length || eligiblePending.value.length !== pendingQueue.value.length)
+const queueStatus = computed(() => `${pendingQueue.value.length} pending${sending.value ? ` · Sending ${inFlightBatch.value.length}` : ''}`)
+const UNCERTAIN_ADVANCE_REFRESH_MS = 5_000
+let idleTimer: ReturnType<typeof setTimeout> | undefined
+let retryAfterIdle = false
 let restoredQueueKey = ''
 let pushedScanner = false
 let replacingLeave = false
-let pageActive = true
+const pageActive = ref(true)
 let loadedDepartment: string | undefined
 
-useScannerGunInput(value => {
-  const status = fromStatus.value
-  const code = department.value?.code
-  if (!status || !code) return
-  const result = resolveScanTag(value, departmentTickets.value, status, scanQueue.value, code)
-  const notice = (message: string, tone: ScanTone) => presentGunScan(value, result.ticket, result.ticket && orderInfo.value.get(result.ticket.orderId), message, tone)
-  if (result.entry && selectedTicketIds.value.has(result.entry.ticketId)) {
-    feedback('failure')
-    moveToTop(result.entry.ticketId)
-    showPageNotice(notice('Already selected', 'warning'))
-    return
-  }
-  const queueLength = scanQueue.value.length
-  handleScan(value)
-  const entry = scanQueue.value[queueLength]
-  if (entry) {
-    setScanQueue(scanQueue.value.slice(0, queueLength))
-    selectedTicketIds.value = new Set([...selectedTicketIds.value, entry.ticketId])
-    moveToTop(entry.ticketId)
-  }
-  if (scanResult.value) showPageNotice(notice(scanResult.value.message, scanResult.value.tone))
-}, () => pageActive && !!department.value && !!fromStatus.value && !scannerOpen.value
-  && confirmIntent.value === null && completeOrderId.value === null && !submitting.value)
+useScannerGunInput(value => handleScan(value, 'gun'), () => pageActive.value && !!department.value && !!fromStatus.value && !scannerOpen.value
+  && confirmIntent.value === null && completeOrderId.value === null)
 
 const filterLabels = { ALL: 'All', PENDING: 'Pending', 'IN PROGRESS': 'In Progress', COMPLETED: 'Completed' } as const
 const departmentTickets = computed(() => filterTickets(ticketStore.tickets, 'ALL', department.value?.code))
@@ -121,7 +107,7 @@ const completeOrderJobs = computed(() => (allOrders.value.get(completeOrderId.va
 
 async function reload(forceReload = true): Promise<void> {
   const code = department.value?.code
-  if (code && pageActive) {
+  if (code && pageActive.value) {
     loadedDepartment = code
     await ticketStore.loadDepartment(code, forceReload)
   }
@@ -175,9 +161,9 @@ function openScanner(): void {
   })
 }
 
-function closeScanner(): void {
+function closeScanner(confirmed = false): void {
   if (!scannerOpen.value) return
-  if (scanQueue.value.length && !bypassGuard) {
+  if (!confirmed && !sending.value && pendingQueue.value.length) {
     confirmIntent.value = 'scanner'
     return
   }
@@ -222,137 +208,189 @@ function queueKey(code: string, status: AdvanceStatus): string {
   return `department-work:scan-queue:${code}:${status}`
 }
 
-function setScanQueue(queue: ScanQueueEntry[]): void {
-  scanQueue.value = queue
-  const code = department.value?.code
-  const status = fromStatus.value
-  if (!code || !status) return
+function persistQueue(): void {
+  if (!restoredQueueKey) return
   try {
-    if (queue.length) localStorage.setItem(queueKey(code, status), JSON.stringify(queue))
-    else localStorage.removeItem(queueKey(code, status))
+    const queue = [...inFlightBatch.value, ...pendingQueue.value]
+    if (queue.length) localStorage.setItem(restoredQueueKey, JSON.stringify(queue))
+    else localStorage.removeItem(restoredQueueKey)
   } catch { /* storage unavailable */ }
 }
 
+function setPendingQueue(queue: ScanQueueEntry[]): void {
+  pendingQueue.value = queue
+  const pendingIds = new Set(queue.map(entry => entry.ticketId))
+  scannedTicketIds.value = scannedTicketIds.value.filter(id => pendingIds.has(id))
+  persistQueue()
+}
+
 function clearSelection(): void {
-  selectedTicketIds.value = new Set()
-  scannedTicketIds.value = []
+  setPendingQueue(pendingQueue.value.filter(entry => !entry.source))
+  if (!pendingQueue.value.length) clearTimeout(idleTimer)
 }
 
-function clearPending(): void {
-  clearSelection()
-  setScanQueue([])
+function scheduleAutoSubmit(): void {
+  clearTimeout(idleTimer)
+  if (!pageActive.value || !restoredQueueKey || !eligiblePending.value.length) return
+  const scannedCount = retryAfterIdle ? 0 : pendingQueue.value.filter(entry => entry.source !== 'selection').length
+  const decision = autoSubmitDecision(pendingQueue.value.length, scannedCount, sending.value)
+  if (decision === 'flush') void sendPending()
+  else if (decision === 'idle') {
+    idleTimer = setTimeout(() => {
+      if (autoSubmitDecision(eligiblePending.value.length, 0, sending.value, true) === 'flush') void sendPending()
+    }, AUTO_SUBMIT_IDLE_MS)
+  }
 }
 
-watch([() => department.value?.code, fromStatus, () => ticketStore.loading], ([code, status, loading]) => {
-  if (loading) {
-    restoredQueueKey = ''
+watch([() => department.value?.code, fromStatus, () => ticketStore.loading, () => ticketStore.error, pageActive], ([code, status, loading, error, active], previous) => {
+  if (!active) return
+  const key = code && status ? queueKey(code, status) : ''
+  if (key === restoredQueueKey) {
+    if (!previous[4]) scheduleAutoSubmit()
     return
   }
-  if (!code || !status) return
-  const key = queueKey(code, status)
-  if (key === restoredQueueKey) return
+  clearTimeout(idleTimer)
+  retryAfterIdle = false
+  restoredQueueKey = ''
+  pendingQueue.value = []
+  scannedTicketIds.value = []
+  confirmIntent.value = null
+  if (!key || !code || !status || loading || error) return
   restoredQueueKey = key
-  try { setScanQueue(restoreScanQueue(JSON.parse(localStorage.getItem(key) ?? 'null'), departmentTickets.value, status, code)) }
-  catch { setScanQueue([]) }
+  try { setPendingQueue(restoreScanQueue(JSON.parse(localStorage.getItem(key) ?? 'null'), departmentTickets.value, status, code)) }
+  catch { setPendingQueue([]) }
+  scheduleAutoSubmit()
 }, { immediate: true })
 
-function toggleTicket(ticket: JobTicketDto): void {
-  if (submitting.value || tapStates.value.get(ticket.id) === 'saving') return
-  const next = toggleTicketSelection(selectedTicketIds.value, ticket, fromStatus.value)
-  if (next.size + scanQueue.value.filter(entry => !next.has(entry.ticketId)).length > 200) {
-    showPageNotice({ title: 'Selection full', message: 'Send up to 200 jobs at a time', tone: 'warning' })
-    return
-  }
-  selectedTicketIds.value = next
-  if (!next.has(ticket.id)) scannedTicketIds.value = scannedTicketIds.value.filter(id => id !== ticket.id)
-}
-
-function handleScan(value: string): void {
-  const status = fromStatus.value
-  if (!status || submitting.value) return
-  const code = department.value?.code
-  if (!code) return
-  const result = resolveScanTag(value, departmentTickets.value, status, scanQueue.value, code)
-  if (result.entry && pendingTickets.value.length >= 200) {
-    feedback('failure')
-    scanResult.value = { title: value, message: 'Send up to 200 jobs at a time', tone: 'error' }
-    return
-  }
-  if (result.entry) setScanQueue([...scanQueue.value, result.entry])
-  feedback(result.entry ? 'success' : 'failure')
-  scanResult.value = { title: value, message: result.message, tone: result.entry ? 'success' : 'error' }
-}
-
-const pendingTickets = computed(() => {
-  const entries = new Map<string, { ticketId: string; orderId: string }>()
-  for (const ticket of departmentTickets.value) {
-    if (selectedTicketIds.value.has(ticket.id)) entries.set(ticket.id, { ticketId: ticket.id, orderId: ticket.orderId })
-  }
-  for (const entry of scanQueue.value) entries.set(entry.ticketId, { ticketId: entry.ticketId, orderId: entry.orderId })
-  return [...entries.values()]
+watch(syncingOrderIds, (current, previous) => {
+  if ([...previous].some(id => !current.has(id))) scheduleAutoSubmit()
 })
 
-function continueAfterConfirm(): void {
-  const intent = confirmIntent.value
-  const destination = pendingDestination
-  confirmIntent.value = null
-  pendingDestination = null
-  if (intent === 'scanner') {
-    bypassGuard = true
-    closeScanner()
-    setTimeout(() => { bypassGuard = false }, 0)
-  } else if (intent === 'navigation' && destination) {
-    bypassGuard = true
-    void router.replace(destination).finally(() => { bypassGuard = false })
+function toggleTicket(ticket: JobTicketDto): void {
+  if (!restoredQueueKey || tapStates.value.get(ticket.id) === 'saving') return
+  const next = toggleTicketSelection(selectedTicketIds.value, ticket, fromStatus.value)
+  if (next.has(ticket.id) === selectedTicketIds.value.has(ticket.id)) return
+  if (next.has(ticket.id)) {
+    if (!ticket.laundryItemId || pendingQueue.value.some(entry => entry.ticketId === ticket.id)) return
+    const wasEmpty = !pendingQueue.value.length
+    setPendingQueue([...pendingQueue.value, { ticketId: ticket.id, orderId: ticket.orderId, tag: ticket.laundryItemId, source: 'selection' }])
+    if (wasEmpty) scheduleAutoSubmit()
+  } else {
+    setPendingQueue(pendingQueue.value.filter(entry => entry.ticketId !== ticket.id))
+    if (!pendingQueue.value.length) clearTimeout(idleTimer)
   }
+}
+
+function handleScan(value: string, source?: 'gun'): void {
+  const status = fromStatus.value
+  const code = department.value?.code
+  if (!status || !code || !restoredQueueKey) return
+  const result = resolveScanTag(value, departmentTickets.value, status, [...pendingQueue.value, ...inFlightBatch.value], code)
+  if (result.entry) {
+    setPendingQueue([...pendingQueue.value, source ? { ...result.entry, source } : result.entry])
+    retryAfterIdle = false
+  }
+  feedback(result.entry ? 'success' : 'failure')
+  const tone = result.entry ? 'success' : source === 'gun' && result.message === 'Already queued' ? 'warning' : 'error'
+  if (source === 'gun') {
+    const ticket = result.ticket
+    if (ticket && pendingQueue.value.some(entry => entry.ticketId === ticket.id && entry.source)) moveToTop(ticket.id)
+    showPageNotice(presentGunScan(value, ticket, ticket && orderInfo.value.get(ticket.orderId), result.message, tone))
+  } else {
+    scanResult.value = { title: value, message: result.message, tone }
+  }
+  scheduleAutoSubmit()
+}
+
+function finishConfirm(): void {
+  const intent = confirmIntent.value
+  confirmIntent.value = null
+  if (intent === 'scanner') closeScanner(true)
 }
 
 function discardConfirmed(): void {
-  clearPending()
-  continueAfterConfirm()
+  clearTimeout(idleTimer)
+  setPendingQueue([])
+  finishConfirm()
 }
 
-async function sendConfirmed(): Promise<void> {
+function sendConfirmed(): void {
+  if (confirmDisabled.value) return
+  finishConfirm()
+  void sendPending(true)
+}
+
+async function reconcileBatch(batch: ScanQueueEntry[], code: Department, status: AdvanceStatus): Promise<ScanQueueEntry[]> {
+  showPageNotice({ title: 'Checking job updates', message: 'The result is uncertain. Checking the department shortly.', tone: 'warning' })
+  await new Promise(resolve => setTimeout(resolve, UNCERTAIN_ADVANCE_REFRESH_MS))
+  if (!pageActive.value) return batch
+  const refreshed = await ticketStore.loadDepartment(code, true, { background: true }).catch(() => false)
+  const remaining = refreshed ? filterAlreadyAdvanced(batch, departmentTickets.value, status) : batch
+  showPageNotice({
+    title: refreshed ? 'Job check finished' : 'Could not check jobs',
+    message: refreshed ? `${batch.length - remaining.length} already updated · ${remaining.length} returned to pending` : 'The batch was returned to pending.',
+    tone: 'warning',
+  })
+  return remaining
+}
+
+async function sendPending(manual = false): Promise<void> {
   const code = department.value?.code
   const status = fromStatus.value
-  if (!code || !status || !pendingTickets.value.length || submitting.value
-    || pendingTickets.value.some(entry => syncingOrderIds.value.has(entry.orderId))) return
-  const entries = pendingTickets.value.slice(0, 200)
-  submitting.value = true
-  for (const entry of entries) setTapState(entry.ticketId, 'saving')
+  if (!code || !status || !restoredQueueKey || !pageActive.value || sending.value || !eligiblePending.value.length) return
+  clearTimeout(idleTimer)
+  const batch = eligiblePending.value.slice(0, ADVANCE_BATCH_LIMIT)
+  const manualRemainder = manual && eligiblePending.value.length > batch.length
+  const ids = new Set(batch.map(entry => entry.ticketId))
+  inFlightBatch.value = batch
+  setPendingQueue(pendingQueue.value.filter(entry => !ids.has(entry.ticketId)))
+  if (!pendingQueue.value.length) confirmIntent.value = null
+  for (const entry of batch) setTapState(entry.ticketId, 'saving')
+
+  let returned: ScanQueueEntry[] = []
+  retryAfterIdle = false
   try {
-    const response = await ticketStore.advanceTickets({ department: code, fromStatus: status, tickets: entries,
-      scannedBy: currentActor(Array.isArray(route.query.by) ? route.query.by[0] : route.query.by) })
-    for (const entry of entries) setTapState(entry.ticketId, null)
+    const response = await ticketStore.advanceTickets({
+      department: code, fromStatus: status,
+      tickets: batch.map(({ ticketId, orderId }) => ({ ticketId, orderId })),
+      scannedBy: currentActor(Array.isArray(route.query.by) ? route.query.by[0] : route.query.by),
+    })
     if (response.kind === 'completed') {
-      clearPending()
-      for (const entry of [...response.blocked, ...response.skipped]) setTapState(entry.ticketId, 'failed')
-      showPageNotice({ title: 'Jobs updated', message: advanceSummary(response, status), tone: response.blocked.length || response.skipped.length || response.scoreFailed > 0 ? 'warning' : 'success' })
-      continueAfterConfirm()
+      const failedIds = new Set([...response.blocked, ...response.skipped].map(entry => entry.ticketId))
+      for (const entry of batch) setTapState(entry.ticketId, failedIds.has(entry.ticketId) ? 'failed' : null)
+      showPageNotice({ title: 'Jobs updated', message: advanceSummary(response, status), tone: failedIds.size || response.scoreFailed > 0 ? 'warning' : 'success' })
     } else if (response.certainty === 'unknown') {
-      clearPending()
-      showPageNotice({ title: 'Could not save', message: 'Could not save. Check the jobs before sending again', tone: 'error' })
-      confirmIntent.value = null
-      pendingDestination = null
-      await reload()
+      returned = await reconcileBatch(batch, code, status)
     } else {
-      for (const entry of entries) setTapState(entry.ticketId, 'failed')
-      showPageNotice({ title: 'Could not save', message: 'Could not save. Try again', tone: 'error' })
-      confirmIntent.value = null
-      pendingDestination = null
+      returned = batch
+      showPageNotice({ title: 'Could not save', message: 'The batch was returned to pending.', tone: 'error' })
     }
   } catch (error) {
-    for (const entry of entries) setTapState(entry.ticketId, 'failed')
-    showPageNotice({ ...failureNotice(error, 'Connection failed', 'Connection failed. Try again'), tone: 'error' })
-    confirmIntent.value = null
-    pendingDestination = null
+    if (error instanceof ApiError && (error.status === 429 || error.status === 408 || error.status >= 500)) {
+      returned = await reconcileBatch(batch, code, status)
+    } else {
+      returned = batch
+      showPageNotice({ ...failureNotice(error, error instanceof ApiError ? 'Could not save' : 'Connection failed', 'The batch was returned to pending.'), tone: 'error' })
+    }
   } finally {
-    submitting.value = false
+    const returnedIds = new Set(returned.map(entry => entry.ticketId))
+    for (const entry of batch) {
+      if (tapStates.value.get(entry.ticketId) === 'saving') setTapState(entry.ticketId, returnedIds.has(entry.ticketId) ? 'failed' : null)
+    }
+    inFlightBatch.value = []
+    if (returned.length) {
+      retryAfterIdle = true
+      setPendingQueue(mergeReturnedBatch(returned, pendingQueue.value))
+    } else {
+      persistQueue()
+    }
+    if (manualRemainder && !returned.length) void sendPending(true)
+    else scheduleAutoSubmit()
   }
 }
 
 async function startOrder(orderId: string): Promise<void> {
-  if (syncingOrderIds.value.has(orderId)) return
+  if (syncingOrderIds.value.has(orderId) || inFlightOrderIds.value.has(orderId)) return
   const departmentCode = department.value?.code
   if (!departmentCode) return
   const tickets = allOrders.value.get(orderId)?.tickets ?? []
@@ -369,6 +407,10 @@ async function startOrder(orderId: string): Promise<void> {
     })
     if (department.value?.code !== departmentCode) return
     for (const ticketId of pendingIds) setTapState(ticketId, null)
+    if (response.kind === 'completed' && fromStatus.value === 'Pending') {
+      const advancedIds = new Set(response.advanced.map(ticket => ticket.ticketId))
+      setPendingQueue(pendingQueue.value.filter(entry => !advancedIds.has(entry.ticketId)))
+    }
     const failedIds = response.kind === 'write_failed' ? pendingIds : response.blocked.map(ticket => ticket.ticketId)
     for (const ticketId of failedIds) setTapState(ticketId, 'failed')
     showPageNotice({ title: orderId, ...presentStartOrderResult(response) })
@@ -389,7 +431,7 @@ async function startOrder(orderId: string): Promise<void> {
 async function completeOrder(): Promise<void> {
   const orderId = completeOrderId.value
   const departmentCode = department.value?.code
-  if (!orderId || !departmentCode || !showCompleteOrder.value || submitting.value || syncingOrderIds.value.has(orderId)) return
+  if (!orderId || !departmentCode || !showCompleteOrder.value || sending.value || syncingOrderIds.value.has(orderId)) return
   const openIds = completeOrderJobs.value.map(ticket => ticket.id)
   if (!openIds.length) return
   completeOrderId.value = null
@@ -402,8 +444,7 @@ async function completeOrder(): Promise<void> {
     for (const ticketId of openIds) setTapState(ticketId, response.kind === 'completed' ? null : 'failed')
     if (response.kind === 'completed') {
       const completedIds = new Set(response.completed.map(ticket => ticket.ticketId))
-      selectedTicketIds.value = new Set([...selectedTicketIds.value].filter(id => !completedIds.has(id)))
-      setScanQueue(scanQueue.value.filter(entry => !completedIds.has(entry.ticketId)))
+      setPendingQueue(pendingQueue.value.filter(entry => !completedIds.has(entry.ticketId)))
       showPageNotice({ title: orderId, message: `${response.completed.length} completed · No score given`, tone: 'success' })
     } else {
       showPageNotice({ title: orderId, message: response.certainty === 'unknown'
@@ -437,44 +478,41 @@ watch(scannerOpen, open => {
   if (!open) {
     pushedScanner = false
     scanResult.value = null
+    if (confirmIntent.value === 'scanner') confirmIntent.value = null
   }
 })
 
-watch(fromStatus, clearSelection)
-
 watch(activeFilter, () => { completeOrderId.value = null })
 
-function guardPending(to: RouteLocationNormalized): boolean | void {
-  if (bypassGuard || submitting.value) return submitting.value ? false : undefined
-  if (!selectedTicketIds.value.size && !scanQueue.value.length) return
-  const statusChanged = readStatusFilter(to.query.status) !== activeFilter.value
-  const departmentChanged = readDepartment(to.params.department)?.code !== department.value?.code
-  const scannerClosing = scannerOpen.value && to.query.scan !== '1'
-  if (!statusChanged && !departmentChanged && !scannerClosing && to.name === route.name) return
-  confirmIntent.value = scannerClosing && !statusChanged && !departmentChanged && to.name === route.name ? 'scanner' : 'navigation'
-  pendingDestination = confirmIntent.value === 'navigation' ? to : null
-  return false
-}
-
-onBeforeRouteUpdate(to => guardPending(to))
+onBeforeRouteUpdate(to => {
+  if (sending.value && (readDepartment(to.params.department)?.code !== department.value?.code
+    || readStatusFilter(to.query.status) !== activeFilter.value)) return false
+})
 
 onActivated(() => {
-  pageActive = true
+  pageActive.value = true
   const code = department.value?.code
   if (code && code !== loadedDepartment) void reload(false)
   else if (code) ticketStore.activateDepartment(code)
 })
-onDeactivated(() => { pageActive = false; completeOrderId.value = null; ticketStore.releaseDepartment() })
+onDeactivated(() => {
+  pageActive.value = false
+  clearTimeout(idleTimer)
+  completeOrderId.value = null
+  confirmIntent.value = null
+  ticketStore.releaseDepartment()
+})
 
 onBeforeUnmount(() => {
+  pageActive.value = false
+  clearTimeout(idleTimer)
   ticketStore.releaseDepartment()
   dismissPageNotice()
   clearTapStates()
 })
 
 onBeforeRouteLeave(to => {
-  const pending = guardPending(to)
-  if (pending === false) return false
+  if (sending.value) return false
   if (!scannerOpen.value || replacingLeave) return
   replacingLeave = true
   pushedScanner = false
@@ -503,6 +541,7 @@ onBeforeRouteLeave(to => {
       empty-text="No jobs with this status" :skeleton-rows="5"
     >
       <template v-if="!isLogistics" #actions>
+        <span v-if="fromStatus && (pendingQueue.length || sending)" role="status" class="font-label text-xs text-on-surface-variant">{{ queueStatus }}</span>
         <div class="flex rounded-full bg-surface-container p-0.5 font-label text-[10px]">
           <button type="button" class="flex items-center gap-1 rounded-full px-2 py-1 focus-visible:outline-2 focus-visible:outline-lime" :class="grouper === 'item' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'" :aria-pressed="grouper === 'item'" aria-label="By item" @click="changeGrouper('item')"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">grid_view</span></button>
           <button type="button" class="flex items-center gap-1 rounded-full px-2 py-1 focus-visible:outline-2 focus-visible:outline-lime" :class="grouper === 'order' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'" :aria-pressed="grouper === 'order'" aria-label="By order" @click="changeGrouper('order')"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">view_agenda</span></button>
@@ -549,8 +588,8 @@ onBeforeRouteLeave(to => {
               </span>
             </span>
           </button>
-          <button v-if="showStartOrder" type="button" class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/25 text-on-surface focus-visible:outline-2 focus-visible:outline-lime disabled:opacity-40" :aria-label="syncingOrderIds.has(order.orderId) ? 'Syncing' : 'Start all pending'" :disabled="syncingOrderIds.has(order.orderId) || statusCount(allOrders.get(order.orderId)?.tickets ?? [], 'Pending') === 0" @click="startOrder(order.orderId)"><span v-if="syncingOrderIds.has(order.orderId)" class="material-symbols-outlined animate-spin text-[22px]" aria-hidden="true">sync</span><svg v-else viewBox="0 0 24 24" class="h-6 w-6" aria-hidden="true"><path d="M8.5 6v12l9.5-6z" fill="currentColor" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" /></svg></button>
-          <button v-if="showCompleteOrder" type="button" class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/25 text-on-surface focus-visible:outline-2 focus-visible:outline-lime disabled:opacity-40" :aria-label="syncingOrderIds.has(order.orderId) ? 'Syncing' : 'Complete all open jobs'" :disabled="syncingOrderIds.has(order.orderId) || submitting" @click.stop="completeOrderId = order.orderId"><span class="material-symbols-outlined text-[22px]" :class="syncingOrderIds.has(order.orderId) ? 'animate-spin' : ''" aria-hidden="true">{{ syncingOrderIds.has(order.orderId) ? 'sync' : 'check' }}</span></button>
+          <button v-if="showStartOrder" type="button" class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/25 text-on-surface focus-visible:outline-2 focus-visible:outline-lime disabled:opacity-40" :aria-label="syncingOrderIds.has(order.orderId) ? 'Syncing' : 'Start all pending'" :disabled="syncingOrderIds.has(order.orderId) || inFlightOrderIds.has(order.orderId) || statusCount(allOrders.get(order.orderId)?.tickets ?? [], 'Pending') === 0" @click="startOrder(order.orderId)"><span v-if="syncingOrderIds.has(order.orderId)" class="material-symbols-outlined animate-spin text-[22px]" aria-hidden="true">sync</span><svg v-else viewBox="0 0 24 24" class="h-6 w-6" aria-hidden="true"><path d="M8.5 6v12l9.5-6z" fill="currentColor" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" /></svg></button>
+          <button v-if="showCompleteOrder" type="button" class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/25 text-on-surface focus-visible:outline-2 focus-visible:outline-lime disabled:opacity-40" :aria-label="syncingOrderIds.has(order.orderId) ? 'Syncing' : 'Complete all open jobs'" :disabled="syncingOrderIds.has(order.orderId) || sending" @click.stop="completeOrderId = order.orderId"><span class="material-symbols-outlined text-[22px]" :class="syncingOrderIds.has(order.orderId) ? 'animate-spin' : ''" aria-hidden="true">{{ syncingOrderIds.has(order.orderId) ? 'sync' : 'check' }}</span></button>
           <TransitionGroup v-if="!isLogistics && expandedOrderId === order.orderId" tag="div" name="scan-move" class="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-3">
             <button v-for="ticket in order.tickets" :key="ticket.id" type="button" class="relative min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-lime" :class="selectedTicketIds.has(ticket.id) ? 'ring-4 ring-lime' : ''" :aria-pressed="selectedTicketIds.has(ticket.id)" :aria-label="ticketSelectLabel(ticket)" @click="toggleTicket(ticket)">
               <SquareImageCard :image-url="ticket.photoEvidenceUrl">
@@ -567,20 +606,23 @@ onBeforeRouteLeave(to => {
     <ListContainer v-else title="Department not found" icon="error" count-label="orders" empty empty-text="Unknown department" />
 
     <CloseButton v-if="selectedTicketIds.size && fromStatus" class="absolute bottom-[max(2.25rem,env(safe-area-inset-bottom)+1rem)] right-28 z-10 bg-surface" label="Clear selection" @click="clearSelection" />
-    <StickerFab v-if="department && fromStatus" class="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-10" :label="selectedTicketIds.size ? `${fromStatus === 'Pending' ? 'Start' : 'Complete'} ${selectedTicketIds.size}` : 'Scan'" :aria-label="selectedTicketIds.size ? 'Review selected jobs' : 'Scan tag'" :disabled="ticketStore.loading || !!ticketStore.error || submitting" :saving="submitting" @click="selectedTicketIds.size ? confirmIntent = 'action' : openScanner()">
+    <StickerFab v-if="department && fromStatus" class="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-10" :label="selectedTicketIds.size ? `${fromStatus === 'Pending' ? 'Start' : 'Complete'} ${selectedTicketIds.size}` : 'Scan'" :aria-label="selectedTicketIds.size ? 'Review selected jobs' : 'Scan tag'" :disabled="ticketStore.loading || !!ticketStore.error" @click="selectedTicketIds.size ? confirmIntent = 'action' : openScanner()">
       <span class="material-symbols-outlined" style="font-size: 36px; font-variation-settings: 'wght' 600" aria-hidden="true">{{ selectedTicketIds.size ? 'check' : 'qr_code_scanner' }}</span>
     </StickerFab>
 
     <ScanNotice v-if="!scannerOpen" :notice="pageNotice" :seq="noticeSeq" @dismiss="dismissPageNotice" />
 
-    <QrScannerOverlay :open="scannerOpen" :title="department?.label ?? ''" @close="closeScanner" @scan="handleScan">
+    <QrScannerOverlay :open="scannerOpen" :title="department?.label ?? ''" @close="closeScanner()" @scan="handleScan">
       <template #result>
-        <p class="mb-2 font-label text-sm font-bold">{{ scanQueue.length }} queued</p>
+        <p role="status" class="mb-2 font-label text-sm font-bold">{{ queueStatus }}</p>
         <ScanResultCard v-if="scanResult" :result="scanResult" />
+        <div v-if="pageNotice" :key="noticeSeq" class="mt-2">
+          <ScanResultCard :result="pageNotice" dismissible @dismiss="dismissPageNotice" />
+        </div>
       </template>
     </QrScannerOverlay>
     <ConfirmOverlay :open="completeOrderId !== null" title="Complete all jobs?" :description="`Complete all ${completeOrderJobs.length} open jobs of order ${completeOrderId} in ${department?.label}? This skips the workflow and gives no score.`" cancel-label="Cancel" confirm-label="Complete" :confirm-disabled="!showCompleteOrder || !completeOrderJobs.length" @close="completeOrderId = null" @confirm="completeOrder" />
-    <AdvanceConfirmDialog v-if="confirmIntent && !submitting" title="Send job updates?" :message="`${pendingTickets.length} jobs are ready to ${fromStatus === 'Pending' ? 'start' : 'complete'}.`" :count="pendingTickets.length" :send-label="`Send ${pendingTickets.length}`" :show-cancel="true" @send="sendConfirmed" @discard="discardConfirmed" @cancel="confirmIntent = null; pendingDestination = null" />
+    <AdvanceConfirmDialog v-if="confirmIntent" title="Send job updates?" :message="`${pendingQueue.length} jobs are ready to ${fromStatus === 'Pending' ? 'start' : 'complete'}.`" :count="pendingQueue.length" :send-label="`Send ${pendingQueue.length}`" :show-cancel="true" :send-disabled="confirmDisabled" @send="sendConfirmed" @discard="discardConfirmed" @cancel="confirmIntent = null" />
   </ListPageLayout>
 </template>
 

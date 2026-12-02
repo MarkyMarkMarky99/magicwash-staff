@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
-import { advanceSummary, completionPercentage, countDepartmentStatuses, filterTickets, groupDepartmentOrders, presentGunScan, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusForFilter, taskLabel, ticketSelectLabel, toggleTicketSelection } from '@/features/job-tickets/department-work'
+import { ADVANCE_BATCH_LIMIT, AUTO_SUBMIT_IDLE_MS, AUTO_SUBMIT_SCAN_COUNT, advanceSummary, autoSubmitDecision, completionPercentage, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, groupDepartmentOrders, mergeReturnedBatch, presentGunScan, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusForFilter, taskLabel, ticketSelectLabel, toggleTicketSelection } from '@/features/job-tickets/department-work'
 import { presentScanPopup } from '@/features/job-tickets/scan-result'
 import { normalizeGarmentTagId } from '@/shared/utils/garment-tag-id'
 
@@ -43,6 +43,31 @@ const queuedScan = resolveScanTag('tag-a', scanTickets, 'Pending', [{ ticketId: 
 assert.equal(queuedScan.message, 'Already queued')
 assert.equal(queuedScan.ticket, selectionTicket)
 assert.deepEqual(restoreScanQueue([{ ticketId: 'tag-a' }, { ticketId: 'tag-a' }, { ticketId: 'tag-b' }, { ticketId: 'missing' }], scanTickets, 'Pending', 'Washing'), [{ ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a' }])
+assert.equal(AUTO_SUBMIT_SCAN_COUNT, 10)
+assert.equal(AUTO_SUBMIT_IDLE_MS, 15_000)
+assert.equal(autoSubmitDecision(0, 0, false, true), 'wait')
+assert.equal(autoSubmitDecision(10, 10, true, true), 'wait')
+assert.equal(autoSubmitDecision(10, 9, false), 'idle')
+assert.equal(autoSubmitDecision(1, 0, false), 'idle')
+assert.equal(autoSubmitDecision(1, 0, false, true), 'flush')
+assert.equal(autoSubmitDecision(10, 10, false), 'flush')
+assert.equal(autoSubmitDecision(11, 11, false), 'flush')
+
+const returnedScan = { ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a' }
+const returnedSelection = { ticketId: 'tag-b', orderId: 'order-1', tag: 'tag-b', source: 'selection' } as const
+const newScan = { ticketId: 'tag-c', orderId: 'order-2', tag: 'tag-c', source: 'gun' } as const
+const missingScan = { ticketId: 'unknown', orderId: 'order-3', tag: 'unknown' }
+assert.deepEqual(mergeReturnedBatch([returnedScan, returnedSelection, returnedScan], [newScan, { ...returnedScan, tag: 'duplicate' }, newScan]), [
+  returnedScan, returnedSelection, newScan,
+])
+const reconciliationTickets = [...scanTickets, ticket('tag-c', 'order-2', 'In Progress')]
+assert.deepEqual(filterAlreadyAdvanced([returnedScan, returnedSelection, newScan, missingScan], reconciliationTickets, 'Pending'), [returnedScan, missingScan])
+assert.deepEqual(filterAlreadyAdvanced([returnedScan, returnedSelection, newScan, missingScan], reconciliationTickets, 'In Progress'), [returnedScan, newScan, missingScan])
+assert.equal(resolveScanTag('tag-b', scanTickets, 'Pending', [returnedSelection], 'Washing').message, 'Already queued')
+assert.deepEqual(restoreScanQueue([{ ...returnedScan, source: 'selection' }], scanTickets, 'Pending', 'Washing'), [{ ...returnedScan, source: 'selection' }])
+const largeQueue = Array.from({ length: ADVANCE_BATCH_LIMIT + 1 }, (_, index) => ticket(`pending-${index}`, 'order-1', 'Pending'))
+assert.equal(restoreScanQueue(largeQueue.map(row => ({ ticketId: row.id })), largeQueue, 'Pending', 'Washing').length, largeQueue.length)
+
 const taskTickets = [
   { ...ticket('wash-b', 'order-1', 'Pending'), laundryItemId: 'tag-m', taskCode: 'WSH-B', stepNo: 2 },
   { ...ticket('wash-a', 'order-1', 'Pending'), laundryItemId: 'tag-m', taskCode: 'WSH-A', stepNo: 1 },
@@ -147,8 +172,10 @@ assert.equal(normalizeGarmentTagId(null), null)
 assert.equal(normalizeGarmentTagId(undefined), null)
 
 const originalFetch = globalThis.fetch
+let departmentReadFails = false
 globalThis.fetch = (async input => {
   assert.equal(String(input), '/api/job-tickets/department-work?department=Washing')
+  if (departmentReadFails) return new Response(null, { status: 503 })
   return new Response(JSON.stringify({
   success: true,
   data: [
@@ -164,8 +191,16 @@ let productionTickets: JobTicketDto[]
 try {
   setActivePinia(createPinia())
   const store = useJobTicketStore()
-  await store.loadDepartment('Washing')
+  assert.equal(await store.loadDepartment('Washing'), true)
   productionTickets = store.tickets
+  departmentReadFails = true
+  const backgroundRefresh = store.loadDepartment('Washing', true, { background: true })
+  assert.equal(store.loading, false)
+  assert.equal(await backgroundRefresh, false)
+  assert.equal(store.error, null)
+  assert.deepEqual(store.tickets, productionTickets)
+  assert.equal(await store.loadDepartment('Washing', true), false)
+  assert.equal(store.error, 'Request failed: 503')
   store.$dispose()
 } finally {
   globalThis.fetch = originalFetch
