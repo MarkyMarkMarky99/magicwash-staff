@@ -11,12 +11,24 @@ type DepartmentView = { ids: string[]; loaded: boolean; loadedAt: number; stale:
 
 type TicketView = { ids: string[]; loaded: boolean; loading: boolean; error: string | null; truncated: boolean; requestId: number }
 
+type DayView = { department: Department; date: string; ids: string[]; loaded: boolean; loading: boolean; error: string | null; requestId: number }
+
 export const useJobTicketStore = defineStore('job-tickets', () => {
   const rows = ref(new Map<string, JobTicketDto>())
   const orders = reactive(new Map<string, TicketView>())
   const departments = reactive(new Map<Department, DepartmentView>())
   const departmentPromises = new Map<Department, { id: number; promise: Promise<boolean> }>()
   const activeDepartment = ref<Department>()
+  const activeDay = ref<DayView>()
+  const dayPromises = new Map<string, Promise<boolean>>()
+  let ticketWrites = 0
+  const dayTickets = computed(() => (activeDay.value?.ids ?? []).flatMap(id => {
+    const row = rows.value.get(id)
+    return row ? [row] : []
+  }))
+  const dayDate = computed(() => activeDay.value?.date)
+  const dayLoading = computed(() => !!activeDay.value?.loading && !activeDay.value.loaded)
+  const dayError = computed(() => activeDay.value?.error ?? null)
   const activeOrders = new Map<string, { orderId: string; department: Department | undefined; users: number }>()
   const departmentRows = computed(() => {
     if (!activeDepartment.value) return []
@@ -106,6 +118,52 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
     return background ? succeeded && !state.stale : state.loaded && !state.stale
   }
 
+  async function loadDay(department: Department, date: string, forceReload = false): Promise<boolean> {
+    if (activeDay.value?.department !== department || activeDay.value.date !== date) {
+      activeDay.value = { department, date, ids: [], loaded: false, loading: false, error: null, requestId: 0 }
+    }
+    const state = activeDay.value
+    const key = `${department}:${date}`
+    const previous = dayPromises.get(key)
+    if (forceReload) state.requestId += 1
+    if (state.loading && previous) return previous
+    if (state.loaded && !state.error && !forceReload) return true
+
+    state.loading = true
+    state.error = null
+    const request = (async () => {
+      if (previous) await previous
+      while (activeDay.value === state) {
+        const requestId = state.requestId
+        const writes = ticketWrites
+        const result = await loadDepartmentWork(department, date).then(
+          tickets => ({ tickets }),
+          (reason: unknown) => ({ reason }),
+        )
+        if (activeDay.value !== state) return false
+        if (requestId !== state.requestId || writes !== ticketWrites) continue
+        if ('reason' in result) {
+          state.error = result.reason instanceof Error ? result.reason.message : 'โหลดรายการงานไม่สำเร็จ'
+          return false
+        }
+        merge(result.tickets)
+        state.ids = result.tickets.map(ticket => ticket.id)
+        state.loaded = true
+        return true
+      }
+      return false
+    })().finally(() => {
+      state.loading = false
+      if (dayPromises.get(key) === request) dayPromises.delete(key)
+    })
+    dayPromises.set(key, request)
+    return request
+  }
+
+  function clearDay(): void {
+    activeDay.value = undefined
+  }
+
   function activateDepartment(department: Department): void {
     activeDepartment.value = department
     const state = departmentView(department)
@@ -173,6 +231,7 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
   async function startOrder(payload: JobTicketStartOrderPayload) {
     const result = await startJobTicketOrder(payload)
     if (result.kind === 'completed') {
+      ticketWrites += 1
       for (const advanced of result.advanced) {
         const ticket = rows.value.get(advanced.ticketId)
         if (ticket) {
@@ -188,6 +247,7 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
   async function completeOrder(payload: JobTicketCompleteOrderPayload) {
     const result = await completeJobTicketOrder(payload)
     if (result.kind === 'completed') {
+      ticketWrites += 1
       for (const completed of result.completed) {
         const ticket = rows.value.get(completed.ticketId)
         if (ticket) {
@@ -205,6 +265,7 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
   async function advanceTickets(payload: JobTicketAdvancePayload) {
     const result = await advanceJobTickets(payload)
     if (result.kind === 'completed') {
+      ticketWrites += 1
       for (const advanced of result.advanced) {
         const ticket = rows.value.get(advanced.ticketId)
         if (ticket) {
@@ -221,9 +282,11 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
   const stopInvalidationListener = onCacheInvalidated('/api/job-tickets', () => {
     for (const state of departments.values()) invalidate(state)
     if (activeDepartment.value) void loadDepartment(activeDepartment.value)
+    const day = activeDay.value
+    if (day && day.department === activeDepartment.value) void loadDay(day.department, day.date, true)
     for (const active of activeOrders.values()) void loadOrder(active.orderId, active.department).catch(() => {})
   })
   onScopeDispose(stopInvalidationListener)
 
-  return { rows, tickets, loading, error, truncated, loadGarment, loadDepartment, activateDepartment, releaseDepartment, orderTickets, orderView, loadOrder, retainOrder, startOrder, completeOrder, advanceTickets }
+  return { rows, tickets, loading, error, truncated, dayTickets, dayDate, dayLoading, dayError, loadDay, clearDay, loadGarment, loadDepartment, activateDepartment, releaseDepartment, orderTickets, orderView, loadOrder, retainOrder, startOrder, completeOrder, advanceTickets }
 })

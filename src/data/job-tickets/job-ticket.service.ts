@@ -71,8 +71,9 @@ export function advanceJobTickets(payload: JobTicketAdvancePayload): Promise<Job
   })
 }
 
-export async function loadDepartmentWork(department: JobTicketListQuery['department'] & string): Promise<JobTicketDto[]> {
-  jobTicketDepartmentWorkQuerySchema.parse({ department })
-  const tickets = await apiGet<z.infer<typeof jobTicketResponseSchema>[]>(`${ENDPOINT}/department-work?department=${encodeURIComponent(department)}`)
+export async function loadDepartmentWork(department: JobTicketListQuery['department'] & string, date?: string): Promise<JobTicketDto[]> {
+  jobTicketDepartmentWorkQuerySchema.parse({ department, date })
+  const dateQuery = date === undefined ? '' : `&date=${encodeURIComponent(date)}`
+  const tickets = await apiGet<z.infer<typeof jobTicketResponseSchema>[]>(`${ENDPOINT}/department-work?department=${encodeURIComponent(department)}${dateQuery}`)
   return tickets.map(ticket => ({ ...ticket, laundryItemId: normalizeGarmentTagId(ticket.laundryItemId) }))
 }

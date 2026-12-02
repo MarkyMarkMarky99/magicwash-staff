@@ -55,6 +55,8 @@ function harness() {
       get tickets() { return tickets.value },
       loadDepartment: async (...args: unknown[]) => { refreshes.push(args); return true },
       releaseDepartment: () => {},
+      clearDay: () => {},
+      loadDay: async () => true,
       advanceTickets: async (payload: unknown) => { requests.push(payload); return advance(payload) },
       completeOrder: async (payload: unknown) => { requests.push(payload); if (result instanceof Error) throw result; return await result },
     }),

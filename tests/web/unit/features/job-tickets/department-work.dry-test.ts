@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
-import { ADVANCE_BATCH_LIMIT, AUTO_SUBMIT_IDLE_MS, AUTO_SUBMIT_SCAN_COUNT, advanceSummary, autoSubmitDecision, completionPercentage, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, groupDepartmentOrders, mergeReturnedBatch, presentGunScan, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusForFilter, taskLabel, ticketSelectLabel, toggleTicketSelection } from '@/features/job-tickets/department-work'
+import { ADVANCE_BATCH_LIMIT, AUTO_SUBMIT_IDLE_MS, AUTO_SUBMIT_SCAN_COUNT, advanceSummary, autoSubmitDecision, completionPercentage, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, packedDate, presentGunScan, readDay, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusForFilter, stepDayMonth, taskLabel, ticketSelectLabel, toggleTicketSelection } from '@/features/job-tickets/department-work'
 import { presentScanPopup } from '@/features/job-tickets/scan-result'
 import { normalizeGarmentTagId } from '@/shared/utils/garment-tag-id'
 
@@ -220,5 +220,45 @@ for (const [filter, expectedIds] of [
   assert.equal(grouped.reduce((count, order) => count + order.tickets.length, 0), expectedIds.length)
   assert.equal(countDepartmentStatuses(productionTickets)[filter], expectedIds.length)
 }
+
+assert.equal(readDay('2026-12-02'), '2026-12-02')
+assert.equal(readDay(['2026-12-02', '2026-12-03']), '2026-12-02')
+assert.equal(readDay('2026-02-30'), null)
+assert.equal(readDay('2026-1-2'), null)
+assert.equal(readDay('Date(2026,11,2)'), null)
+assert.equal(readDay(''), null)
+assert.equal(readDay(undefined), null)
+assert.equal(stepDayMonth('2026-12-15', 1), '2027-01-01')
+assert.equal(stepDayMonth('2026-01-31', -1), '2025-12-01')
+assert.equal(stepDayMonth('2026-03-10', -1), '2026-02-01')
+assert.equal(stepDayMonth('2026-01-10', 1), '2026-02-01')
+
+function dayTicket(id: string, status: JobTicketDto['status'], fields: Partial<JobTicketDto>): JobTicketDto {
+  return { ...ticket(id, `order-${id}`, status), department: 'Packaging', ...fields }
+}
+const dayTickets = [
+  dayTicket('due', 'Pending', { dueDate: '2026-12-03' }),
+  dayTicket('started', 'In Progress', { dueDate: '2026-12-09', startedAt: '2026-12-02 09:30:00' }),
+  dayTicket('done', 'Completed', { dueDate: '2026-12-09', startedAt: '2026-12-01 09:00:00', completedAt: 'Date(2026,11,2,16,0,0)' }),
+  dayTicket('deleted', 'Pending', { dueDate: '2026-12-03', deletedAt: '2026-12-01 10:00:00' }),
+  dayTicket('cancelled', 'Cancelled', { dueDate: '2026-12-03' }),
+]
+assert.deepEqual(filterTicketsForDay(dayTickets, 'PENDING', '2026-12-02').map(row => row.id), ['due'])
+assert.deepEqual(filterTicketsForDay(dayTickets, 'IN PROGRESS', '2026-12-02').map(row => row.id), ['started'])
+assert.deepEqual(filterTicketsForDay(dayTickets, 'COMPLETED', '2026-12-02').map(row => row.id), ['done'])
+assert.deepEqual(filterTicketsForDay(dayTickets, 'ALL', '2026-12-02').map(row => row.id), ['due', 'started', 'done'])
+assert.deepEqual(filterTicketsForDay(dayTickets, 'ALL', '2026-12-01').map(row => row.id), ['done'])
+assert.deepEqual(countDayStatuses(dayTickets, '2026-12-02'), { ALL: 3, PENDING: 1, 'IN PROGRESS': 1, COMPLETED: 1 })
+assert.deepEqual(countDayStatuses(dayTickets, '2026-11-01'), { ALL: 0, PENDING: 0, 'IN PROGRESS': 0, COMPLETED: 0 })
+
+const mergedA = dayTicket('a', 'Pending', {})
+const mergedB = dayTicket('b', 'Pending', {})
+assert.deepEqual(mergeTicketsById([mergedA], [mergedA, mergedB, mergedB]), [mergedA, mergedB])
+assert.deepEqual(mergeTicketsById([mergedA], []), [mergedA])
+
+assert.equal(packedDate([]), null)
+assert.equal(packedDate([dayTicket('p1', 'Completed', { completedAt: '2026-12-01 10:00:00' }), dayTicket('p2', 'Pending', {})]), null)
+assert.equal(packedDate([dayTicket('p1', 'Completed', { completedAt: '2026-12-01 10:00:00' }), dayTicket('p2', 'Completed', { completedAt: 'Date(2026,11,2,8,0,0)' })]), '2026-12-02')
+assert.equal(packedDate([dayTicket('p1', 'Completed', { completedAt: null })]), null)
 
 console.log('department-work.dry-test: OK')

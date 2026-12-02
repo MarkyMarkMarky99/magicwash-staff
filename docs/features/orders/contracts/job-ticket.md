@@ -44,13 +44,19 @@ before task codes keep their id `XXX-<orderId>-<laundryItemId>`, which is never 
 
 ## `GET /api/job-tickets/department-work?department=X`
 
-Requires a valid JobTicket `department`; unknown query keys are ignored. One GViz query reads that
-department's JobTickets rows, with no pagination, limit, joins, or extra reads. The success envelope
-contains an array of the same camelCase ticket fields as the generic list. An order qualifies when
-any non-deleted ticket in that department is Pending or In Progress, or is Completed with a completion
-date on or after today in Bangkok. Every non-deleted, non-Cancelled ticket of qualifying orders is
-returned in query order, including older Completed tickets. Deleted rows and Cancelled rows cannot
-keep an order in flight.
+Requires a valid JobTicket `department`. Unknown query keys are ignored. One GViz query reads that
+department's JobTickets rows with no pagination, limit, joins, or extra reads. The success envelope
+contains an array of the same camelCase ticket fields as the generic list.
+
+Without a date, an order qualifies when any live ticket in that department is Pending or In
+Progress, or was Completed on or after today in Bangkok. The response includes all live,
+non-Cancelled tickets of qualifying orders in query order, including older Completed tickets.
+
+An optional `date=YYYY-MM-DD` must be a valid calendar date. With it, an order qualifies when a
+non-deleted, non-Cancelled ITEM ticket in the department matches the day. A ticket matches one day
+before its due date, on its start date once it has left Pending, or on its completion date.
+The endpoint returns all non-deleted, non-Cancelled tickets in that department for qualifying
+orders, in query order. Historical dates use the same selection rules.
 
 ## `GET /api/job-tickets/:id`
 

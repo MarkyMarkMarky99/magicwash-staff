@@ -3,7 +3,8 @@ import type { z } from 'zod'
 import { isDepartmentWorkTicket } from '@shared/job-tickets/department-work'
 import { jobTicketDepartmentSchema, jobTicketStatusSchema } from '@contracts/job-tickets/job-ticket-api.schema'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
-import { normalizeSheetDate } from '@/shared/utils/sheet-date'
+import { addSheetDateDays, getSheetDateCalendar, normalizeSheetDate } from '@/shared/utils/sheet-date'
+import { ticketMatchesDay } from '@shared/job-tickets/department-day'
 import { normalizeGarmentTagId } from '@/shared/utils/garment-tag-id'
 import type { JobTicketAdvanceResult } from '@/data/job-tickets/job-ticket.service'
 import { departmentLabels, presentScanPopup, type ScanDisplay, type ScanTone } from './scan-result'
@@ -155,6 +156,41 @@ export function readGrouper(value: unknown): Grouper {
 export function filterTickets(tickets: readonly JobTicketDto[], filter: StatusFilter, department?: Department): JobTicketDto[] {
   return tickets.filter(ticket => isDepartmentWorkTicket(ticket, department)
     && (filter === 'ALL' || ticket.status.toUpperCase() === filter))
+}
+
+export function readDay(value: unknown): string | null {
+  const raw = Array.isArray(value) ? value[0] : value
+  return typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) && getSheetDateCalendar(raw)?.iso === raw ? raw : null
+}
+
+export function stepDayMonth(date: string, direction: -1 | 1): string {
+  const target = addSheetDateDays(`${date.slice(0, 7)}-01`, direction < 0 ? -1 : 31)
+  return `${target.slice(0, 7)}-01`
+}
+
+export function mergeTicketsById(primary: readonly JobTicketDto[], extra: readonly JobTicketDto[]): JobTicketDto[] {
+  const seen = new Set(primary.map(ticket => ticket.id))
+  return [...primary, ...extra.filter(ticket => !seen.has(ticket.id) && seen.add(ticket.id))]
+}
+
+export function filterTicketsForDay(tickets: readonly JobTicketDto[], filter: StatusFilter, date: string): JobTicketDto[] {
+  return tickets.filter(ticket => ticketMatchesDay({
+    status: ticket.status,
+    dueDate: normalizeSheetDate(ticket.dueDate),
+    startedAt: normalizeSheetDate(ticket.startedAt),
+    completedAt: normalizeSheetDate(ticket.completedAt),
+    deletedAt: ticket.deletedAt,
+  }, filter, date))
+}
+
+export function countDayStatuses(tickets: readonly JobTicketDto[], date: string): Record<StatusFilter, number> {
+  return Object.fromEntries(statusFilters.map(filter => [filter, filterTicketsForDay(tickets, filter, date).length])) as Record<StatusFilter, number>
+}
+
+export function packedDate(tickets: readonly JobTicketDto[]): string | null {
+  if (!tickets.length || tickets.some(ticket => ticket.status !== 'Completed')) return null
+  const dates = tickets.map(ticket => normalizeSheetDate(ticket.completedAt)).filter((date): date is string => date !== null)
+  return dates.length ? dates.reduce((latest, date) => date > latest ? date : latest) : null
 }
 
 export function countDepartmentStatuses(tickets: readonly JobTicketDto[]): Record<StatusFilter, number> {

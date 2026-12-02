@@ -193,7 +193,7 @@ const departmentCode = transpileModule(departmentScript, { compilerOptions: { ta
 const departmentWork = await import('@/features/job-tickets/department-work')
 const departmentRoute = reactive({ params: { department: 'logistics' }, query: { status: 'PENDING', group: 'item', scan: '1' } })
 const destinations: any[] = []
-const ticketStore = { tickets: local.page.tickets.value, loading: false, error: null, loadDepartment: async () => {}, activateDepartment: () => {}, releaseDepartment: () => {} }
+const ticketStore = { tickets: local.page.tickets.value, loading: false, error: null, loadDepartment: async () => {}, activateDepartment: () => {}, releaseDepartment: () => {}, clearDay: () => {}, loadDay: async () => true }
 const departmentDependencies = { ...departmentWork, computed, ref, watch,
   useScannerGunInput: () => {}, useScanNotice,
   useAuthStore: () => ({ isAdmin: false }),

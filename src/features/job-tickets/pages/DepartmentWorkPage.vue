@@ -11,6 +11,7 @@ import StickerFab from '@/shared/components/StickerFab.vue'
 import CloseButton from '@/shared/components/CloseButton.vue'
 import AdvanceConfirmDialog from '../components/AdvanceConfirmDialog.vue'
 import CompletionRing from '@/shared/components/CompletionRing.vue'
+import DateTabs from '@/shared/components/DateTabs.vue'
 import ScanNotice from '../components/ScanNotice.vue'
 import ScanResultCard from '../components/ScanResultCard.vue'
 import TicketStatusIcon, { type TicketTapState } from '../components/TicketStatusIcon.vue'
@@ -24,8 +25,8 @@ import { useCustomerStore } from '@/data/customers/customer.store'
 import { currentActor } from '@/shared/config/actor'
 import { ApiError } from '@/shared/api/api-client'
 import { feedback, primeFeedbackAudio } from '@/shared/utils/scan-feedback'
-import { formatSheetDate } from '@/shared/utils/sheet-date'
-import { ADVANCE_BATCH_LIMIT, AUTO_SUBMIT_IDLE_MS, advanceSummary, autoSubmitDecision, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, groupDepartmentOrders, mergeReturnedBatch, presentGunScan, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, taskLabel, ticketSelectLabel, toggleTicketSelection } from '../department-work'
+import { formatSheetDate, getSheetDateCalendar, todaySheetDate } from '@/shared/utils/sheet-date'
+import { ADVANCE_BATCH_LIMIT, AUTO_SUBMIT_IDLE_MS, advanceSummary, autoSubmitDecision, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, packedDate, presentGunScan, readDay, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, stepDayMonth, taskLabel, ticketSelectLabel, toggleTicketSelection } from '../department-work'
 import type { AdvanceStatus, Department, Grouper, OrderInfo, ScanQueueEntry, TicketStatus } from '../department-work'
 import { presentStartOrderResult, type ScanDisplay } from '../scan-result'
 import { useScanNotice } from '../composables/useScanNotice'
@@ -42,8 +43,10 @@ const department = computed(() => readDepartment(route.params.department))
 const activeFilter = computed(() => readStatusFilter(route.query.status))
 const isLogistics = computed(() => department.value?.code === 'Logistics')
 const showCompleteOrder = computed(() => authStore.isAdmin && activeFilter.value === 'IN PROGRESS')
-const showStartOrder = computed(() => !isLogistics.value && (activeFilter.value === 'ALL' || activeFilter.value === 'PENDING'))
 const isPackaging = computed(() => department.value?.code === 'Packaging')
+const dayDate = computed(() => isPackaging.value ? readDay(route.query.date) : null)
+const dayCalendar = computed(() => getSheetDateCalendar(dayDate.value))
+const showStartOrder = computed(() => !isLogistics.value && (dayDate.value ? activeFilter.value === 'PENDING' : activeFilter.value === 'ALL' || activeFilter.value === 'PENDING'))
 const fromStatus = computed(() => isLogistics.value ? null : statusForFilter(activeFilter.value))
 const grouper = computed(() => isLogistics.value ? 'order' : readGrouper(route.query.group))
 const scannerOpen = computed(() => department.value !== null && fromStatus.value !== null && route.query.scan === '1')
@@ -78,8 +81,12 @@ useScannerGunInput(value => handleScan(value, 'gun'), () => pageActive.value && 
   && confirmIntent.value === null && completeOrderId.value === null)
 
 const filterLabels = { ALL: 'All', PENDING: 'Pending', 'IN PROGRESS': 'In Progress', COMPLETED: 'Completed' } as const
-const departmentTickets = computed(() => filterTickets(ticketStore.tickets, 'ALL', department.value?.code))
-const counts = computed(() => countDepartmentStatuses(departmentTickets.value))
+const dayRows = computed(() => dayDate.value && ticketStore.dayDate === dayDate.value ? ticketStore.dayTickets : [])
+const departmentTickets = computed(() => filterTickets(dayDate.value ? mergeTicketsById(ticketStore.tickets, dayRows.value) : ticketStore.tickets, 'ALL', department.value?.code))
+const dayPending = computed(() => !!dayDate.value && (ticketStore.dayDate !== dayDate.value || ticketStore.dayLoading))
+const listLoading = computed(() => ticketStore.loading || dayPending.value)
+const listError = computed(() => ticketStore.error ?? (dayDate.value && ticketStore.dayDate === dayDate.value ? ticketStore.dayError : null))
+const counts = computed(() => dayDate.value ? countDayStatuses(departmentTickets.value, dayDate.value) : countDepartmentStatuses(departmentTickets.value))
 const tabs = computed(() => statusFilters.map(key => ({ key, label: filterLabels[key], count: counts.value[key] })))
 
 const orderInfo = computed(() => {
@@ -97,7 +104,7 @@ const orderInfo = computed(() => {
   }
   return info
 })
-const baseTickets = computed(() => sortDepartmentTickets(filterTickets(departmentTickets.value, activeFilter.value, department.value?.code), orderInfo.value))
+const baseTickets = computed(() => sortDepartmentTickets(dayDate.value ? filterTicketsForDay(departmentTickets.value, activeFilter.value, dayDate.value) : filterTickets(departmentTickets.value, activeFilter.value, department.value?.code), orderInfo.value))
 const scanOrder = computed(() => scannedTicketIds.value.filter(id => selectedTicketIds.value.has(id)))
 const visibleTickets = computed(() => sortScannedFirst(baseTickets.value, scanOrder.value))
 const visibleOrders = computed(() => sortOrdersByScan(groupDepartmentOrders(baseTickets.value, orderInfo.value), scanOrder.value))
@@ -105,11 +112,17 @@ const allOrders = computed(() => new Map(groupDepartmentOrders(departmentTickets
 const completeOrderJobs = computed(() => (allOrders.value.get(completeOrderId.value ?? '')?.tickets ?? [])
   .filter(ticket => ticket.status === 'Pending' || ticket.status === 'In Progress'))
 
+function syncDay(forceReload: boolean): Promise<boolean> | undefined {
+  const code = department.value?.code
+  if (code && dayDate.value) return pageActive.value ? ticketStore.loadDay(code, dayDate.value, forceReload) : undefined
+  ticketStore.clearDay()
+}
+
 async function reload(forceReload = true): Promise<void> {
   const code = department.value?.code
   if (code && pageActive.value) {
     loadedDepartment = code
-    await ticketStore.loadDepartment(code, forceReload)
+    await Promise.all([ticketStore.loadDepartment(code, forceReload), syncDay(forceReload)])
   }
 }
 
@@ -121,6 +134,22 @@ watch(() => department.value?.code, code => {
   clearTapStates()
   if (code) void reload(false)
 }, { immediate: true })
+
+watch(dayDate, () => { if (department.value) void syncDay(false) })
+
+function packedText(orderId: string): string {
+  const date = dayDate.value ? packedDate(allOrders.value.get(orderId)?.tickets ?? []) : null
+  return date ? `Packed ${formatSheetDate(date)}` : ''
+}
+
+function changeDay(value: string | null): void {
+  expandedOrderId.value = null
+  completeOrderId.value = null
+  const query: LocationQueryRaw = { ...route.query }
+  if (value) query.date = value
+  else delete query.date
+  void router.replace({ query })
+}
 
 function changeFilter(value: string): void {
   if (!statusFilters.includes(value as typeof statusFilters[number])) return
@@ -242,7 +271,7 @@ function scheduleAutoSubmit(): void {
   }
 }
 
-watch([() => department.value?.code, fromStatus, () => ticketStore.loading, () => ticketStore.error, pageActive], ([code, status, loading, error, active], previous) => {
+watch([() => department.value?.code, fromStatus, listLoading, listError, pageActive], ([code, status, loading, error, active], previous) => {
   if (!active) return
   const key = code && status ? queueKey(code, status) : ''
   if (key === restoredQueueKey) {
@@ -489,11 +518,16 @@ onBeforeRouteUpdate(to => {
     || readStatusFilter(to.query.status) !== activeFilter.value)) return false
 })
 
+let firstActivation = true
 onActivated(() => {
   pageActive.value = true
   const code = department.value?.code
   if (code && code !== loadedDepartment) void reload(false)
-  else if (code) ticketStore.activateDepartment(code)
+  else if (code) {
+    ticketStore.activateDepartment(code)
+    if (!firstActivation) void syncDay(true)
+  }
+  firstActivation = false
 })
 onDeactivated(() => {
   pageActive.value = false
@@ -507,6 +541,7 @@ onBeforeUnmount(() => {
   pageActive.value = false
   clearTimeout(idleTimer)
   ticketStore.releaseDepartment()
+  ticketStore.clearDay()
   dismissPageNotice()
   clearTapStates()
 })
@@ -524,6 +559,9 @@ onBeforeRouteLeave(to => {
 <template>
   <ListPageLayout>
     <template v-if="department" #filters>
+      <div v-if="dayDate && dayCalendar" class="bg-primary text-on-primary">
+        <DateTabs :year="dayCalendar.year" :month="dayCalendar.month - 1" :selected-date="dayDate" @date-select="changeDay" @prev-month="changeDay(stepDayMonth(dayDate, -1))" @next-month="changeDay(stepDayMonth(dayDate, 1))" />
+      </div>
       <GenericTabs :tabs="tabs" :active-key="activeFilter" @select="changeFilter" />
     </template>
 
@@ -536,9 +574,9 @@ onBeforeRouteLeave(to => {
       :title="department.label" icon="assignment"
       :count="grouper === 'order' ? visibleOrders.length : visibleTickets.length"
       :count-label="grouper === 'order' ? 'orders' : 'items'"
-      :loading="ticketStore.loading" :error="ticketStore.error"
-      :empty="!ticketStore.loading && !ticketStore.error && visibleTickets.length === 0"
-      empty-text="No jobs with this status" :skeleton-rows="5"
+      :loading="listLoading" :error="listError"
+      :empty="!listLoading && !listError && visibleTickets.length === 0"
+      :empty-text="dayDate ? 'No jobs on this day' : 'No jobs with this status'" :skeleton-rows="5"
     >
       <template v-if="!isLogistics" #actions>
         <span v-if="fromStatus && (pendingQueue.length || sending)" role="status" class="font-label text-xs text-on-surface-variant">{{ queueStatus }}</span>
@@ -546,10 +584,13 @@ onBeforeRouteLeave(to => {
           <button type="button" class="flex items-center gap-1 rounded-full px-2 py-1 focus-visible:outline-2 focus-visible:outline-lime" :class="grouper === 'item' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'" :aria-pressed="grouper === 'item'" aria-label="By item" @click="changeGrouper('item')"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">grid_view</span></button>
           <button type="button" class="flex items-center gap-1 rounded-full px-2 py-1 focus-visible:outline-2 focus-visible:outline-lime" :class="grouper === 'order' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'" :aria-pressed="grouper === 'order'" aria-label="By order" @click="changeGrouper('order')"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">view_agenda</span></button>
         </div>
+        <div v-if="isPackaging" class="flex rounded-full bg-surface-container p-0.5 font-label text-[10px]">
+          <button type="button" class="flex items-center gap-1 rounded-full px-2 py-1 focus-visible:outline-2 focus-visible:outline-lime" :class="dayDate ? 'bg-primary text-on-primary' : 'text-on-surface-variant'" :aria-pressed="!!dayDate" aria-label="By day" @click="changeDay(dayDate ? null : todaySheetDate())"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">calendar_month</span></button>
+        </div>
       </template>
       <template #error>
         <div class="px-4 py-6 text-center">
-          <p role="alert" class="text-sm text-error">{{ ticketStore.error }}</p>
+          <p role="alert" class="text-sm text-error">{{ listError }}</p>
           <button type="button" class="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime" @click="reload()">Try again</button>
         </div>
       </template>
@@ -577,6 +618,7 @@ onBeforeRouteLeave(to => {
               <span class="min-w-0">
                 <strong class="block truncate font-headline text-sm text-primary">{{ order.customerName }}</strong>
                 <span class="block truncate font-label text-xs text-on-surface-variant">{{ order.orderId }} · Due {{ formatSheetDate(order.dueDate) }}</span>
+                <span v-if="packedText(order.orderId)" class="block truncate font-label text-xs text-on-surface-variant">{{ packedText(order.orderId) }}</span>
               </span>
             </span>
             <span class="mt-4 grid grid-cols-[164px_minmax(0,1fr)] items-center gap-4">
@@ -606,7 +648,7 @@ onBeforeRouteLeave(to => {
     <ListContainer v-else title="Department not found" icon="error" count-label="orders" empty empty-text="Unknown department" />
 
     <CloseButton v-if="selectedTicketIds.size && fromStatus" class="absolute bottom-[max(2.25rem,env(safe-area-inset-bottom)+1rem)] right-28 z-10 bg-surface" label="Clear selection" @click="clearSelection" />
-    <StickerFab v-if="department && fromStatus" class="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-10" :label="selectedTicketIds.size ? `${fromStatus === 'Pending' ? 'Start' : 'Complete'} ${selectedTicketIds.size}` : 'Scan'" :aria-label="selectedTicketIds.size ? 'Review selected jobs' : 'Scan tag'" :disabled="ticketStore.loading || !!ticketStore.error" @click="selectedTicketIds.size ? confirmIntent = 'action' : openScanner()">
+    <StickerFab v-if="department && fromStatus" class="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-10" :label="selectedTicketIds.size ? `${fromStatus === 'Pending' ? 'Start' : 'Complete'} ${selectedTicketIds.size}` : 'Scan'" :aria-label="selectedTicketIds.size ? 'Review selected jobs' : 'Scan tag'" :disabled="listLoading || !!listError" @click="selectedTicketIds.size ? confirmIntent = 'action' : openScanner()">
       <span class="material-symbols-outlined" style="font-size: 36px; font-variation-settings: 'wght' 600" aria-hidden="true">{{ selectedTicketIds.size ? 'check' : 'qr_code_scanner' }}</span>
     </StickerFab>
 

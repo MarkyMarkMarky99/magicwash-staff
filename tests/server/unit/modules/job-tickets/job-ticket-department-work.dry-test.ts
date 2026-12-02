@@ -71,4 +71,38 @@ const bangkokService = new JobTicketDepartmentWorkService({
   now: () => new Date('2026-10-16T18:00:00Z'),
 })
 assert.deepEqual(await bangkokService.list({ department: 'Washing' }), [], 'today uses the Bangkok day')
+const packDay = { ...pending, id: 'pack-day', scope: 'ITEM' as const, due_date: 'Date(2026,9,18)' }
+const historical = { ...older, id: 'historical', order_id: 'history', scope: 'ITEM' as const, completed_at: 'Date(2026,9,17,23,0,0)' }
+const started = { ...packDay, id: 'started', order_id: 'started', status: 'In Progress' as const, due_date: null, started_at: 'Date(2026,9,17,1,0,0)' }
+const dayRows: Array<Partial<JobTicketDbRow>> = [
+  { ...older, id: 'sibling', scope: 'ORDER' },
+  packDay,
+  historical,
+  started,
+  { ...packDay, id: 'future', order_id: 'future', due_date: 'Date(2026,9,19)', started_at: 'Date(2026,9,17,1,0,0)' },
+  { ...packDay, id: 'order-only', order_id: 'order-only', scope: 'ORDER' },
+  { ...packDay, id: 'deleted', order_id: 'deleted', deleted_at: 'Date(2026,9,17,10,0,0)' },
+  { ...packDay, id: 'cancelled', status: 'Cancelled' },
+  { ...packDay, id: 'cancelled-alone', order_id: 'cancelled', status: 'Cancelled' },
+]
+let dayReads = 0
+const dayService = new JobTicketDepartmentWorkService({
+  repository: () => ({
+    queryBuilder: () => GVizQueryBuilder.fromColumns(columns),
+    readRaw: async query => {
+      dayReads += 1
+      assert.equal(query, `select * where ${columns.department} = 'Packaging'`)
+      return dayRows
+    },
+  }),
+  now: () => new Date('2026-12-02T00:00:00Z'),
+})
+for (const date of ['2026-02-29', '2026-10-32', '2026-10-7']) {
+  await assert.rejects(dayService.list({ department: 'Packaging', date }), { status: 422 })
+}
+assert.equal(dayReads, 0)
+assert.deepEqual((await dayService.list({ department: 'Packaging', date: today })).map(row => row.id),
+  ['sibling', 'pack-day', 'historical', 'started'])
+assert.equal(dayReads, 1)
+
 console.log('job-ticket-department-work.dry-test: OK (selection, 74-ticket regression, one query, projection, validation, Bangkok date)')

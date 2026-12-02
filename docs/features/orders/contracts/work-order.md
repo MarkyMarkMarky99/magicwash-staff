@@ -79,13 +79,19 @@ with the appointment request actor. Failures are logged and leave the appointmen
 Request
 - `status` — `PENDING` | `RECEIVED` | `SUBMITTED` | `APPROVED` | `COMPLETED` | `CANCELLED`, optional
 - `receivedDate` — `YYYY-MM-DD` string, optional
-- `dueDate` — `YYYY-MM-DD` string, optional
+- `dueDate` — valid `YYYY-MM-DD` calendar date, optional
 - `quantity` — nonnegative number or `null`, optional; this is `OrderForm.quantity`, not per-line `OrderItemForms.quantity`
 - `updatedBy` — nonempty string, required
 
 At least one of the four mutable fields must be present. No other order field is updatable.
 The date columns are strings in the OrderForm DB contract. Any valid status value is accepted
 without transition guards. The repository stamps `updated_at`; order-item rows remain append only.
+
+When the due date changes, the service first confirms the order exists and then updates the due
+date and actor on its non-deleted, non-Cancelled job tickets in one batch. It saves the order header
+only after that batch succeeds. If the ticket write fails, the API returns an error and the header
+is untouched. If the header write fails after the ticket write, the same edit can be retried.
+Successful edits invalidate the JobTickets cache in the web app.
 
 The response is the updated work-order list/header shape plus:
 

@@ -13,7 +13,10 @@ export const jobTicketDepartmentSchema = z.enum([
 ])
 export const jobTicketStatusSchema = z.enum(['Pending', 'In Progress', 'Completed', 'Cancelled'])
 
-export const jobTicketDepartmentWorkQuerySchema = z.object({ department: jobTicketDepartmentSchema })
+export const jobTicketDepartmentWorkQuerySchema = z.object({
+  department: jobTicketDepartmentSchema,
+  date: z.string().date().optional(),
+})
 
 export const jobTicketListQuerySchema = z.object({
   keyword: z.string().default(''),

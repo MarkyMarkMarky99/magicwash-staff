@@ -26,6 +26,18 @@ The `status` query selects ALL, PENDING, IN PROGRESS, or COMPLETED. Tab counts a
 
 On the four garment department pages, the item/order grouping buttons are icon-only at every screen width. Their accessible names remain `By item` and `By order`.
 
+## Packaging by day
+
+Only the Packaging page has a by-day mode. `?date=YYYY-MM-DD` with a real calendar date turns it on; a missing or invalid value, or any other department, shows the normal list, which behaves exactly as described elsewhere on this page and never reads the day's rows. A calendar icon button sits beside the item/order buttons in the list header (accessible name `By day`, pressed while the mode is on). Turning it on sets `date` to today in Bangkok; turning it off removes it. Both replace the URL entry and keep the other query keys, so changing the status tab or grouping keeps the date, while changing department drops it.
+
+In by-day mode the shared `DateTabs` strip sits in a primary-coloured band above the status tabs. Picking a day sets `date`; the month arrows go to the first day of the previous or next month, as on the order list page. The listed garments and the tab counts follow the shared matcher `ticketMatchesDay` (`shared/job-tickets/department-day.ts`) on dates normalized with `normalizeSheetDate`: Pending lists garments whose pack day (due date minus one day) is the selected day, In Progress those started that day, Completed those completed that day, and All the union of the three, each ticket once. The empty state reads “No jobs on this day”.
+
+The page works on candidates: the department list joined with the loaded day's rows by ticket ID, filtered to scope ITEM like the normal list. Only the listed garments and tab counts use the day filter. Order cards, completion rings, status counts, the whole-order Start and Complete scope, scan matching, queue restoration and the uncertain-batch check all use the candidates, so scanning a garment from another day still works and the scan queue survives date changes. The queue key stays department plus status. Rows of a day other than the URL date are ignored.
+
+The day loads with `loadDay` when the date changes, when the page is reactivated (including Back from the bag page), on retry and on pull-to-refresh, which also reloads the department list. It is cleared on leaving by-day mode, changing department, or closing the page. The list shows the loading state while the department list or the day is loading, and the error state when either fails, so a failed day never looks empty. Queue restoration waits for both and a date change never resets the queue.
+
+The whole-order Start button shows only on the Pending tab in by-day mode, and is hidden on All. Admin Complete is unchanged. When every candidate ticket of an order is Completed, its card shows `Packed <date>` on its own line under the due date, using the latest completion date.
+
 Order due dates and customer IDs come directly from the loaded tickets. Names come from the preloaded customer list, falling back to customer ID. The department page does not fetch work-order details.
 
 In the four garment departments, the Pending tab selects jobs to move to In Progress, and the In Progress tab selects jobs to complete. Tapping an eligible image toggles its selection and marks it with a lime ring and check badge. The action button shows the selected count and opens the confirmation dialog. Confirm sends the pending scans and manual selections immediately, in batches of up to 200 jobs. All and Completed tabs omit the scanner and selection controls.

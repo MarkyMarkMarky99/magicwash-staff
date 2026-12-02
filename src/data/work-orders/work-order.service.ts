@@ -40,6 +40,7 @@ export async function updateWorkOrder(orderId: string, payload: WorkOrderUpdateP
   )
   invalidate('/api/work-orders')
   invalidate('/api/order-reports')
+  invalidate('/api/job-tickets')
   return result
 }
 

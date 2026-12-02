@@ -6,7 +6,7 @@ import {
 import {
   workOrderApiContract,
 } from '../../../contracts/work-orders/work-order-api.schema.js'
-import { normalizeSheetTimestamp } from '../../../shared/utils/bangkok-datetime.js'
+import { normalizeSheetDate, normalizeSheetTimestamp } from '../../../shared/utils/bangkok-datetime.js'
 import { containsKeyword, matchesCustomerKeyword, normalizeSearchKeyword } from '../../../shared/utils/customer-search.js'
 import { getCustomersRepository } from '../../sheets/Customers/Customers.repository.js'
 import { customersRowSchema } from '../../sheets/Customers/Customers.db-contract.js'
@@ -315,8 +315,11 @@ export class WorkOrderService extends BaseCrudService<
   }
 
   override async update(id: string, payload: unknown, options?: WorkOrderUpdateOptions): Promise<WorkOrderUpdateResponse> {
-    const updatedOrder = await super.update(id, payload)
+    if (id.trim() === '') throw ApiError.badRequest('id is required')
     const request = parseOrThrow(workOrderApiContract.request.update, payload)
+    const updatedOrder = request.dueDate === undefined
+      ? await super.update(id, request)
+      : await this.updateWithDueDate(id, { ...request, dueDate: parseOrThrow(z.string().date(), request.dueDate) })
     const emptyProvisioning = {
       ticketsCreated: 0,
       scoreFailed: 0,
@@ -418,6 +421,24 @@ export class WorkOrderService extends BaseCrudService<
       workTransactions: { batchAppend: rows => this.workTransactionRepository().batchAppend(rows) },
     })
     return { ...updatedOrder, ticketProvisioning }
+  }
+
+  private async updateWithDueDate(id: string, request: WorkOrderUpdate & { dueDate: string }): Promise<WorkOrderListResponse> {
+    const order = await super.getById(id)
+    const orderId = id.trim()
+    if (normalizeSheetDate(order.dueDate) !== request.dueDate) {
+      const repository = this.jobTicketCompletionRepository()
+      const rows = await repository.read({ where: { order_id: orderId } })
+      const updates = rows
+        .filter(row => !row.deleted_at && row.status !== 'Cancelled')
+        .flatMap(row => typeof row.id === 'string' && row.id !== '' ? [{
+          keyValue: row.id,
+          patch: { due_date: request.dueDate, updated_by: request.updatedBy },
+        }] : [])
+      if (updates.length > 0) await repository.updateMany(updates)
+    }
+
+    return super.update(id, request)
   }
 }
 
