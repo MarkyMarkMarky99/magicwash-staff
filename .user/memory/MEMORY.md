@@ -2,6 +2,7 @@
 - Branch: `main`; `main` customer-package invoice deployment still needs verification.
 
 ## Branches in flight
+- **`feature/packaging-by-day`** — pre-rebase local copy, shipped to main; delete once the local checkout moves to `origin/main`.
 - **`feat/live-order-helper`** — stale read-only helper awaiting revival and live parity checks; see `.user/memory/feat-live-order-helper.md`.
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
@@ -38,7 +39,6 @@
   - Bag tag Count field + employee name shipped 2026-10-30 unverified: phone-check the weight prompt, real-print a tag.
   - Print server must run C:\MagicwashInvoice `8e41fa4`+ (Block A tag, `MWB-` barcode, employeeName); restarted 2026-10-30.
   - Next perf items (1, 3, 5–7) in `.user/memory/perf-research-2026-10-09.md`.
-  - Admin "Complete all" (In Progress tab) closes an order's open jobs with no gating and no score.
   - No backfill: bags weighed before 2026-10-08 have no LOG-BAG ticket, so those orders never reach the Logistics list.
   - Watch: legacy OrderImages `DELIVERY` (2) and `PICKUP` (271) rows; tracking proof may pick a legacy DELIVERY row.
 - **Orders report (`/reports/orders`)**
@@ -72,13 +72,13 @@
   - AfterPhoto (AFT) uploads still write catalog ids into `AfterPhoto.item_id`.
   - Department scan must pick the open order's ticket before permanent tags recur across orders.
   - Watch the first prod Start/Complete (advance reads JobTickets once via `readRaw`).
-  - Barcode-gun scanning, scan sounds, gun-scan photo popup and scan-to-top: not yet used with a gun on prod.
   - Scan FAB sits below the screen edge on some phones; cause unknown, awaiting the user's device/browser details.
   - Overlapping order Start notices share one page-notice slot; the later replaces the earlier.
   - `AdvanceConfirmDialog` raises `#overlay-root` z-index while open; replace once a shared confirm dialog exists.
   - Decide the order status sequence before any swipe-to-advance work.
   - One unfiltered GViz read per department (Washing ~1 s); revisit when department history grows.
-  - Work-order create/update do not invalidate `/api/job-tickets`; a newly approved order needs a pull-to-refresh on department pages.
+  - Work-order create does not invalidate `/api/job-tickets`; a newly approved order needs a pull-to-refresh on department pages.
+  - Packaging by-day, unified scan queue and due-date sync: owner to test on prod (first live due-date edit, gun scan, phone).
   - PackageListPage has no pull-to-refresh: its store has no awaitable force reload.
   - Browser-verify the ring head following the arc when a ticket status changes (tap or Start).
   - Ticket `due_date` goes stale when an order's due date is edited; order update does not rewrite existing tickets.
