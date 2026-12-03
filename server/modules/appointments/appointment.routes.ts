@@ -1,4 +1,4 @@
-import { appointmentApiContract } from '../../../contracts/appointments/appointment-api.schema.js'
+import { appointmentApiContract, requestedDeliveryOrderIds } from '../../../contracts/appointments/appointment-api.schema.js'
 import { bangkokToday, normalizeSheetDate, normalizeSheetTimestamp } from '../../../shared/utils/bangkok-datetime.js'
 import { ApiError } from '../../shared/http/api-error.js'
 import { ApiHandler } from '../../shared/http/api-handler.js'
@@ -33,17 +33,22 @@ export function createAppointmentRoutes(service: AppointmentService, now: () => 
       GET: (req) => routes.item!.handleRequest(req),
       PATCH: async (req) => {
         if (req.staff?.staffId.trim().toUpperCase() === 'AI' || req.staff?.onBehalfOf) {
+          const id = req.params.id
+          if (id === undefined) throw ApiError.notFound('Resource id is required')
           const data = parseOrThrow(appointmentApiContract.request.update, bodyWithSessionActor(req, 'updatedBy'))
-          if (data.status !== 'CANCELLED' && data.appointmentDate !== undefined) {
-            const existing = await service.getById(req.params.id)
-            if (data.appointmentDate !== normalizeSheetDate(existing.appointmentDate)) {
-              const date = validateDateWindow(data.appointmentDate, now(), 1, 14)
+          const editsLinks = requestedDeliveryOrderIds(data) !== undefined
+          const newDate = data.status === 'CANCELLED' ? undefined : data.appointmentDate
+          if (editsLinks || newDate !== undefined) {
+            const existing = await service.getById(id)
+            if (editsLinks && ['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(existing.status)) {
+              throw ApiError.badRequest('Cannot edit delivery order links on a completed, cancelled, or no-show appointment')
+            }
+            if (newDate !== undefined && newDate !== normalizeSheetDate(existing.appointmentDate)) {
+              const date = validateDateWindow(newDate, now(), 1, 14)
               if (date.getUTCDay() === 2) throw ApiError.validation('AI cannot move appointments to Tuesday: the shop is closed (Asia/Bangkok)')
             }
           }
-          if (req.staff?.onBehalfOf) {
-            return ok(await service.update(req.params.id!, data, { reportCascadeFailure: true }))
-          }
+          return ok(await service.update(id, data, { reportCascadeFailure: true }))
         }
         return routes.item!.handleRequest(req)
       },

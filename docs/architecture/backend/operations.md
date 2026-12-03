@@ -115,9 +115,10 @@ StaffId AI and for secretary requests, create accepts Bangkok today through toda
 requires today's slot start to be strictly later than the current Bangkok minute. PATCH changing
 the stored date accepts tomorrow through today+14 inclusive, excluding Tuesdays (shop closed). Unchanged dates
 (compared after sheet-date normalization), cancellations (`status: CANCELLED`), and PATCHes without
-a date have no date policy. Other staff retain existing behavior. Policy failures return 422 with
-a readable message and applicable date bounds before any write. AI date-changing PATCH adds one
-appointment read for comparison; it is not atomic with the existing service read/write.
+a date have no date policy. Other staff retain existing behavior. Date policy failures return 422 with a readable message and applicable date bounds before
+any write. See [Delivery order links](../../features/appointments/delivery-orders.md) for the link
+contract. AI and secretary link edits return 400 for an appointment already marked
+COMPLETED, CANCELLED, or NO_SHOW. These checks use a separate appointment read.
 
 `POST /api/laundry-items/register` accepts `{ customerId, garments: [{ tag, imageUrl, itemId }] }`
 with at least one unique tag and a nullable itemId. The session supplies `createdBy` and the
@@ -200,7 +201,8 @@ or null. Packaging Confirm writes WEIGHT or PACK rows; BAG rows without a bag ti
 success envelope, without pagination. The customer route returns `{ customer, orders,
 invoices, appointments, packages }` or 404 for a missing customer. Customer and appointment
 projections preserve React GViz scalar/date formats; appointments include every matching
-row. Packages port CustomerPackageViewBuild.js, including transaction JSON, running credits,
+row. The portal returns a scalar delivery order ID for a single link and null for zero or multiple links.
+Packages port CustomerPackageViewBuild.js, including transaction JSON, running credits,
 and status computed at request time. The gateway supports an explicitly registered nested
 item path for this route. Other three-segment portal paths return 404.
 
@@ -396,13 +398,15 @@ the fields listed for that operation. The server adds the audit actor.
 | POST `attendance/day-off` | Either role, with exactly `{ workDate }`; books `DAY_OFF` for `onBehalfOf.staffId`, with the assistant StaffId in `created_by`. |
 | POST `job-tickets/complete-order` or `job-tickets/reopen` | Admin or staff assigned to the requested department. Both take `orderId` and `department`. Reopen also requires `reason` and `ticketIds`. |
 | POST `job-tickets/complete-orders` | Admin or staff assigned to the requested department. Takes `department` and `orderIds` with 1 to 200 unique order IDs. |
-| POST `appointments` | Admin. Required fields are `customerId`, `customerName`, `customerCode`, `phone`, `address`, `location`, `appointmentType`, `appointmentDate`, and `timeSlot`. Optional fields are `notes`, `vehicle`, `pickupOrderId`, and `deliveryOrderId`. |
-| PATCH `appointments/:id` | Admin can reschedule with `appointmentDate`, `timeSlot`, and `status` set to `PENDING`, or cancel with `status` set to `CANCELLED`. Either owner role can complete with `status` set to `COMPLETED`. |
+| POST `appointments` | Admin. Required fields are `customerId`, `customerName`, `customerCode`, `phone`, `address`, `location`, `appointmentType`, `appointmentDate`, and `timeSlot`. Optional fields are `notes`, `vehicle`, `pickupOrderId`, `deliveryOrderId`, and `deliveryOrderIds`. |
+| PATCH `appointments/:id` | Admin can reschedule with `appointmentDate`, `timeSlot`, and `status` set to `PENDING`, cancel with `status` set to `CANCELLED`, or replace links with only a `deliveryOrderIds` array. Either owner role can complete with `status` set to `COMPLETED`. |
 | PATCH `work-orders/:id` | Either owner role, with only `status` set to `COMPLETED`. |
 
-Secretary appointment completion can cascade to the appointment's existing delivery order.
-A failure to confirm a downstream order or ticket update after the primary write returns a
-partial-failure error identifying the affected records. Secretary ticket close awards no score.
+Appointment completion cascades to the stored delivery orders. Ordinary web requests
+log downstream failures and return the appointment. AI and secretary requests return 500
+after a downstream failure, with `appointmentId` and `failedOrderIds` in the error details.
+The details also include `orderId` for a single linked order. Sending COMPLETED again
+retries the cascade. Secretary ticket close awards no score.
 A reopen VOID records the secretary as creator and credits the original EARN subject.
 
 Secretary day-off booking uses the same rules as self-booking: tomorrow through today+14 inclusive

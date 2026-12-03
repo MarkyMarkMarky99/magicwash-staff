@@ -47,7 +47,7 @@ const appointmentCreateFields = [
   'customerId', 'customerName', 'customerCode', 'phone', 'address', 'location',
   'appointmentType', 'appointmentDate', 'timeSlot',
 ]
-const appointmentOptionalFields = ['notes', 'vehicle', 'pickupOrderId', 'deliveryOrderId']
+const appointmentOptionalFields = ['notes', 'vehicle', 'pickupOrderId', 'deliveryOrderId', 'deliveryOrderIds']
 
 function hasExactFields(body: object, required: readonly string[], optional: readonly string[] = []): boolean {
   return required.every(field => Object.hasOwn(body, field))
@@ -101,10 +101,11 @@ export function authorizeSecretary(req: ApiHandlerRequest, segments: string[], o
     && hasExactFields(body, ['workDate'])) return
 
   if (req.method === 'PATCH' && id !== undefined) {
-    const { status } = body as { status?: unknown }
+    const { status, deliveryOrderIds } = body as { status?: unknown; deliveryOrderIds?: unknown }
     if ((module === 'appointments' || module === 'work-orders') && status === 'COMPLETED'
       && hasExactFields(body, ['status'])) return
     if (module === 'appointments' && owner.role === 'admin') {
+      if (Array.isArray(deliveryOrderIds) && hasExactFields(body, ['deliveryOrderIds'])) return
       if (status === 'CANCELLED' && hasExactFields(body, ['status'])) return
       if (status === 'PENDING' && hasExactFields(body, ['status', 'appointmentDate', 'timeSlot'])) return
     }

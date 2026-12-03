@@ -36,6 +36,34 @@ export const vehicleSchema = z.enum(['VAN', 'MOTORCYCLE'])
 /** Outcome certainty returned on an appointment create/update write failure. */
 export const appointmentWriteFailureCertaintySchema = z.enum(['rejected', 'unknown'])
 
+const hasNoComma = (id: string) => !id.includes(',')
+const noCommaMessage = 'Delivery order IDs cannot contain a comma'
+const deliveryOrderLinks = {
+  deliveryOrderId: z.string().trim().refine(hasNoComma, noCommaMessage).nullish(),
+  deliveryOrderIds: z.array(z.string().trim().min(1, 'Delivery order IDs cannot be blank')
+    .refine(hasNoComma, noCommaMessage))
+    .transform((ids) => [...new Set(ids)])
+    .nullish(),
+}
+
+type DeliveryOrderLinks = {
+  deliveryOrderId?: string | null
+  deliveryOrderIds?: string[] | null
+}
+
+export function requestedDeliveryOrderIds(data: DeliveryOrderLinks): string[] | undefined {
+  if (data.deliveryOrderIds !== undefined) return data.deliveryOrderIds ?? []
+  if (data.deliveryOrderId !== undefined) return data.deliveryOrderId ? [data.deliveryOrderId] : []
+}
+
+function deliveryOrderLinksAgree(data: DeliveryOrderLinks): boolean {
+  if (data.deliveryOrderId === undefined || data.deliveryOrderIds === undefined) return true
+  const ids = data.deliveryOrderIds ?? []
+  return data.deliveryOrderId ? ids.length === 1 && ids[0] === data.deliveryOrderId : ids.length === 0
+}
+
+const deliveryOrderConflict = { message: 'deliveryOrderId and deliveryOrderIds must describe the same links' }
+
 const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a valid YYYY-MM-DD date')
 
 // ── Create: client sends business fields only; createdBy comes from the frontend ──
@@ -50,11 +78,11 @@ export const createAppointmentRequestSchema = z.object({
   appointmentDate: isoDateSchema,
   timeSlot: appointmentTimeSlotSchema,
   pickupOrderId: z.string().nullish(),
-  deliveryOrderId: z.string().nullish(),
+  ...deliveryOrderLinks,
   notes: z.string().nullish(),
   vehicle: vehicleSchema.nullish(),
   createdBy: z.string().min(1),
-})
+}).refine(deliveryOrderLinksAgree, deliveryOrderConflict)
 
 // ── Update: every mutable field optional, updatedBy required, at least one change.
 //    "At least one change" is derived from the data itself — any defined field other
@@ -67,11 +95,12 @@ export const updateAppointmentRequestSchema = z
     timeSlot: appointmentTimeSlotSchema.optional(),
     status: appointmentStatusSchema.optional(),
     pickupOrderId: z.string().nullable().optional(),
-    deliveryOrderId: z.string().nullable().optional(),
+    ...deliveryOrderLinks,
     notes: z.string().nullable().optional(),
     vehicle: vehicleSchema.nullable().optional(),
     updatedBy: z.string().min(1),
   })
+  .refine(deliveryOrderLinksAgree, deliveryOrderConflict)
   .refine(
     (data) => Object.entries(data).some(([key, value]) => key !== 'updatedBy' && value !== undefined),
     { message: 'At least one updatable field is required' },
@@ -128,6 +157,7 @@ export const appointmentListResponseSchema = z.object({
   status: appointmentStatusSchema,
   notes: z.string().nullable(),
   vehicle: vehicleSchema.nullable(),
+  deliveryOrderIds: z.array(z.string()),
 })
 
 export const appointmentDetailResponseSchema = appointmentListResponseSchema.extend({

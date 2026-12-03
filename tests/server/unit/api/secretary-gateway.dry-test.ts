@@ -138,6 +138,9 @@ try {
     ['/api/job-tickets/complete-order', 'POST', close], ['/api/job-tickets/reopen', 'POST', reopen],
     ['/api/job-tickets/complete-orders', 'POST', closeOrders],
     ['/api/appointments', 'POST', appointment],
+    ['/api/appointments', 'POST', { ...appointment, deliveryOrderIds: ['O1', 'O2'] }],
+    ['/api/appointments/A1', 'PATCH', { deliveryOrderIds: ['O1', 'O2'] }],
+    ['/api/appointments/A1', 'PATCH', { deliveryOrderIds: [] }],
     ['/api/appointments', 'POST', { ...appointment, notes: 'note', vehicle: 'VAN', pickupOrderId: 'P1', deliveryOrderId: 'O1' }],
     ['/api/appointments/A1', 'PATCH', reschedule], ['/api/appointments/A1', 'PATCH', cancelled],
     ['/api/appointments/A1', 'PATCH', completed], ['/api/work-orders/O1', 'PATCH', completed],
@@ -163,6 +166,10 @@ try {
     ['/api/appointments', 'POST', { customerId: 'C1' }], ['/api/appointments/A1', 'PATCH', { status: 'PENDING' }],
     ['/api/appointments/A1', 'PATCH', { ...reschedule, status: 'COMPLETED' }],
     ['/api/appointments/A1', 'PATCH', { ...completed, deliveryOrderId: 'O2' }],
+    ['/api/appointments/A1', 'PATCH', { ...completed, deliveryOrderIds: ['O2'] }],
+    ['/api/appointments/A1', 'PATCH', { deliveryOrderIds: null }],
+    ['/api/appointments/A1', 'PATCH', { deliveryOrderIds: 'O2' }],
+    ['/api/appointments/A1', 'PATCH', { deliveryOrderId: 'O2' }],
     ['/api/appointments/A1', 'PATCH', { ...cancelled, appointmentDate: '2026-11-25' }],
     ['/api/appointments/A1', 'PATCH', { status: 'CONFIRMED' }], ['/api/appointments/A1', 'DELETE', completed],
     ['/api/work-orders/O1', 'PATCH', cancelled], ['/api/work-orders', 'PATCH', completed],
@@ -207,6 +214,8 @@ try {
   const legacy = { 'x-service-key': 'legacy-key' }
   assert.deepEqual((await call('/api/work-orders/O1', 'PATCH', { ...completed, updatedBy: 'supplied' }, legacy)).body,
     { ...completed, updatedBy: 'AI' })
+  assert.deepEqual((await call('/api/appointments/A1', 'PATCH', { deliveryOrderIds: ['O1'], updatedBy: 'supplied' }, legacy)).body,
+    { deliveryOrderIds: ['O1'], updatedBy: 'AI' })
   assert.equal((await call('/api/work-transactions', 'GET', undefined, legacy)).status, 200)
   await forbidden('/api/work-transactions')
 } finally {

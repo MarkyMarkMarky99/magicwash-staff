@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import type { SheetRepositoryContract } from '../../../../../server/shared/repositories/sheet-repository.contract.js'
 import { AppointmentService, type AppointmentSheetDbRow } from '../../../../../server/modules/appointments/appointment.service.js'
-import { createAppointmentTransformer } from '../../../../../server/modules/appointments/appointment.transformer.js'
+import { WorkOrderService, type JobTicketCompletionRepository } from '../../../../../server/modules/work-orders/work-order.service.js'
+import type { OrderFormDbRow } from '../../../../../server/modules/work-orders/work-order.mapping.js'
+import { getStockTakesRepository } from '../../../../../server/sheets/StockTakes/StockTakes.repository.js'
+import { stubClearStockTake } from '../../stock-take-freeze.fixture.js'
 import { createAppointmentRoutes } from '../../../../../server/modules/appointments/appointment.routes.js'
 
 function responseRow(appointmentId: string): AppointmentSheetDbRow {
@@ -40,53 +43,143 @@ const repository: Pick<SheetRepositoryContract<AppointmentSheetDbRow>, 'read' | 
   async append() { throw new Error('unexpected append') },
   async update(id, patch) { if (updateFails) throw new Error('update failed'); row = { ...row, ...patch }; return row },
 }
-const calls: Array<{ orderId: string; payload: unknown }> = []
-let completeFails = false
-const service = new AppointmentService({ repository, transformer: createAppointmentTransformer(),
-  async completeDeliveryOrder(orderId, payload) { calls.push({ orderId, payload }); if (completeFails) throw new Error('completion failed') },
+const orders = new Map<string, Partial<OrderFormDbRow>>()
+const orderWrites: string[] = []
+const ticketReads: string[] = []
+type TicketUpdate = Parameters<JobTicketCompletionRepository['updateMany']>[0][number]
+const ticketWrites: TicketUpdate[] = []
+const closedTickets = new Set<string>()
+let failTicketsFor: string | undefined
+const workOrders = new WorkOrderService({
+  orderFormRepository: () => ({
+    async read(query) {
+      const order = orders.get(query?.id ?? '')
+      return order ? [order] : []
+    },
+    async append() { assert.fail('Unexpected order append') },
+    async update(id, patch) {
+      orderWrites.push(id)
+      const order = { ...orders.get(id), ...patch } as OrderFormDbRow
+      orders.set(id, order)
+      return order
+    },
+  }),
+  jobTicketCompletionRepository: () => ({
+    async read(query) {
+      const id = query?.where?.order_id ?? ''
+      ticketReads.push(id)
+      const tickets: Awaited<ReturnType<JobTicketCompletionRepository['read']>> = [
+        { id, status: 'Pending' },
+        { id: id + '-started', status: 'In Progress', started_at: '2026-04-02 09:00:00', started_by: 'washer' },
+        { id: id + '-closed', status: 'Completed' },
+        { id: id + '-deleted', status: 'Pending', deleted_at: '2026-04-02 09:00:00' },
+      ]
+      return tickets.map(ticket => closedTickets.has(ticket.id!) ? { ...ticket, status: 'Completed' } : ticket)
+    },
+    async updateMany(updates) {
+      if (updates[0]?.keyValue === failTicketsFor) throw new Error('ticket completion failed')
+      ticketWrites.push(...updates)
+      for (const update of updates) closedTickets.add(update.keyValue)
+      return []
+    },
+  }),
+  now: () => new Date('2026-04-02T03:30:00Z'),
 })
+const service = new AppointmentService({ repository, workOrders })
+const routes = createAppointmentRoutes(service)
+const id = 'APPT-existing'
+const completed = { status: 'COMPLETED', updatedBy: 'driver' }
+stubClearStockTake()
+
 for (const type of ['PICKUP', 'DELIVERY', 'PICKUP_DELIVERY'] as const) {
   for (const deliveryId of [null, '', '   ', 'order-1']) {
     for (const status of ['CONFIRMED', 'COMPLETED'] as const) {
-      row = { ...responseRow('APPT-existing'), AppointmentType: type, DeliveryOrderID: deliveryId }
-      const count = calls.length
-      const result = await service.update('APPT-existing', { status, updatedBy: ' driver ' })
+      row = { ...responseRow(id), AppointmentType: type, DeliveryOrderID: deliveryId }
+      orders.set('order-1', { id: 'order-1', customer_id: 'CUST-1', status: 'APPROVED' })
+      const count = orderWrites.length
+      const result = await service.update(id, { status, updatedBy: 'driver' })
       assert.equal(result.status, status)
       const eligible = type !== 'PICKUP' && deliveryId === 'order-1' && status === 'COMPLETED'
-      assert.equal(calls.length, count + (eligible ? 1 : 0))
-      if (eligible) assert.deepEqual(calls.at(-1), { orderId: 'order-1', payload: { status: 'COMPLETED', updatedBy: ' driver ' } })
+      assert.equal(orderWrites.length, count + (eligible ? 1 : 0))
     }
   }
 }
-row = { ...responseRow('APPT-existing'), AppointmentType: 'DELIVERY', DeliveryOrderID: 'order-1', Status: 'COMPLETED' }
-let before = calls.length
-await service.update('APPT-existing', { notes: 'Already complete', updatedBy: 'driver' })
-assert.equal(calls.length, before)
-const logs: unknown[][] = []
+
+row = { ...responseRow(id), AppointmentType: 'DELIVERY', DeliveryOrderID: 'first,foreign,skip,later' }
+for (const orderId of ['first', 'foreign', 'skip', 'later']) {
+  orders.set(orderId, {
+    id: orderId, customer_id: orderId === 'foreign' ? 'other' : 'CUST-1',
+    status: orderId === 'skip' ? 'CANCELLED' : 'APPROVED',
+  })
+}
 const originalError = console.error
+const logs: unknown[][] = []
+const route = (actor: 'AI' | 'secretary' | 'driver' = 'AI') => routes.item.handleRequest({
+  method: 'PATCH', params: { id }, query: {}, headers: {}, body: { status: 'COMPLETED', updatedBy: 'spoofed' },
+  staff: actor === 'secretary'
+    ? { staffId: 'AI-driver', role: 'assistant', email: 'secretary@example.invalid', name: 'Secretary',
+      onBehalfOf: { staffId: 'driver', role: 'staff', departments: [] } }
+    : { staffId: actor, role: 'staff', email: 'driver@example.invalid', name: actor },
+})
 try {
   console.error = (...args) => logs.push(args)
-  completeFails = true
-  const result = await service.update('APPT-existing', { status: 'COMPLETED', updatedBy: 'driver' })
-  assert.equal(result.status, 'COMPLETED')
-  assert.equal(result.deliveryOrderId, 'order-1')
-  assert.equal(logs[0]?.[0], 'Failed to complete delivery order')
-  const response = await createAppointmentRoutes(service).item.handleRequest({
-    method: 'PATCH', params: { id: 'APPT-existing' }, query: {}, headers: {}, body: { status: 'COMPLETED' },
-    staff: { staffId: 'AI-driver', role: 'assistant', email: 'secretary@example.invalid', name: 'Secretary',
-      onBehalfOf: { staffId: 'driver', role: 'staff', departments: [] } },
+  failTicketsFor = 'first'
+  let before = orderWrites.length
+  const aiResponse = await route()
+  assert.equal(aiResponse.status, 500)
+  assert.deepEqual((aiResponse.body as { error: { details: unknown } }).error.details, {
+    appointmentId: id, failedOrderIds: ['first', 'foreign'],
   })
-  assert.equal(response.status, 500)
-  assert.match(JSON.stringify(response.body), /Appointment completed, but linked order completion could not be confirmed/)
+  assert.deepEqual(orderWrites.slice(before), ['first', 'later'])
+  assert.equal(orders.get('later')?.status, 'COMPLETED')
   assert.equal(row.Status, 'COMPLETED')
+  assert.equal(row.UpdatedBy, 'AI')
+  assert.equal(logs.filter(([message]) => message === 'Failed to complete delivery order').length, 2)
+
+  failTicketsFor = undefined
+  row = { ...row, DeliveryOrderID: 'first,later' }
+  const ticketCount = ticketWrites.length
+  before = orderWrites.length
+  const retry = await service.update(id, completed, { reportCascadeFailure: true })
+  assert.equal(retry.status, 'COMPLETED')
+  assert.equal(orderWrites.length, before)
+  assert.deepEqual(ticketWrites.slice(ticketCount), [
+    { keyValue: 'first', patch: { status: 'Completed', completed_at: '2026-04-02 10:30:00',
+      started_at: '2026-04-02 10:30:00', started_by: 'driver', scanned_by: 'driver', updated_by: 'driver' } },
+    { keyValue: 'first-started', patch: { status: 'Completed', completed_at: '2026-04-02 10:30:00',
+      scanned_by: 'driver', updated_by: 'driver' } },
+  ])
+
+  row = { ...row, DeliveryOrderID: 'first' }
+  closedTickets.delete('first')
+  failTicketsFor = 'first'
+  const secretaryResponse = await route('secretary')
+  assert.equal(secretaryResponse.status, 500)
+  assert.deepEqual((secretaryResponse.body as { error: { details: unknown } }).error.details, {
+    appointmentId: id, orderId: 'first', failedOrderIds: ['first'],
+  })
   assert.equal(row.UpdatedBy, 'AI-driver')
-  assert.deepEqual(calls.at(-1), { orderId: 'order-1', payload: { status: 'COMPLETED', updatedBy: 'AI-driver' } })
-  before = calls.length
+  const plain = await route('driver')
+  assert.equal(plain.status, 200)
+  assert.equal(row.UpdatedBy, 'driver')
+  assert.deepEqual((plain.body as { data: { deliveryOrderIds: string[] } }).data.deliveryOrderIds, ['first'])
+
+  const beforeReads = ticketReads.length
+  row = { ...row, DeliveryOrderID: 'first,later' }
+  orders.get('later')!.status = 'APPROVED'
+  getStockTakesRepository().readFresh = async () => [{ id: 'stock-take', status: 'OPEN' }]
+  await assert.rejects(() => service.update(id, completed, { reportCascadeFailure: true }), {
+    details: { appointmentId: id, failedOrderIds: ['first', 'later'] },
+  })
+  assert.equal(orderWrites.length, before)
+  assert.equal(ticketReads.length, beforeReads)
+
+  await service.update(id, { notes: 'Already complete', updatedBy: 'driver' })
   updateFails = true
-  await assert.rejects(() => service.update('APPT-existing', { status: 'COMPLETED', updatedBy: 'driver' }))
-  assert.equal(calls.length, before)
-  updateFails = false
-  await assert.rejects(() => service.update('APPT-existing', { status: 'invalid', updatedBy: 'driver' }))
-  assert.equal(calls.length, before)
-} finally { console.error = originalError }
+  await assert.rejects(() => service.update(id, completed), /update failed/)
+  await assert.rejects(() => service.update(id, { status: 'invalid', updatedBy: 'driver' }))
+  assert.equal(ticketReads.length, beforeReads)
+} finally {
+  console.error = originalError
+}
 console.log('appointment completer dry test passed')

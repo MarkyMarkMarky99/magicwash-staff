@@ -119,7 +119,7 @@ test('transformAppointmentRequest packs create flat customer fields into Address
       TimeSlot: '13:00-15:00',
       Status: 'CONFIRMED',
       PickupOrderID: null,
-      DeliveryOrderID: null,
+      DeliveryOrderID: '',
       Notes: 'ฝากโทรก่อน',
       CreatedBy: 'admin',
       ServiceTier: 'STANDARD',
@@ -174,7 +174,7 @@ test('transformAppointmentRequest packs payload after real mapper.toDb conversio
       TimeSlot: '13:00-15:00',
       Status: 'CONFIRMED',
       PickupOrderID: null,
-      DeliveryOrderID: null,
+      DeliveryOrderID: '',
       Notes: 'ฝากโทรก่อน',
       CreatedBy: 'admin',
       ServiceTier: 'STANDARD',
@@ -264,6 +264,7 @@ test('flattenAddressSnapshot leaves non-snapshot cells undecoded', () => {
 test('transformResponseRow flattens Address and preserves appointment DB fields', () => {
   assert.deepEqual(transformResponseRow(sampleDbRow), {
     ...sampleDbRow,
+    deliveryOrderIds: [],
     Address: '123 ถ.สุขุมวิท ซ.15',
     customerName: '',
     customerCode: 'WIX',
@@ -277,6 +278,7 @@ test('transformResponseRow preserves rows without an Address snapshot', () => {
 
   assert.deepEqual(transformResponseRow(rowWithoutAddress), {
     ...rowWithoutAddress,
+    deliveryOrderIds: [],
   })
 })
 
@@ -285,6 +287,7 @@ test('transformResponseRow preserves malformed Address data without adding repla
 
   assert.deepEqual(transformResponseRow(row), {
     ...row,
+    deliveryOrderIds: [],
   })
 })
 
@@ -307,6 +310,7 @@ test('transformAppointmentResponse transforms read array responses row by row', 
   assert.deepEqual(transformAppointmentResponse([sampleDbRow]), [
     {
       ...sampleDbRow,
+      deliveryOrderIds: [],
       Address: '123 ถ.สุขุมวิท ซ.15',
       customerName: '',
       customerCode: 'WIX',
@@ -326,19 +330,21 @@ test('transformAppointmentResponse transforms multi-row arrays independently', (
   assert.deepEqual(transformAppointmentResponse([sampleDbRow, invalidRow]), [
     {
       ...sampleDbRow,
+      deliveryOrderIds: [],
       Address: '123 ถ.สุขุมวิท ซ.15',
       customerName: '',
       customerCode: 'WIX',
       phone: '',
       location: '123 ถ.สุขุมวิท ซ.15',
     },
-    invalidRow,
+    { ...invalidRow, deliveryOrderIds: [] },
   ])
 })
 
 test('transformAppointmentResponse transforms create update and detail object responses', () => {
   assert.deepEqual(transformAppointmentResponse(sampleDbRow), {
     ...sampleDbRow,
+    deliveryOrderIds: [],
     Address: '123 ถ.สุขุมวิท ซ.15',
     customerName: '',
     customerCode: 'WIX',
@@ -368,6 +374,7 @@ test('transformed response maps cleanly through repository mapper to API fields'
     address: '123 ถ.สุขุมวิท ซ.15',
     pickupOrderId: null,
     deliveryOrderId: null,
+    deliveryOrderIds: [],
     notes: null,
     createdAt: '27/03/2026 04:37:32',
     updatedAt: '31/03/2026 01:47:04',

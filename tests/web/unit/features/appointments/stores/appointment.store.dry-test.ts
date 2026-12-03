@@ -11,6 +11,7 @@ type AppointmentRow = Record<string, unknown>
 const row = (id: string, overrides: AppointmentRow = {}): AppointmentRow => ({
   appointmentId: id,
   customerId: 'CUS-1',
+  deliveryOrderIds: [],
   customerName: 'ลูกค้า',
   appointmentType: 'PICKUP',
   appointmentDate: 'Date(2026,8,7)',

@@ -75,7 +75,12 @@ try {
 
 const data: Record<string, SourceRow[]> = {
   customers: [{ CustomerID: 'C', CustomerName: 'Alice', Phone: 123, RegisteredDate: sourceCell('Date(2026,9,3)') }],
-  appointments: [{ AppointmentID: 'A', CustomerID: 'C', Status: 'CANCELLED', DeletedAt: 'x', CreatedAt: sourceCell('Date(2026,9,3,0,0,0)') }, { CustomerID: 'other' }],
+  appointments: [
+    { AppointmentID: 'A', CustomerID: 'C', Status: 'CANCELLED', DeletedAt: 'x',
+      CreatedAt: sourceCell('Date(2026,9,3,0,0,0)'), DeliveryOrderID: 'O1,O2', PickupOrderID: 'P1' },
+    { AppointmentID: 'B', CustomerID: 'C', DeliveryOrderID: 'O2' },
+    { CustomerID: 'other' },
+  ],
   orders: [{ id: 'O', customer_id: 'C', quantity: 1 }, { id: 'Other', customer_id: 'other', quantity: 1 }],
   orderItems: [{ order_id: 'O', item_id: 42 }],
   invoices: [{ invoice_number: 'I', customer_id: 'C' }, { invoice_number: 'Other', customer_id: 'other' }],
@@ -93,7 +98,13 @@ const bundle = await service.customer('C')
 portalCustomerResponseSchema.parse(bundle)
 assert.equal(bundle.customer.phone, 123)
 assert.equal(bundle.customer.registeredDate, '2026-10-03')
-assert.equal(bundle.appointments.length, 1)
+assert.equal(bundle.appointments.length, 2)
+assert.deepEqual(bundle.appointments.map((appointment) => appointment.deliveryOrderId), [null, 'O2'])
+assert.equal(bundle.appointments[0]!.pickupOrderId, 'P1')
+assert.deepEqual(Object.keys(bundle.appointments[0]!), [
+  'appointmentId', 'customerId', 'appointmentType', 'appointmentDate', 'timeSlot',
+  'status', 'pickupOrderId', 'deliveryOrderId', 'notes', 'deletedAt', 'createdAt',
+])
 assert.equal(bundle.appointments[0]!.deletedAt, 'x')
 assert.equal(bundle.appointments[0]!.createdAt, 'Date(2026,9,3,0,0,0)')
 assert.deepEqual(bundle.orders, await service.orders({ customerId: 'C' }))

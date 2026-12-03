@@ -107,4 +107,16 @@ assert.equal(writes.at(-1)?.CreatedBy, 'AI-worker')
 await rejected(() => patch({ appointmentDate: '2026-11-17', timeSlot: '10:00-12:00', status: 'PENDING' }, secretary), /Tuesday/)
 assert.equal((await patch({ appointmentDate: '2026-11-18', timeSlot: '10:00-12:00', status: 'PENDING' }, secretary)).status, 200)
 assert.equal(writes.at(-1)?.UpdatedBy, 'AI-worker')
-console.log('appointment routes AI date policy dry test passed')
+for (const status of ['COMPLETED', 'CANCELLED', 'NO_SHOW'] as const) {
+  row.Status = status
+  const before = writes.length
+  for (const actor of [ai, secretary]) {
+    const result = await patch({ deliveryOrderIds: [] }, actor)
+    assert.equal(result.status, 400)
+    assert.match(JSON.stringify(result.body), /Cannot edit delivery order links/)
+  }
+  assert.equal(writes.length, before)
+  assert.equal((await patch({ deliveryOrderIds: [] }, human)).status, 200)
+  assert.equal(writes.at(-1)?.DeliveryOrderID, '')
+}
+console.log('appointment routes AI policy dry test passed')

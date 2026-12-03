@@ -221,7 +221,7 @@ export class BaseCrudService<
       throw new Error('create is not supported by this module')
     }
     const data = parseOrThrow(this.api.request.create, payload)
-    const row = await this.createRow(this.prepareCreate(data))
+    const row = await this.createRow(await this.prepareCreate(data))
     return this.project(row, this.api.response.create)
   }
 
@@ -250,9 +250,9 @@ export class BaseCrudService<
     const rows = await this.readRows(
       ReadQueryDTO.fromId<OmitReservedQueryFields<TListQuery>>(safeId),
     )
-    this.requireSingleRow(rows, safeId)
+    const existing = this.requireSingleRow(rows, safeId)
 
-    const row = await this.updateRow(safeId, this.prepareUpdate(safeId, data))
+    const row = await this.updateRow(safeId, await this.prepareUpdate(safeId, data, existing))
     return this.project(row, this.api.response.update)
   }
 
@@ -260,7 +260,7 @@ export class BaseCrudService<
    * Service-specific write policy hook. The public create() method has already
    * validated the untrusted API payload before this receives it.
    */
-  protected prepareCreate(data: TCreate): TCreate {
+  protected prepareCreate(data: TCreate): TCreate | Promise<TCreate> {
     return data
   }
 
@@ -268,7 +268,7 @@ export class BaseCrudService<
    * Service-specific write policy hook. The public update() method has already
    * validated both the id and untrusted API payload before this receives it.
    */
-  protected prepareUpdate(_id: string, data: TUpdate): TUpdate {
+  protected prepareUpdate(_id: string, data: TUpdate, _existing: Partial<TApiRow>): TUpdate | Promise<TUpdate> {
     return data
   }
 

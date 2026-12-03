@@ -251,13 +251,17 @@ export class WorkOrderService extends BaseCrudService<
       .filter((customerId) => customerId !== ''))
   }
 
+  getHeader(id: string): Promise<Omit<WorkOrderDetailResponse, 'items'>> {
+    return super.getById(id)
+  }
+
   override async getById(id: string): Promise<WorkOrderDetailResponse> {
     // The header row and the items are independent sheet reads - items key off the id from the
     // URL, not off anything the header returns - so they run together instead of in sequence.
     // allSettled rather than all so a header failure still wins the error, exactly as it did when
     // the reads were sequential.
     const [rowResult, itemsResult] = await Promise.allSettled([
-      super.getById(id),
+      this.getHeader(id),
       this.orderItemPort.listByOrderId(id),
     ])
     if (rowResult.status === 'rejected') throw rowResult.reason
@@ -329,31 +333,7 @@ export class WorkOrderService extends BaseCrudService<
 
     if (request.status !== 'APPROVED') {
       if (request.status === 'COMPLETED') {
-        try {
-          const repository = this.jobTicketCompletionRepository()
-          const rows = await repository.read({ where: { order_id: updatedOrder.orderId } })
-          const timestamp = formatBangkokTimestamp(this.now())
-          const updates = rows
-            .filter((row) => (row.deleted_at == null || row.deleted_at === '')
-              && (row.status === 'Pending' || row.status === 'In Progress'))
-            .flatMap((row) => typeof row.id === 'string' && row.id !== '' ? [{
-              keyValue: row.id,
-              patch: {
-                status: 'Completed' as const,
-                completed_at: timestamp,
-                ...(!hasStartedAt(row.started_at) ? { started_at: timestamp,
-                  ...(!row.started_by ? { started_by: request.updatedBy } : {}) } : {}),
-                scanned_by: request.updatedBy,
-                updated_by: request.updatedBy,
-              },
-            }] : [])
-          if (updates.length > 0) await repository.updateMany(updates)
-        } catch (error) {
-          console.error('Failed to close open tickets for completed order', error)
-          if (options?.reportCascadeFailure) {
-            throw ApiError.internal('Order completed, but job ticket completion could not be confirmed', { orderId: updatedOrder.orderId })
-          }
-        }
+        await this.closeOpenTicketsForCompletedOrder(updatedOrder.orderId, request.updatedBy, options)
       }
       return { ...updatedOrder, ticketProvisioning: emptyProvisioning }
     }
@@ -421,6 +401,38 @@ export class WorkOrderService extends BaseCrudService<
       workTransactions: { batchAppend: rows => this.workTransactionRepository().batchAppend(rows) },
     })
     return { ...updatedOrder, ticketProvisioning }
+  }
+
+  async closeOpenTicketsForCompletedOrder(
+    orderId: string,
+    updatedBy: string,
+    options?: Pick<WorkOrderUpdateOptions, 'reportCascadeFailure'>,
+  ): Promise<void> {
+    try {
+      const repository = this.jobTicketCompletionRepository()
+      const rows = await repository.read({ where: { order_id: orderId } })
+      const timestamp = formatBangkokTimestamp(this.now())
+      const updates = rows
+        .filter((row) => (row.deleted_at == null || row.deleted_at === '')
+          && (row.status === 'Pending' || row.status === 'In Progress'))
+        .flatMap((row) => typeof row.id === 'string' && row.id !== '' ? [{
+          keyValue: row.id,
+          patch: {
+            status: 'Completed' as const,
+            completed_at: timestamp,
+            ...(!hasStartedAt(row.started_at) ? { started_at: timestamp,
+              ...(!row.started_by ? { started_by: updatedBy } : {}) } : {}),
+            scanned_by: updatedBy,
+            updated_by: updatedBy,
+          },
+        }] : [])
+      if (updates.length > 0) await repository.updateMany(updates)
+    } catch (error) {
+      console.error('Failed to close open tickets for completed order', error)
+      if (options?.reportCascadeFailure) {
+        throw ApiError.internal('Order completed, but job ticket completion could not be confirmed', { orderId })
+      }
+    }
   }
 
   private async updateWithDueDate(id: string, request: WorkOrderUpdate & { dueDate: string }): Promise<WorkOrderListResponse> {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { ApiError } from '../../../../../server/shared/http/api-error.js'
 import type { ReadQueryDTO } from '../../../../../server/shared/dtos/read-query.dto.js'
 import type { SheetRepositoryContract } from '../../../../../server/shared/repositories/sheet-repository.contract.js'
 import {
@@ -15,22 +16,25 @@ class RecordingRepository implements Pick<SheetRepositoryContract<AppointmentShe
   readonly appendCalls: Record<string, unknown>[] = []
   readonly updateCalls: Array<{ id: string; data: Record<string, unknown> }> = []
   readonly readCalls: unknown[] = []
+  row = responseRow('APPT-existing')
 
   async read(
     query?: ReadQueryDTO<Partial<AppointmentSheetDbRow>>,
   ): Promise<Array<Partial<AppointmentSheetDbRow>>> {
     this.readCalls.push(query)
-    return [{ AppointmentID: 'APPT-existing' }]
+    return [this.row]
   }
 
   async append(row: Partial<AppointmentSheetDbRow>): Promise<AppointmentSheetDbRow> {
     this.appendCalls.push(row as Record<string, unknown>)
-    return responseRow('APPT-created')
+    this.row = { ...this.row, ...row }
+    return this.row
   }
 
   async update(id: string, data: Partial<AppointmentSheetDbRow>): Promise<AppointmentSheetDbRow> {
     this.updateCalls.push({ id, data: data as Record<string, unknown> })
-    return responseRow(id)
+    this.row = { ...this.row, ...data }
+    return this.row
   }
 
 }
@@ -76,6 +80,17 @@ function createService(repository = new RecordingRepository()): {
       fieldMap: appointmentsFieldMap,
       transformer: createAppointmentTransformer(),
       generateAppointmentId: () => 'APPT-generated',
+      workOrders: {
+        async getHeader(id) {
+          if (id === 'missing') throw ApiError.notFound()
+          return {
+            customerId: id === 'foreign' ? 'CUST-2' : 'CUST-1',
+            status: id === 'cancelled' ? 'CANCELLED' : 'APPROVED',
+          }
+        },
+        async update() { assert.fail('Unexpected order update') },
+        async closeOpenTicketsForCompletedOrder() { assert.fail('Unexpected ticket update') },
+      },
     }),
     repository,
   }
@@ -174,6 +189,75 @@ test('invalid public payload does not reach the repository', async () => {
   await assert.rejects(() => service.create({ customerId: 'CUST-1' }))
 
   assert.equal(repository.appendCalls.length, 0)
+})
+
+test('delivery links round-trip through create, detail, list, and update', async () => {
+  const { service, repository } = createService()
+  const created = await service.create({ ...createPayload, appointmentType: 'DELIVERY', deliveryOrderId: ' a ' })
+  assert.equal(created.deliveryOrderId, 'a')
+  assert.deepEqual(created.deliveryOrderIds, ['a'])
+  assert.equal(repository.row.DeliveryOrderID, 'a')
+
+  const patch = { deliveryOrderIds: [' b ', 'a', 'b'], updatedBy: 'admin' }
+  const updated = await service.update(created.appointmentId, patch)
+  assert.deepEqual(repository.updateCalls.at(-1)?.data, { DeliveryOrderID: 'b,a', UpdatedBy: 'admin' })
+  assert.equal(updated.deliveryOrderId, null)
+  assert.deepEqual(updated.deliveryOrderIds, ['b', 'a'])
+  assert.deepEqual((await service.getById(created.appointmentId)).deliveryOrderIds, ['b', 'a'])
+  const [listed] = (await service.list({})).items
+  assert.deepEqual(listed?.deliveryOrderIds, ['b', 'a'])
+  assert.equal(Object.hasOwn(listed!, 'deliveryOrderId'), false)
+
+  const unchanged = await service.update(created.appointmentId, {
+    notes: 'Keep links', deliveryOrderIds: undefined, updatedBy: 'admin',
+  })
+  assert.deepEqual(unchanged.deliveryOrderIds, ['b', 'a'])
+  assert.deepEqual(repository.updateCalls.at(-1)?.data, { Notes: 'Keep links', UpdatedBy: 'admin' })
+
+  for (const clear of [
+    { deliveryOrderIds: [] }, { deliveryOrderIds: null }, { deliveryOrderId: null }, { deliveryOrderId: ' ' },
+  ]) {
+    await service.update(created.appointmentId, { deliveryOrderIds: ['a'], updatedBy: 'admin' })
+    const cleared = await service.update(created.appointmentId, { ...clear, updatedBy: 'admin' })
+    assert.deepEqual(repository.updateCalls.at(-1)?.data, { DeliveryOrderID: '', UpdatedBy: 'admin' })
+    assert.equal(cleared.deliveryOrderId, null)
+    assert.deepEqual(cleared.deliveryOrderIds, [])
+  }
+
+  const multiCreate = await service.create({
+    ...createPayload, appointmentType: 'DELIVERY', deliveryOrderIds: [' a ', 'b', 'a'],
+  })
+  assert.deepEqual(multiCreate.deliveryOrderIds, ['a', 'b'])
+  assert.equal(multiCreate.deliveryOrderId, null)
+  assert.equal(repository.appendCalls.at(-1)?.DeliveryOrderID, 'a,b')
+  assert.equal(Object.hasOwn(repository.appendCalls.at(-1)!, 'deliveryOrderIds'), false)
+})
+
+test('rejects invalid links before writes and protects multi-order rows from scalar edits', async () => {
+  const { service, repository } = createService()
+  repository.row = { ...repository.row, AppointmentType: 'PICKUP_DELIVERY', DeliveryOrderID: 'a,b' }
+  const delivery = { ...createPayload, appointmentType: 'DELIVERY' }
+  for (const [id, message] of [
+    ['foreign', 'does not belong to the appointment customer'],
+    ['missing', 'does not exist'],
+    ['cancelled', 'is cancelled'],
+  ]) {
+    const reject = (error: unknown) => error instanceof ApiError && error.status === 400 && error.message.includes(message!)
+    await assert.rejects(() => service.create({ ...delivery, deliveryOrderIds: ['a', id] }), reject)
+    await assert.rejects(() => service.update('APPT-existing', { deliveryOrderIds: ['a', id], updatedBy: 'admin' }), reject)
+  }
+  await assert.rejects(() => service.create({ ...createPayload, deliveryOrderId: 'a' }), /Only delivery appointments/)
+  await assert.rejects(() => service.update('APPT-existing', {
+    appointmentType: 'PICKUP', deliveryOrderIds: ['a'], updatedBy: 'admin',
+  }), /Only delivery appointments/)
+  for (const deliveryOrderId of ['a', null, '']) {
+    await assert.rejects(() => service.update('APPT-existing', { deliveryOrderId, updatedBy: 'admin' }),
+      { name: 'ApiError', status: 400, message: /Use deliveryOrderIds/ })
+  }
+  assert.equal(repository.appendCalls.length, 0)
+  assert.equal(repository.updateCalls.length, 0)
+  const replaced = await service.update('APPT-existing', { deliveryOrderIds: ['b'], updatedBy: 'admin' })
+  assert.deepEqual(replaced.deliveryOrderIds, ['b'])
 })
 
 async function main(): Promise<void> {

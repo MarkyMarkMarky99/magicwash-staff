@@ -61,13 +61,25 @@ export function createAppointmentTransformer(): RepositoryTransformer {
 export async function transformAppointmentRequest(
   request: RepositoryRequest<unknown, unknown>,
 ): Promise<RepositoryRequest<unknown, unknown>> {
-  if (request.operation !== 'create') {
+  if (request.operation !== 'create' && request.operation !== 'update') {
     return request
   }
 
-  // BaseCrudService has already validated the public request. This transformer
-  // only adapts the flat API snapshot into the legacy Address JSON cell.
-  const data = request.data as AppointmentCreateTransformerData
+  const mappedData = request.data as Partial<AppointmentDbRow> & { deliveryOrderIds?: string[] | null }
+  const { deliveryOrderIds, DeliveryOrderID, ...columns } = mappedData
+  const linkCell = deliveryOrderIds !== undefined
+    ? (deliveryOrderIds ?? []).join(',')
+    : DeliveryOrderID
+  const data = {
+    ...columns,
+    ...(linkCell !== undefined ? { DeliveryOrderID: linkCell ?? '' } : {}),
+  } as AppointmentCreateTransformerData
+
+  if (request.operation === 'update') {
+    return !('deliveryOrderIds' in mappedData || 'DeliveryOrderID' in mappedData)
+      ? request
+      : { ...request, data }
+  }
   const snapshot = buildCustomerSnapshot(data)
   const {
     customerName: _customerName,
@@ -145,9 +157,17 @@ export function transformResponseRow(
   row: Record<string, unknown>,
 ): Record<string, unknown> {
   const snapshot = flattenAddressSnapshot(row.Address)
+  const deliveryOrderIds = parseDeliveryOrderCell(row.DeliveryOrderID)
 
   return {
     ...row,
     ...snapshot,
+    DeliveryOrderID: deliveryOrderIds.length === 1 ? deliveryOrderIds[0] : null,
+    deliveryOrderIds,
   }
+}
+
+export function parseDeliveryOrderCell(value: unknown): string[] {
+  if (typeof value !== 'string') return []
+  return [...new Set(value.split(',').map((id) => id.trim()).filter(Boolean))]
 }

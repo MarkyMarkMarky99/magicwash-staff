@@ -6,8 +6,11 @@ import type { SheetRepositoryContract } from '../../shared/repositories/sheet-re
 import {
   appointmentApiContract,
   appointmentWriteFailureCertaintySchema,
+  requestedDeliveryOrderIds,
 } from '../../../contracts/appointments/appointment-api.schema.js'
 import { appointmentsRowSchema } from '../../sheets/Appointments/Appointments.db-contract.js'
+import { createAppointmentTransformer } from './appointment.transformer.js'
+import type { WorkOrderService } from '../work-orders/work-order.service.js'
 import { appointmentsFieldMap } from './appointment.mapping.js'
 import {
   WriteCommittedUnreadableError,
@@ -45,9 +48,11 @@ export type AppointmentCreateCommand = AppointmentCreateInput & {
   serviceTier: 'STANDARD'
 }
 
-export type AppointmentUpdateCommand = AppointmentUpdateInput
-
 export type AppointmentSheetRepository = Pick<SheetRepositoryContract<AppointmentSheetDbRow>, 'read' | 'append' | 'update'>
+
+type DeliveryOrderPort = Pick<WorkOrderService, 'update' | 'closeOpenTicketsForCompletedOrder'> & {
+  getHeader(id: string): Promise<Pick<Awaited<ReturnType<WorkOrderService['getHeader']>>, 'customerId' | 'status'>>
+}
 
 export interface AppointmentServiceOptions {
   repository: AppointmentSheetRepository | (() => AppointmentSheetRepository)
@@ -56,14 +61,9 @@ export interface AppointmentServiceOptions {
   /** Optional transformer for Address snapshot pack/unpack. */
   transformer?: RepositoryTransformer
   generateAppointmentId?: () => string
-  completeDeliveryOrder?: (orderId: string, payload: { status: 'COMPLETED'; updatedBy: string }) => Promise<unknown>
+  workOrders?: DeliveryOrderPort
 }
 
-/**
- * Appointment-specific write policy. BaseCrudService still validates the public
- * request, checks update existence, persists through the existing repository,
- * and projects the response. These hooks receive only validated API inputs.
- */
 export class AppointmentService extends BaseCrudService<
   AppointmentApiRow,
   AppointmentListQuery,
@@ -76,7 +76,7 @@ export class AppointmentService extends BaseCrudService<
   AppointmentSheetDbRow,
   AppointmentSheetFieldMap
 > {
-  private readonly completeDeliveryOrder: AppointmentServiceOptions['completeDeliveryOrder']
+  private readonly workOrders?: DeliveryOrderPort
   private readonly generateAppointmentId: () => string
 
   constructor(input: AppointmentServiceOptions) {
@@ -85,41 +85,38 @@ export class AppointmentService extends BaseCrudService<
       api: appointmentApiContract,
       searchFields: ['appointmentId', 'customerId', 'notes'],
       fieldMap: input.fieldMap ?? appointmentsFieldMap,
-      transformer: input.transformer,
+      transformer: input.transformer ?? createAppointmentTransformer(),
     })
-    this.completeDeliveryOrder = input.completeDeliveryOrder
+    this.workOrders = input.workOrders
     this.generateAppointmentId = input.generateAppointmentId ?? defaultAppointmentId
   }
 
   override async update(id: string, payload: unknown, options?: { reportCascadeFailure: boolean }): Promise<AppointmentUpdateResponse> {
-    const appointment = await super.update(id, payload)
     const request = parseOrThrow(appointmentApiContract.request.update, payload)
-    if (request.status === 'COMPLETED' && appointment.deliveryOrderId?.trim()
-      && (appointment.appointmentType === 'DELIVERY' || appointment.appointmentType === 'PICKUP_DELIVERY')) {
-      try {
-        const completion = { status: 'COMPLETED' as const, updatedBy: request.updatedBy }
-        if (this.completeDeliveryOrder) {
-          await this.completeDeliveryOrder(appointment.deliveryOrderId, completion)
-        } else {
-          const [{ workOrderService }, { withStockTakeFreezeGuard }] = await Promise.all([
-            import('../work-orders/work-order.module.js'),
-            import('../../shared/services/stock-take-freeze.js'),
-          ])
-          await withStockTakeFreezeGuard(() => workOrderService.update(appointment.deliveryOrderId!, completion, options))
+    const appointment = await super.update(id, request)
+    if (request.status === 'COMPLETED' && isDelivery(appointment.appointmentType)) {
+      const failedOrderIds: string[] = []
+      for (const orderId of appointment.deliveryOrderIds) {
+        try {
+          await this.completeOrder(orderId, appointment.customerId, request.updatedBy)
+        } catch (error) {
+          failedOrderIds.push(orderId)
+          console.error('Failed to complete delivery order', { orderId, error })
         }
-      } catch (error) {
-        console.error('Failed to complete delivery order', error)
-        if (options?.reportCascadeFailure) {
-          throw ApiError.internal('Appointment completed, but linked order completion could not be confirmed', {
-            appointmentId: appointment.appointmentId, orderId: appointment.deliveryOrderId,
-          })
-        }
+      }
+      if (failedOrderIds.length > 0 && options?.reportCascadeFailure) {
+        throw ApiError.internal('Appointment completed, but linked order completion could not be confirmed', {
+          appointmentId: appointment.appointmentId,
+          ...(appointment.deliveryOrderId === null ? {} : { orderId: appointment.deliveryOrderId }),
+          failedOrderIds,
+        })
       }
     }
     return appointment
   }
 
-  protected override prepareCreate(data: AppointmentCreateInput): AppointmentCreateCommand {
+  protected override async prepareCreate(data: AppointmentCreateInput): Promise<AppointmentCreateCommand> {
+    await this.validateLinks(requestedDeliveryOrderIds(data) ?? [], data.appointmentType, data.customerId)
     return {
       ...data,
       appointmentId: this.generateAppointmentId(),
@@ -129,12 +126,78 @@ export class AppointmentService extends BaseCrudService<
     }
   }
 
-  protected override prepareUpdate(
+  protected override async prepareUpdate(
     _id: string,
     data: AppointmentUpdateInput,
-  ): AppointmentUpdateCommand {
-    return { ...data }
+    existing: Partial<AppointmentApiRow>,
+  ): Promise<AppointmentUpdateInput> {
+    const ids = requestedDeliveryOrderIds(data)
+    const appointmentType = data.appointmentType ?? existing.appointmentType
+    if (ids !== undefined) {
+      if (data.deliveryOrderIds === undefined && (existing.deliveryOrderIds?.length ?? 0) > 1) {
+        throw ApiError.badRequest('Use deliveryOrderIds to replace multiple linked delivery orders')
+      }
+      await this.validateLinks(ids, appointmentType, existing.customerId)
+    } else if (data.appointmentType === 'PICKUP' && existing.deliveryOrderIds?.length) {
+      throw ApiError.badRequest('Only delivery appointments can link delivery orders')
+    }
+    return data
   }
+
+  private async validateLinks(
+    ids: string[],
+    appointmentType: AppointmentApiRow['appointmentType'] | undefined,
+    customerId: string | undefined,
+  ): Promise<void> {
+    if (ids.length === 0) return
+    if (!isDelivery(appointmentType)) {
+      throw ApiError.badRequest('Only delivery appointments can link delivery orders')
+    }
+    const workOrders = await this.deliveryWorkOrders()
+    for (const id of ids) {
+      const order = await this.readCustomerOrder(workOrders, id, customerId)
+      if (order.status === 'CANCELLED') {
+        throw ApiError.badRequest(`Delivery order '${id}' is cancelled`)
+      }
+    }
+  }
+
+  private async completeOrder(orderId: string, customerId: string, updatedBy: string): Promise<void> {
+    const workOrders = await this.deliveryWorkOrders()
+    const order = await this.readCustomerOrder(workOrders, orderId, customerId)
+    if (order.status === 'CANCELLED') return
+    const { withStockTakeFreezeGuard } = await import('../../shared/services/stock-take-freeze.js')
+    const options = { reportCascadeFailure: true }
+    await withStockTakeFreezeGuard(async () => {
+      if (order.status === 'COMPLETED') {
+        await workOrders.closeOpenTicketsForCompletedOrder(orderId, updatedBy, options)
+      } else {
+        await workOrders.update(orderId, { status: 'COMPLETED', updatedBy }, options)
+      }
+    })
+  }
+
+  private async readCustomerOrder(workOrders: DeliveryOrderPort, id: string, customerId: string | undefined) {
+    const order = await workOrders.getHeader(id).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) {
+        throw ApiError.badRequest(`Delivery order '${id}' does not exist`)
+      }
+      throw error
+    })
+    const appointmentCustomerId = typeof customerId === 'string' ? customerId.trim() : ''
+    if (!appointmentCustomerId || typeof order.customerId !== 'string' || order.customerId.trim() !== appointmentCustomerId) {
+      throw ApiError.badRequest(`Delivery order '${id}' does not belong to the appointment customer`)
+    }
+    return order
+  }
+
+  private async deliveryWorkOrders(): Promise<DeliveryOrderPort> {
+    return this.workOrders ?? (await import('../work-orders/work-order.module.js')).workOrderService
+  }
+}
+
+function isDelivery(type: AppointmentApiRow['appointmentType'] | undefined): boolean {
+  return type === 'DELIVERY' || type === 'PICKUP_DELIVERY'
 }
 
 /**

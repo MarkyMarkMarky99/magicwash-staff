@@ -4,7 +4,7 @@ import { ApiError } from '../../shared/http/api-error.js'
 import { assemblePortalInvoices, assemblePortalOrders, type SourceRow } from './portal.mapper.js'
 import { portalSources, type PortalSources } from './portal-source-reader.js'
 import { assemblePortalPackages } from './portal-package.mapper.js'
-import { appointmentFields, customerFields, projectPortalProfile } from './portal-profile.mapper.js'
+import { customerFields, projectPortalAppointment, projectPortalProfile } from './portal-profile.mapper.js'
 
 function selectRows(rows: SourceRow[], field: string, value: string | undefined) {
   return value === undefined ? rows : rows.filter((row) => row[field] !== '' && row[field] != null
@@ -48,7 +48,7 @@ export class PortalService {
     const customerPackages = selectRows(memberships, 'customer_id', customerId)
     return {
       customer: projectPortalProfile(customer, customerFields), orders, invoices,
-      appointments: selectRows(appointments, 'CustomerID', customerId).map((row) => projectPortalProfile(row, appointmentFields)),
+      appointments: selectRows(appointments, 'CustomerID', customerId).map(projectPortalAppointment),
       packages: assemblePortalPackages(customerPackages, packages, customers,
         relatedRows(transactions, 'customer_package_id', customerPackages, 'id'), this.now()),
     }

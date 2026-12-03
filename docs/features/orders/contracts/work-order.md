@@ -70,9 +70,11 @@ continues to use that actor. No WorkTransactions or EARN rows are created. Ticke
 are logged and the normal header response with empty ticketProvisioning is still returned.
 APPROVED provisioning is unchanged.
 
-After a successful appointment update requesting COMPLETED, a DELIVERY or PICKUP_DELIVERY
-appointment with a non-empty deliveryOrderId invokes this same work-order COMPLETED update
-with the appointment request actor. Failures are logged and leave the appointment response unchanged.
+After an appointment PATCH requesting COMPLETED, the service processes every stored delivery
+order. It checks each order's customer and skips cancelled orders. Orders still awaiting
+completion use the standard work-order update. For completed orders, including retries after
+a ticket failure, the service closes any open tickets without writing the order header.
+Both paths respect the stock-take freeze. A failure on one order does not stop the others.
 
 ## `PATCH /api/work-orders/:id` — update header
 

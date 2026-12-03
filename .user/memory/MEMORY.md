@@ -2,7 +2,6 @@
 - Branch: `main`; `main` customer-package invoice deployment still needs verification.
 
 ## Branches in flight
-- **`feature/packaging-by-day`** — pre-rebase local copy, shipped to main; delete once the local checkout moves to `origin/main`.
 - **`feat/live-order-helper`** — stale read-only helper awaiting revival and live parity checks; see `.user/memory/feat-live-order-helper.md`.
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
@@ -22,6 +21,7 @@
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
   - All secretaries share one Codex login (MagicwashAI `/codex-home/shared/auth.json`); survival across a token refresh is unproven.
+- **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; next: rebuild MagicwashAI, KLX live test, owner checks LIFF, then lift the KLX-only rule in both agent instruction files.
 - **Corporate count-sheet order** — see `docs/features/orders/corporate-order-form.md`
   - Slip-photo upload on Save not yet tried in a real browser.
   - Owner: update G Drive `PriceList.json` description (price-0 rows may be active for CRYO).
@@ -81,7 +81,6 @@
   - Packaging by-day, unified scan queue and due-date sync: owner to test on prod (first live due-date edit, gun scan, phone).
   - PackageListPage has no pull-to-refresh: its store has no awaitable force reload.
   - Browser-verify the ring head following the arc when a ticket status changes (tap or Start).
-  - Ticket `due_date` goes stale when an order's due date is edited; order update does not rewrite existing tickets.
   - Deferred backend: job-ticket cancel timestamps.
   - Tablet layout for the department page (2–3 order columns) deferred by user; needs an opt-in wide route flag in `App.vue`.
   - Not started: garment registration batch-appends LaundryPhotos on camera close; Approve-gating decision open, see `.user/memory/laundry-photos-batch-append.md`.

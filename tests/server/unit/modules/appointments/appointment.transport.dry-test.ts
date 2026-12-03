@@ -247,6 +247,19 @@ test('update notes sends route AppointmentID as key_value and only the changed p
   await assertUpdateTransport(appointmentUpdateFixtures[0], new Date('2026-04-01T03:05:00.000Z'))
 })
 
+test('clearing delivery links explicitly blanks column I', async () => {
+  const fixture = appointmentUpdateFixtures[1]!
+  await assertUpdateTransport({
+    ...fixture,
+    frontendRequest: { deliveryOrderIds: [], updatedBy: 'driver@magicwash' },
+    expectedUpdateData: [
+      { range: 'Appointments!N3:N3', values: [['driver@magicwash']] },
+      { range: 'Appointments!I3:I3', values: [['']] },
+      { range: 'Appointments!L3:L3', values: [['2026-04-01 10:10:00']] },
+    ],
+  }, new Date('2026-04-01T03:10:00.000Z'))
+})
+
 test('update status sends route AppointmentID as key_value and only the changed patch', async () => {
   await assertUpdateTransport(appointmentUpdateFixtures[1], new Date('2026-04-01T03:10:00.000Z'))
 })
