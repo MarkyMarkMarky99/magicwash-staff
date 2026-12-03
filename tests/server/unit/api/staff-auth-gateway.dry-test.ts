@@ -230,7 +230,14 @@ try {
     assert.equal(result.status, 200)
     assert.deepEqual(result.body, { status: 'COMPLETED', updatedBy: 'AI' })
   }
-  for (const body of [{ status: 'CANCELLED' }, { status: 'APPROVED' }, { status: 'COMPLETED', note: 'x' }, { dueDate: '2026-11-18' }]) {
+  {
+    const req = serviceRequest('/api/work-orders/o1', undefined, 'PATCH')
+    req.body = { dueDate: '2026-11-18', updatedBy: 'spoofed' }
+    const result = await api.handleRequest(req)
+    assert.equal(result.status, 200)
+    assert.deepEqual(result.body, { dueDate: '2026-11-18', updatedBy: 'AI' })
+  }
+  for (const body of [{ status: 'CANCELLED' }, { status: 'APPROVED' }, { status: 'COMPLETED', note: 'x' }, { status: 'COMPLETED', dueDate: '2026-11-18' }, { dueDate: '2026-11-18', quantity: 1 }, {}]) {
     const req = serviceRequest('/api/work-orders/o1', undefined, 'PATCH')
     req.body = body
     const result = await api.handleRequest(req)

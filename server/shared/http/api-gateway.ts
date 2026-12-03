@@ -56,9 +56,13 @@ export class ApiGateway {
     if (hasAiServiceKey && moduleName === 'laundry-items' && Object.keys(req.body ?? {}).some((field) => field !== 'itemId' && field !== 'updatedBy')) {
       throw ApiError.forbidden('AI service key may only update itemId (and optional updatedBy)')
     }
-    if (hasAiServiceKey && moduleName === 'work-orders' && req.method === 'PATCH'
-      && (req.body?.status !== 'COMPLETED' || Object.keys(req.body ?? {}).some((field) => field !== 'status' && field !== 'updatedBy'))) {
-      throw ApiError.forbidden('AI service key may only set work order status to COMPLETED')
+    if (hasAiServiceKey && moduleName === 'work-orders' && req.method === 'PATCH') {
+      const changes = Object.keys(req.body ?? {}).filter((field) => field !== 'updatedBy')
+      const completes = changes.length === 1 && req.body.status === 'COMPLETED'
+      const changesDueDate = changes.length === 1 && changes[0] === 'dueDate'
+      if (!completes && !changesDueDate) {
+        throw ApiError.forbidden('AI service key may only set work order status to COMPLETED or change dueDate')
+      }
     }
     const identity = moduleName === 'staff' && !hasAiServiceKey && !secretary ? await this.authenticateIdentity(req) : undefined
     let staff = secretary ?? (hasAiServiceKey

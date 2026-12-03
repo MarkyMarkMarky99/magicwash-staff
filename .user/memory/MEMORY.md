@@ -21,7 +21,8 @@
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
   - All secretaries share one Codex login (MagicwashAI `/codex-home/shared/auth.json`); survival across a token refresh is unproven.
-- **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; next: rebuild MagicwashAI, KLX live test, owner checks LIFF, then lift the KLX-only rule in both agent instruction files.
+- **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
+- **AI due-date rescheduling** — น้องนัดหมาย 08:15/20:15 (MagicwashAI `due-dates.mjs`); next: watch first live runs, owner decides the asked orders.
 - **Corporate count-sheet order** — see `docs/features/orders/corporate-order-form.md`
   - Slip-photo upload on Save not yet tried in a real browser.
   - Owner: update G Drive `PriceList.json` description (price-0 rows may be active for CRYO).

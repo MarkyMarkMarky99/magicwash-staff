@@ -101,6 +101,7 @@ On this laundry route the key permits only `itemId` and optional `updatedBy` (ot
 The same key also permits collection/item appointments GET, collection POST, item PATCH, and
 collection/item customers GET; job-ticket collection/department-work GET; work-order collection GET; work-transaction collection GET;
 staff directory GET (exactly `GET /api/staff/directory`);
+work-order item PATCH, with either `status` set to COMPLETED or `dueDate` alone (other bodies return 403);
 and job-ticket complete-order, complete-orders, and reopen POST. Job-ticket AI writes are limited to Washing and Ironing.
 All service-key requests resolve their actor via `findStaffById('AI')`
 from the active Staff allowlist; a missing or inactive AI row returns 403. Actor fields are replaced
