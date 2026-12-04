@@ -60,7 +60,7 @@ function groupBy<T>(rows: readonly T[], key: (row: T) => string | null | undefin
 
 export function computeStockTakeReport(session: Session, inventory: Inventory, entries: readonly Entry[]) {
   const report: Report = {
-    session, orders: [], missing: [], conflicts: [], unexpected: [], backward: [], blocked: [],
+    session, orders: [], missing: [], conflicts: [], unexpected: [], blocked: [],
     packingExceptions: [], dispatchExceptions: [], membershipGaps: [], skipped: [],
   }
   const plans: Array<{ orderId: string; tag: string; steps: Extract<ReturnType<typeof inspectRoute>, { steps: unknown }>['steps'] }> = []
@@ -237,8 +237,7 @@ export function computeStockTakeReport(session: Session, inventory: Inventory, e
         }
       } else {
         const issue = { orderId, tag, code: inspected.issue, ticketIds: inspected.ticketIds }
-        if (inspected.issue === 'backward') report.backward.push(issue)
-        else if (inspected.issue === 'cancelled_step' || inspected.issue === 'missing_route_step') report.blocked.push(issue)
+        if (inspected.issue === 'cancelled_step' || inspected.issue === 'missing_route_step') report.blocked.push(issue)
         else {
           report.conflicts.push(issue)
           review = true

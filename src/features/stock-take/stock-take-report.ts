@@ -35,7 +35,6 @@ const codeLabels: Record<string, string> = {
   duplicate_registration: 'Tag registered more than once',
   missing_registration: 'Tag has no registration',
   empty_order: 'Order has no garments',
-  backward: 'Zone is earlier than the recorded tickets',
   cancelled_step: 'A route step is cancelled',
   missing_route_step: 'A route step is missing',
   dispatch_already_started: 'Bag dispatch already started',

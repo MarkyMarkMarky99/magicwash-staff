@@ -446,7 +446,7 @@ session tab and fails closed if it cannot read one.
 | --- | --- | --- |
 | `GET /api/stock-takes` | Signed-in staff | Returns the active session or null. |
 | `POST /api/stock-takes` | Admin | Accepts optional `notes` and opens a session if none is active. |
-| `POST /api/stock-takes/scans` | Signed-in staff | Accepts `sessionId` and `scans`, acknowledges each normalized scan, and returns the number added to the open session. |
+| `POST /api/stock-takes/scans` | Signed-in staff | Accepts `sessionId` and `scans`, returns the accepted normalized scans and number added to the open session, and lists rejected scans with the most recent order's route. A scan is rejected when the tag has live item tickets but none in the scanned department (Packaging for Packed). |
 | `POST /api/stock-takes/close` | Admin | Accepts `sessionId` and ends scanning. |
 | `POST /api/stock-takes/cancel` | Admin | Accepts `sessionId` and abandons the active session before any corrections have been applied. |
 | `GET /api/stock-takes/report` | Admin | Requires the `sessionId` query parameter and returns order accounting, observations that need review, and skipped plans. |

@@ -145,7 +145,36 @@ export class StockTakeService {
       }
       return { ...scan, tag }
     })
-    const missing = normalized.flatMap(scan => {
+    const routesByTag = new Map<string, Ticket[][]>()
+    for (const route of itemRoutes(await this.tickets()).values()) {
+      const tag = normalizeGarmentTagId(route[0]!.laundry_item_id)!
+      const orders = routesByTag.get(tag) ?? []
+      orders.push(route)
+      routesByTag.set(tag, orders)
+    }
+    const rejected: Array<{ scan: Scan; route: string[] }> = []
+    const accepted = normalized.filter(scan => {
+      const orders = routesByTag.get(scan.tag)
+      const department = scan.status === 'Packed' ? 'Packaging' : scan.department
+      if (!orders || orders.some(route => route.some(ticket => ticket.department === department))) return true
+
+      let latestRoute = orders[0]!
+      let latestCreatedAt = ''
+      for (const route of orders) {
+        for (const ticket of route) {
+          const createdAt = stockTakeTimestamp(ticket.created_at) ?? ''
+          if (createdAt > latestCreatedAt) {
+            latestRoute = route
+            latestCreatedAt = createdAt
+          }
+        }
+      }
+      const departments = latestRoute.flatMap(ticket =>
+        ticket.status !== 'Cancelled' && ticket.department ? [ticket.department] : [])
+      rejected.push({ scan, route: [...new Set(departments)] })
+      return false
+    })
+    const missing = accepted.flatMap(scan => {
       const key = scanKey(scan)
       if (known.has(key)) return []
       known.add(key)
@@ -156,7 +185,7 @@ export class StockTakeService {
       }]
     })
     if (missing.length) await repository.batchAppend(missing)
-    return { scans: normalized, added: missing.length }
+    return { scans: accepted, added: missing.length, rejected }
   }
 
   async close(id: string, actor: string) {

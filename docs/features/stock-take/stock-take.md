@@ -24,11 +24,15 @@ The counting view has:
 - In Packed, a Bag panel. Scanning a bag QR (an `MWB-` code or a `/b/<bagId>` URL) sets the current bag and shows it; every following garment scan carries that bag. Scanning another bag QR switches bag. "Bag has no QR" sets the bag to none, and garment scans then carry no bag; pressing it again clears that choice. A garment scan in Packed with no bag chosen is refused with a message. A bag QR scanned outside Packed is refused.
 - Zones other than Packed never send a bag.
 - An acknowledgement strip for the last scan (tag, zone and bag, or the refusal reason), with sound and vibration through the shared scan feedback. A repeated tag in the same zone (and bag) is refused locally with "Already scanned here".
-- A running "N scanned" count, "N waiting to send" when the queue is not empty, and the last eight scans, each marked Waiting or Saved.
+- A running "N scanned" count, "N waiting to send" when the queue is not empty, and the last eight scans, each marked Waiting, Saved or Rejected.
 
 Scanner input: the hardware (keyboard-wedge) scanner is read by `useScannerGunInput` whenever the page is active, counting is on and the camera overlay is closed; staff-card codes are left to the app-level operator handler. The camera is the shared `QrScannerOverlay`, opened by the Scan button and owned by the route through the `scan=1` query (Back closes it). Camera reads go through the same input handler as hardware reads.
 
-Sending: each accepted scan joins a queue that is mirrored to `localStorage` per session and restored on reload. The queue is sent through `stockTakeAction('scans', ...)` in batches of up to 50, one request at a time. The server is idempotent on session, tag, zone and bag, so a retry never double counts. Failure handling:
+Each locally valid scan joins a queue that is mirrored to `localStorage` per session and restored on reload. The queue is sent through `stockTakeAction('scans', ...)` in batches of up to 50, one request at a time. The server is idempotent on session, tag, zone and bag, so a retry never double counts.
+
+The server rejects scans in a department absent from all orders with live item tickets for that tag. Packed scans check for Packaging. Tags without live item tickets still count. A rejected scan is removed from the queue and count, and the device shows the most recent order's route with failure feedback so staff can scan again in the right zone.
+
+Failure handling:
 
 - Network failure, timeout, 429 or 5xx: the batch stays queued, a notice says so, and it retries with growing delay, when the browser comes back online, and on "Retry now".
 - 401 or 403 (for example a device without a card): the queue is kept and the server message shows; "Retry now" sends again.
@@ -56,7 +60,7 @@ The report loads on demand with "Load report" and "Refresh report"; nothing refr
 
 - Orders: one row per open order with found, returned, off-site and expected counts and an Accounted or Review badge; a row expands to its garments with their disposition (found, returned, off-site, missing).
 - Missing garments: tag, garment type, registration photo, last ticket (department, task, step, status), a logistics hint per bag, and any existing resolution and reason.
-- Membership gaps, Conflicts, Unexpected scans, Backward cases, Blocked, Packing exceptions, Dispatch exceptions, Skipped: each lists order, tag and a plain-language reason from the server code, with ticket ids where the server gives them. Empty sections say so.
+- Membership gaps, Conflicts, Unexpected scans, Blocked, Packing exceptions, Dispatch exceptions, Skipped: each lists order, tag and a plain-language reason from the server code, with ticket ids where the server gives them. Empty sections say so.
 
 ### Resolutions
 
@@ -70,7 +74,9 @@ Available only while the session is `CLOSED`. Every resolution is recorded throu
 
 ### Finish
 
-Finish ends the session; the page then shows the final session with its end time. Backward, blocked and skipped garments are not written; loading the report afterwards lists them for the owner.
+Finish can move tickets forward or backward to match the counted zone. Earlier steps become Completed and later steps return to Pending, with Cancelled later steps preserved. A move to In Progress clears the completion time, and a move to Pending clears both start and completion times. For Packed, earlier Packaging tickets keep their status, and the target Packaging ticket becomes Completed only with verified bag evidence.
+
+Finish ends the session; the page then shows the final session with its end time. The report lists blocked and skipped garments for the owner to review.
 
 ## Department work pages
 

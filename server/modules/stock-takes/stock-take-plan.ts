@@ -21,10 +21,11 @@ const baselineSchema = z.object({
   updated_by: z.string().nullable(),
 }).strict()
 const stamp = z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+const stampOrClear = z.union([stamp, z.literal('')])
 const patchSchema = z.object({
-  status: z.enum(['In Progress', 'Completed']),
-  started_at: stamp.optional(),
-  completed_at: stamp.optional(),
+  status: z.enum(['Pending', 'In Progress', 'Completed']),
+  started_at: stampOrClear.optional(),
+  completed_at: stampOrClear.optional(),
   notes: z.string(),
   updated_at: stamp,
   updated_by: z.string().min(1),
@@ -33,7 +34,7 @@ type Patch = z.infer<typeof patchSchema>
 type Baseline = z.infer<typeof baselineSchema>
 type Step = { ticket: Ticket; status: Baseline['status'] }
 export type Scan = z.infer<typeof stockTakeScanSchema>
-export type RouteResult = { issue: 'zone_not_on_route' | 'multiple_tasks' | 'missing_route_step' | 'cancelled_step' | 'backward'; ticketIds: string[] }
+export type RouteResult = { issue: 'zone_not_on_route' | 'multiple_tasks' | 'missing_route_step' | 'cancelled_step'; ticketIds: string[] }
   | { steps: Step[] }
 
 export function inspectRoute(
@@ -69,14 +70,13 @@ export function inspectRoute(
   const earlier = route.filter(ticket => ticket.step_no! < target.step_no! && (scan.status !== 'Packed' || ticket.department !== 'Packaging'))
   const cancelled = earlier.find(ticket => ticket.status === 'Cancelled') ?? (target.status === 'Cancelled' ? target : undefined)
   if (cancelled) return { issue: 'cancelled_step', ticketIds: [cancelled.id] }
-  const later = route.find(ticket => ticket.step_no! > target.step_no! && ['In Progress', 'Completed'].includes(ticket.status!))
-  if (later || (target.status === 'Completed' && status !== 'Completed') || (status === 'Pending' && target.status === 'In Progress')) {
-    return { issue: 'backward', ticketIds: [later?.id ?? target.id] }
-  }
   return {
     steps: route.map(ticket => ({
       ticket,
-      status: ticket === target ? status : earlier.includes(ticket) ? 'Completed' : ticket.status!,
+      status: ticket === target ? status
+        : earlier.includes(ticket) ? 'Completed'
+        : ticket.step_no! > target.step_no! && ticket.status !== 'Cancelled' ? 'Pending'
+        : ticket.status!,
     })),
   }
 }
@@ -110,8 +110,12 @@ export function buildTicketPlan(steps: readonly Step[], sessionId: string, actor
     const before = baselineSchema.parse(baseline(ticket))
     const patch = status === before.status ? null : patchSchema.parse({
       status,
-      ...(before.started_at ? {} : { started_at: now }),
-      ...(status === 'Completed' && !before.completed_at ? { completed_at: now } : {}),
+      ...(status === 'Pending'
+        ? before.started_at && { started_at: '' }
+        : !before.started_at && { started_at: now }),
+      ...(status === 'Completed'
+        ? !before.completed_at && { completed_at: now }
+        : before.completed_at && { completed_at: '' }),
       notes: [before.notes, 'stock-take ' + sessionId].filter(Boolean).join('\n'),
       updated_at: now,
       updated_by: actor,
@@ -145,11 +149,14 @@ export function preflight(rows: readonly PlanRow[], route: readonly Ticket[]) {
     const patch = row.patch ? patchSchema.parse(JSON.parse(row.patch)) : null
     const actual = baseline(ticket)
     if (!matches(actual, before)) atBaseline = false
-    if (!matches(actual, { ...before, ...patch })) applied = false
+    if (!matches(actual, {
+      ...before, ...patch,
+      started_at: patch?.started_at === '' ? null : patch?.started_at ?? before.started_at,
+      completed_at: patch?.completed_at === '' ? null : patch?.completed_at ?? before.completed_at,
+    })) applied = false
     if (patch) {
-      if (!(before.status === 'Pending' || (before.status === 'In Progress' && patch.status === 'Completed'))
-        || (before.started_at && patch.started_at) || (before.completed_at && patch.completed_at)) {
-        throw new Error('Stock-take plan contains an invalid ticket transition')
+      if ((before.started_at && patch.started_at) || (before.completed_at && patch.completed_at)) {
+        throw new Error('Stock-take plan overwrites an existing ticket timestamp')
       }
       updates.push({ keyValue: ticket.id, patch })
       if (actual.updated_at === patch.updated_at && actual.notes === patch.notes) hasWriteEvidence = true

@@ -32,7 +32,11 @@ export const stockTakeScanSchema = z.object({
 })
 
 export const stockTakeScansSchema = stockTakeSessionRequestSchema.extend({ scans: z.array(stockTakeScanSchema).min(1) })
-export const stockTakeScansResponseSchema = z.object({ scans: z.array(stockTakeScanSchema), added: z.number().int().nonnegative() })
+export const stockTakeScansResponseSchema = z.object({
+  scans: z.array(stockTakeScanSchema),
+  added: z.number().int().nonnegative(),
+  rejected: z.array(z.object({ scan: stockTakeScanSchema, route: z.array(z.string()) })),
+})
 
 const claim = z.object({ orderId: id, tag: id })
 export const stockTakeResolutionEntrySchema = claim.extend({
@@ -84,7 +88,6 @@ export const stockTakeReportSchema = z.object({
   membershipGaps: z.array(z.object({ orderId: id, tag: id.nullable(), code: z.string(), confirmed: z.boolean() })),
   conflicts: z.array(z.object({ orderId: id.nullable(), tag: id, code: z.string(), ticketIds: z.array(id) })),
   unexpected: z.array(z.object({ tag: id, code: z.string() })),
-  backward: z.array(issue),
   blocked: z.array(issue),
   packingExceptions: z.array(issue),
   dispatchExceptions: z.array(issue),

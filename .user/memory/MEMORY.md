@@ -10,6 +10,7 @@
 ## Pending work
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.
   - Every session must end Finish or Cancel; an OPEN/CLOSED row in `StockTakes` freezes ticket, bag and garment writes.
+  - 2026-12-04: 4,968 open tickets bulk-set Completed (Logistics kept); owner re-scans to restore, backup `.user/order-cleanup/tickets-backup-2026-12-04.json` in the main checkout.
 - **MagicwashAI local gateway** — handoff: `.user/memory/magicwash-ai-gateway-handoff.md`
   - Live at `ai.magicwash-laundry.com`; corporate-form AI prefill merged to main; prod `VITE_AI_GATEWAY_URL` is set.
   - Need 3–5 more real slips (other branches, harder handwriting) for `scripts/eval-read-slip.js`.

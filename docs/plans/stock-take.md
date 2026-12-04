@@ -15,7 +15,7 @@ scanner.
 
 One shop-wide count session. Staff scan every garment tag where it physically sits. Every open
 order ends either fully accounted for, or with a named list of garments still unaccounted. Ticket
-corrections are applied forward-only in one admin step. No WorkTransactions row is written.
+corrections can move tickets forward or backward in one admin step. No WorkTransactions row is written.
 
 ## Data (registry JSON first, then sheets)
 
@@ -70,7 +70,12 @@ paused by procedure.
   `bag_id`. The bag scan alone never counts its garments. A bag with no readable QR: garments are
   scanned without `bag_id`; they count as found, and go on the packing exception list for bag
   verification (Packaging unchanged).
-- Each scan writes a `SCAN` entry. Retry/dedup key = session + tag + zone (+ `bag_id` in `แพ็คแล้ว`), so distinct observations
+- The server checks the scanned department (Packaging for Packed) against the tag's live `ITEM`
+  tickets across all orders. If the tag has tickets but none in that department, the scan is
+  rejected and the device shows the most recent order's route by ticket creation time, in step
+  order with duplicate departments and Cancelled tickets omitted. Tags without live `ITEM` tickets
+  are accepted.
+- Each accepted scan writes a `SCAN` entry. Retry/dedup key = session + tag + zone (+ `bag_id` in `แพ็คแล้ว`), so distinct observations
   of one tag are kept (not the department page's ticket-id dedup).
 - Scans never write JobTickets.
 - Each scan is acknowledged at once on the scanning device; the admin checklist (found / expected
@@ -88,10 +93,7 @@ paused by procedure.
   `order_id`, tag and `job_ticket_id`; the latest one wins).
 - **Unexpected:** a tag no open order claims: only on a closed order, registered with no order, or
   unknown everywhere.
-- **Backward cases:** the zone is earlier than what tickets already record (a later step
-  `In Progress` / `Completed`, or the target already `Completed`). Not applied; listed for the
-  owner.
-- **Blocked:** a `Cancelled` predecessor or a missing route step. Not applied; listed.
+- **Blocked:** a `Cancelled` predecessor or target, or a missing route step. Not applied; listed.
 - **Packing/dispatch exceptions:** a `Packed` garment without a verified bag link (no or several
   `BagItems` rows for this order, scanned in a different bag than recorded, missing bag image, or
   no live `LOG-BAG` ticket, or one that is `Cancelled`). A stale or mismatched `BagItems` link
@@ -101,24 +103,24 @@ paused by procedure.
 - **Preview:** one `PLAN` row for every live ticket of each planned garment's route, unchanged steps
   included (`patch` empty), so preflight can see added, removed or changed blockers.
 
-## Apply (forward-only)
+## Apply
 
 Each garment's route (its live `ITEM` tickets ordered by `step_no`) is planned and applied as one
-unit. Only forward moves are allowed: a ticket may go `Pending` → `In Progress` / `Completed` or
-`In Progress` → `Completed`; equal state is a no-op. Any other change (reset, touching a
-`Cancelled` or `Completed` ticket) sends the whole garment to review.
+unit. Corrections can move tickets forward or backward. An unchanged status is a no-op.
 
-- zone (D, S): the target task in D is set to S; every earlier step is set `Completed`; later steps
-  untouched.
-- zone `แพ็คแล้ว`: steps before Packaging are set `Completed`. Packaging is set `Completed` only
+- zone (D, S): the target task in D is set to S. Every earlier step is set `Completed`. Later
+  steps return to `Pending`, with `Cancelled` later steps preserved.
+- zone `แพ็คแล้ว`: earlier non-Packaging steps are set `Completed`. The target Packaging ticket is set `Completed` only
   when the tag has exactly one `BagItems` row for this order, its `bag_id` equals the bag the
   garment was scanned in, that bag's `OrderImages` row exists, and the bag's `LOG-BAG` ticket is
   live and `Pending`; otherwise it stays and the garment is on the packing
   exception list (so it stays selectable for a real bag). `ORDER` tickets (`PCK-WEIGHT-KG`,
-  `LOG-BAG`) are never touched.
-- Existing `started_at`, `completed_at`, `scanned_by` and notes are preserved. Newly stamped times
-  (and `updated_at`) are fixed at preview time and stored in `patch`; `updated_by` = admin; `notes` gets `stock-take <id>` appended. No staff is
-  credited for historical work.
+  `LOG-BAG`) are never touched. Later item tickets follow the same rule as other zones.
+- When a status changes to `Completed`, missing start and completion times are stamped. A
+  change to `In Progress` stamps a missing start time and clears the completion time. A change
+  to `Pending` clears both times. Newly stamped times and `updated_at` are fixed at preview time.
+  `updated_by` identifies the admin, `notes` gets `stock-take <id>` appended, and `scanned_by`
+  is preserved. No staff is credited for historical work.
 - Writes use `JobTickets.updateMany` directly, never the transition / packaging / work-order
   services, so no EARN or VOID can be written.
 - Before writing, re-read every ticket of each planned garment and compare the ticket-id set and
@@ -181,5 +183,4 @@ unit. Only forward moves are allowed: a ticket may go `Pending` → `In Progress
 ## Deferred
 
 - Bag-scan shortcut (needs the owner to accept a bag manifest as evidence).
-- Backward corrections (reopen + VOID) — owner reviews case by case.
 - Repeating the count weekly as a drift check.

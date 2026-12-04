@@ -21,7 +21,7 @@ import {
 import { errorText } from '../stock-take-report'
 
 type Ack = { title: string; message: string; tone: 'success' | 'warning' | 'error' }
-type RecentScan = { key: string; tag: string; detail: string; state: 'waiting' | 'saved' }
+type RecentScan = { key: string; tag: string; detail: string; state: 'waiting' | 'saved' | 'rejected' }
 
 const route = useRoute()
 const router = useRouter()
@@ -171,7 +171,7 @@ function handleInput(value: string, source: 'gun' | 'camera'): void {
   seen.add(key)
   scannedCount.value += 1
   setQueue([...queue.value, built.scan])
-  recent.value = [...recent.value, { key, tag: input.tag, detail: scanDetail(built.scan), state: 'waiting' as const }].slice(-MAX_RECENT_SCANS)
+  recent.value = [...recent.value.filter(entry => entry.key !== key), { key, tag: input.tag, detail: scanDetail(built.scan), state: 'waiting' as const }].slice(-MAX_RECENT_SCANS)
   showAck({ title: input.tag, message: scanDetail(built.scan), tone: 'success' }, 'success')
   void flush()
 }
@@ -190,7 +190,23 @@ async function flush(): Promise<void> {
     while (queue.value.length && trackedSessionId === sessionId) {
       const batch = takeBatch(queue.value)
       try {
-        await store.scan(sessionId, batch)
+        const result = await store.scan(sessionId, batch)
+        if (trackedSessionId !== sessionId) return
+        attempts = 0
+        sendNotice.value = null
+        setQueue(removeSent(queue.value, batch))
+        markSaved(result.scans)
+        for (const { scan, route } of result.rejected) {
+          const key = scanKey(scan)
+          if (seen.delete(key)) scannedCount.value -= 1
+          const routeLabel = route.map(department =>
+            countDepartments.find(entry => entry.code === department)?.label ?? department).join(' → ') || 'None'
+          const department = scan.department ?? 'Packaging'
+          const departmentLabel = countDepartments.find(entry => entry.code === department)?.label ?? department
+          const detail = 'Not on route: ' + routeLabel
+          recent.value = recent.value.map(entry => entry.key === key ? { ...entry, state: 'rejected', detail } : entry)
+          showAck({ title: scan.tag, message: 'No ' + departmentLabel + ' step. Route: ' + routeLabel, tone: 'error' }, 'failure')
+        }
       } catch (error) {
         if (trackedSessionId !== sessionId) return
         const failure = classifySendFailure(error)
@@ -208,11 +224,6 @@ async function flush(): Promise<void> {
         }
         return
       }
-      if (trackedSessionId !== sessionId) return
-      attempts = 0
-      sendNotice.value = null
-      setQueue(removeSent(queue.value, batch))
-      markSaved(batch)
     }
   } finally {
     sending.value = false
@@ -331,12 +342,12 @@ onDeactivated(() => { pageActive.value = false })
 
           <ul v-if="recent.length" class="flex flex-col divide-y divide-outline-variant/10 rounded-2xl border border-outline-variant/30 bg-white" aria-label="Recent scans">
             <li v-for="entry in [...recent].reverse()" :key="entry.key" class="flex items-center gap-3 px-3 py-2">
-              <span class="material-symbols-outlined text-[18px]" :class="entry.state === 'saved' ? 'text-primary' : 'text-on-surface-variant'" aria-hidden="true">{{ entry.state === 'saved' ? 'check_circle' : 'schedule' }}</span>
+              <span class="material-symbols-outlined text-[18px]" :class="{ saved: 'text-primary', waiting: 'text-on-surface-variant', rejected: 'text-error' }[entry.state]" aria-hidden="true">{{ { saved: 'check_circle', waiting: 'schedule', rejected: 'error' }[entry.state] }}</span>
               <span class="min-w-0 flex-1">
                 <strong class="block truncate font-label text-sm text-on-surface">{{ entry.tag }}</strong>
-                <span class="block truncate font-label text-xs text-on-surface-variant">{{ entry.detail }}</span>
+                <span class="block truncate font-label text-xs" :class="entry.state === 'rejected' ? 'text-error' : 'text-on-surface-variant'">{{ entry.detail }}</span>
               </span>
-              <span class="font-label text-[10px] uppercase text-on-surface-variant">{{ entry.state === 'saved' ? 'Saved' : 'Waiting' }}</span>
+              <span class="font-label text-[10px] uppercase" :class="entry.state === 'rejected' ? 'text-error' : 'text-on-surface-variant'">{{ entry.state }}</span>
             </li>
           </ul>
         </template>

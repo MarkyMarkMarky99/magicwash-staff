@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { stockTakeReportSchema } from '../../../../../contracts/stock-takes/stock-take-api.schema.js'
+import { stockTakeReportSchema, stockTakeScansResponseSchema } from '../../../../../contracts/stock-takes/stock-take-api.schema.js'
 import { StockTakeService } from '../../../../../server/modules/stock-takes/stock-take.service.js'
 import { buildTicketPlan, inspectRoute, preflight, type Scan, type Ticket } from '../../../../../server/modules/stock-takes/stock-take-plan.js'
 import { computeStockTakeReport, type Entry, type Inventory, type Session } from '../../../../../server/modules/stock-takes/stock-take-report.js'
@@ -112,7 +112,7 @@ test('competing claims need an explicit owner and the latest confirmation wins',
   assert.equal(conflict.plans.length, 0)
 })
 
-test('plans every provisioned route, includes unchanged steps, and blocks backward or incomplete routes', () => {
+test('plans every provisioned route, includes unchanged steps, and blocks cancelled or incomplete routes', () => {
   for (const service of Object.keys(serviceRoutes) as Array<keyof typeof serviceRoutes>) {
     const tickets = route(service)
     const forward = inspectRoute(tickets, service, pack, null, false)
@@ -128,9 +128,8 @@ test('plans every provisioned route, includes unchanged steps, and blocks backwa
   for (const [tickets, expected] of [
     [[{ ...route('WASH')[0]!, status: 'Cancelled' }, route('WASH')[1]!], 'cancelled_step'],
     [[route('WASH')[1]!], 'missing_route_step'],
-    [[route('WASH')[0]!, { ...route('WASH')[1]!, status: 'Completed' }], 'backward'],
   ] as const) {
-    const result = inspectRoute(tickets, 'WASH', expected === 'backward' ? wash : pack, null, false)
+    const result = inspectRoute(tickets, 'WASH', pack, null, false)
     assert.ok('issue' in result)
     assert.equal(result.issue, expected)
   }
@@ -138,7 +137,7 @@ test('plans every provisioned route, includes unchanged steps, and blocks backwa
   const alreadyPacked = route('WASH').map(ticket => ({ ...ticket, status: 'Completed' as const }))
   for (const verified of [true, false]) {
     const result = inspectRoute(alreadyPacked, 'WASH', packed, null, verified)
-    assert.ok('steps' in result, 'a garment already packed in the system is a no-op, not backward')
+    assert.ok('steps' in result, 'a garment already packed in the system is a no-op')
     assert.ok(buildTicketPlan(result.steps, session.id, 'admin', now).every(row => row.patch === null))
   }
 
@@ -152,7 +151,6 @@ test('plans every provisioned route, includes unchanged steps, and blocks backwa
   assert.deepEqual(picked.plans[0]?.steps.map(step => step.status), ['Completed', 'In Progress', 'Pending'])
   assert.equal(computeStockTakeReport(session, inventory(), [scan({ ...wash, department: 'Ironing' })]).report.conflicts[0]?.code, 'zone_not_on_route')
   assert.equal(computeStockTakeReport(session, inventory({ tickets: [last!] }), [scan(wash)]).report.blocked[0]?.code, 'missing_route_step')
-  assert.equal(computeStockTakeReport(session, inventory({ tickets: [first!, { ...last!, status: 'In Progress' }] }), [scan(wash)]).report.backward.length, 1)
 })
 
 test('packing verification and dispatch exceptions preserve Packaging when evidence is incomplete', () => {
@@ -202,6 +200,43 @@ test('preflight compares the route and untouched state and accepts only complete
   assert.equal(preflight(rows, [tickets[0]!, { ...tickets[1]!, status: 'Cancelled' }]).state, 'SKIPPED')
 })
 
+test('a Pending scan moves a completed target and later tickets back, clearing both timestamps', async () => {
+  const { service, tickets, entries } = memory()
+  for (const ticket of tickets) {
+    ticket.status = 'Completed'
+    ticket.started_at = '2026-11-18 11:30:00'
+    ticket.completed_at = '2026-11-18 12:00:00'
+  }
+  const cancelled: Ticket = { ...tickets[1]!, id: 'cancelled', department: 'Logistics', step_no: 3, status: 'Cancelled' }
+  tickets.push(cancelled)
+  const { id } = await service.open(null, 'admin')
+  await service.scans(id, [{ ...wash, status: 'Pending' }], 'staff')
+  assert.equal((await service.finish(id, 'admin')).status, 'APPLIED')
+  assert.deepEqual(tickets.slice(0, 2).map(({ status, started_at, completed_at }) => [status, started_at, completed_at]),
+    [['Pending', '', ''], ['Pending', '', '']])
+  assert.deepEqual(tickets[2], cancelled)
+  assert.equal(entries.filter(row => row.plan_state === 'APPLIED').length, 3)
+})
+
+test('an In Progress scan on a Completed target preserves its start and clears completion', () => {
+  const tickets = route('WASH')
+  tickets[0] = { ...tickets[0]!, status: 'Completed', started_at: '2026-11-18 11:30:00', completed_at: '2026-11-18 12:00:00' }
+  const { plans } = computeStockTakeReport(session, inventory({ tickets }), [scan(wash)])
+  assert.equal(plans.length, 1)
+  const rows = buildTicketPlan(plans[0]!.steps, session.id, 'admin', now)
+    .map((row, index) => ({ ...row, id: String(index), order_id: 'a', laundry_item_id: tag }))
+  const plan = preflight(rows, tickets)
+  assert.equal(plan.state, 'PLANNED')
+  assert.equal(plan.updates.length, 1)
+  const patch = plan.updates[0]!.patch
+  assert.equal(patch.status, 'In Progress')
+  assert.equal(patch.started_at, undefined)
+  assert.equal(patch.completed_at, '')
+  assert.equal(preflight(rows, [{ ...tickets[0], ...patch, completed_at: null }, tickets[1]!]).state, 'APPLIED')
+  const overwrite = { ...rows[0]!, patch: JSON.stringify({ ...patch, completed_at: now }) }
+  assert.throws(() => preflight([overwrite, rows[1]!], tickets), /overwrites an existing ticket timestamp/)
+})
+
 test('planned completions preserve historical actors, times, and notes', () => {
   const [first, second] = route('WASH')
   const result = inspectRoute([
@@ -222,6 +257,7 @@ function memory() {
   const tickets = route('WASH')
   const writes: string[] = []
   let failStateSave = false
+  let ticketReads = 0
   function stored<T>(value: T): T {
     return Object.fromEntries(Object.entries(value as object).map(([key, val]) =>
       [key, typeof val === 'string' && val.startsWith("'") ? val.slice(1) : val])) as T
@@ -251,7 +287,10 @@ function memory() {
       },
     }),
     tickets: () => ({
-      readFresh: async () => tickets.map(row => ({ ...row })),
+      readFresh: async () => {
+        ticketReads++
+        return tickets.map(row => ({ ...row }))
+      },
       updateMany: async updates => {
         writes.push('JobTickets')
         return updates.map(({ keyValue, patch }) => {
@@ -262,7 +301,7 @@ function memory() {
       },
     }),
   })
-  return { service, entries, tickets, writes, failStateSave: (value: boolean) => { failStateSave = value } }
+  return { service, entries, tickets, writes, ticketReads: () => ticketReads, failStateSave: (value: boolean) => { failStateSave = value } }
 }
 
 test('scan batches acknowledge duplicates and retain independent zones and bags', async () => {
@@ -278,6 +317,50 @@ test('scan batches acknowledge duplicates and retain independent zones and bags'
   assert.equal(await service.active().then(row => row?.id), id)
   await service.close(id, 'admin')
   await assert.rejects(service.scans(id, [wash], 'staff'))
+})
+
+test('a scan outside the only order route is rejected and never stored', async () => {
+  const { service, entries, tickets, ticketReads } = memory()
+  tickets.push(
+    { ...tickets[0]!, id: 'tagging', department: 'Tagging', step_no: 0 },
+    { ...tickets[0]!, id: 'cancelled', department: 'DryCleaning', step_no: 3, status: 'Cancelled' },
+    { ...tickets[0]!, id: 'wash-duplicate', step_no: 4 },
+    { ...tickets[0]!, id: 'deleted', department: 'Ironing', deleted_at: now },
+    { ...tickets[0]!, id: 'order-scope', department: 'Ironing', scope: 'ORDER' },
+  )
+  const { id } = await service.open(null, 'admin')
+  const ironing: Scan = { ...wash, department: 'Ironing' }
+  const result = await service.scans(id, [{ ...ironing, tag: 'MWG-' + tag }, packed], 'staff')
+  assert.deepEqual(stockTakeScansResponseSchema.parse(result), {
+    scans: [packed], added: 1, rejected: [{ scan: ironing, route: ['Tagging', 'Washing', 'Packaging'] }],
+  })
+  assert.equal(ticketReads(), 1)
+  assert.deepEqual(entries.map(entry => entry.status), ['Packed'])
+})
+
+test('any order can match the scan, and a rejection shows the order with the newest ticket', async () => {
+  const { service, tickets } = memory()
+  tickets[0]!.created_at = '2026-11-18 11:30:00'
+  tickets.push(
+    { ...tickets[0]!, id: 'iron', order_id: 'b', department: 'Ironing', created_at: '2026-11-18 10:00:00' },
+    { ...tickets[1]!, id: 'tagging', order_id: 'b', department: 'Tagging', step_no: 0, created_at: now },
+  )
+  const { id } = await service.open(null, 'admin')
+  const dryClean: Scan = { ...wash, department: 'DryCleaning' }
+  assert.deepEqual(await service.scans(id, [wash, dryClean], 'staff'), {
+    scans: [wash], added: 1, rejected: [{ scan: dryClean, route: ['Tagging', 'Ironing'] }],
+  })
+})
+
+test('tags without live item tickets are accepted and stored', async () => {
+  const { service, entries, tickets } = memory()
+  tickets[0]!.deleted_at = now
+  tickets[1]!.scope = 'ORDER'
+  const { id } = await service.open(null, 'admin')
+  const ironing: Scan = { ...wash, department: 'Ironing' }
+  const scans = [ironing, { ...ironing, tag: 'TAG00002' }]
+  assert.deepEqual(await service.scans(id, scans, 'staff'), { scans, added: 2, rejected: [] })
+  assert.deepEqual(entries.map(entry => entry.laundry_item_id), [tag, 'TAG00002'])
 })
 
 test('apply retries a failed state save without another ticket write and cannot write WorkTransactions', async () => {

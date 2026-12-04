@@ -38,7 +38,6 @@ const issueSections = computed(() => {
   if (!current) return []
   const rows = (items: readonly { orderId: string; tag: string; code: string; ticketIds: string[] }[]) => items.map(item => ({ orderId: item.orderId, tag: item.tag, text: codeLabel(item.code), ticketIds: item.ticketIds }))
   return [
-    { title: 'Backward cases', icon: 'undo', rows: rows(current.backward) },
     { title: 'Blocked', icon: 'block', rows: rows(current.blocked) },
     { title: 'Packing exceptions', icon: 'inventory_2', rows: rows(current.packingExceptions) },
     { title: 'Dispatch exceptions', icon: 'local_shipping', rows: rows(current.dispatchExceptions) },
