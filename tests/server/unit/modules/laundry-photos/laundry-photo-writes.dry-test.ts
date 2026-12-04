@@ -26,6 +26,15 @@ const headers = [
   'created_by', 'updated_by', 'updated_at', 'checked', 'is_active', 'file_id', 'deleted_at', 'deleted_by',
 ]
 const rows: unknown[][] = []
+const orderHeaders = [
+  'id', 'order_number', 'customer_id', 'received_date', 'due_date', 'service_type', 'status', 'quantity',
+  'hangers', 'bags', 'hangers_image', 'bags_image', 'form_image', 'note', 'timestamp', 'created_by',
+  'updated_at', 'updated_by', 'invoice_id', 'order_name', 'order_description',
+]
+const orderRow = (id: string, status: string) => orderHeaders.map((column) => ({
+  id, customer_id: 'customer-1', received_date: '2026-12-01', due_date: '2026-12-04', service_type: 'WASH', status,
+} as Record<string, string>)[column] ?? '')
+const orderRows = [orderRow('order-1', 'PENDING'), orderRow('order-2', 'PENDING'), orderRow('order-approved', 'APPROVED')]
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -43,6 +52,9 @@ globalThis.fetch = (async (input: URL | string, init?: RequestInit) => {
   }
 
   const path = decodeURIComponent(new URL(url).pathname)
+  if ((init?.method ?? 'GET') === 'GET' && path.includes('/values/OrderForm!')) {
+    return jsonResponse({ values: [orderHeaders, ...orderRows] })
+  }
   if (init?.method === 'GET' && path.endsWith('/values/LaundryPhotos!1:1')) {
     return jsonResponse({ values: [headers] })
   }
@@ -113,6 +125,16 @@ try {
     orderId: 'order-2', imageUrl: 'https://example.test/photo-2.jpg', createdBy: 'staff-2',
   }))
   assert.equal(createdWithoutItems.status, 201)
+  const rowsBeforeLocked = rows.length
+  const locked = await laundryPhotoRoutes.collection.handleRequest(request('POST', {
+    orderId: 'order-approved', imageUrl: 'https://example.test/photo-3.jpg', createdBy: 'staff-3',
+  }))
+  assert.equal(locked.status, 409, 'approved orders must refuse new garment photos')
+  const missing = await laundryPhotoRoutes.collection.handleRequest(request('POST', {
+    orderId: 'order-missing', imageUrl: 'https://example.test/photo-4.jpg', createdBy: 'staff-3',
+  }))
+  assert.equal(missing.status, 404, 'unknown orders must refuse new garment photos')
+  assert.equal(rows.length, rowsBeforeLocked, 'refused creates must not append')
   assert.equal(rows.length, 2)
   assert.deepEqual(rows[1]!.slice(1, 4), ['order-2', '', ''])
 

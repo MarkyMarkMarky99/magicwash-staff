@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import BaseDropdown from '@/shared/components/BaseDropdown.vue'
 
-defineProps<{ reassigning: boolean; reassignDisabled: boolean }>()
+defineProps<{ reassigning: boolean; reassignDisabled: boolean; canRegister: boolean }>()
 
 const emit = defineEmits<{
   addItem: []
@@ -72,6 +72,7 @@ function select(action: 'addItem' | 'openAlbum' | 'openLibrary' | 'registerGarme
           Photo library
         </button>
         <button
+          v-if="canRegister"
           type="button"
           class="flex w-full items-center gap-2 px-3 py-2 text-left font-body text-[12px] text-on-surface transition-colors hover:bg-surface-container-low focus:bg-surface-container-low focus:outline-none active:bg-surface-container"
           @click="select('registerGarments', close)"

@@ -4,7 +4,7 @@ import type { orderItemResponseSchema } from '@contracts/order-items/order-item-
 import BaseDropdown from '@/shared/components/BaseDropdown.vue'
 
 type OrderItem = z.infer<typeof orderItemResponseSchema>
-const props = defineProps<{ item: OrderItem; index: number; photoCount: number }>()
+const props = defineProps<{ item: OrderItem; index: number; photoCount: number; canRegister: boolean }>()
 
 const emit = defineEmits<{
   select: [orderItemId: string, itemId: string | null]
@@ -32,7 +32,7 @@ function selectItem(): void {
     </div>
     <span class="shrink-0 font-label text-[11px] font-semibold text-on-surface-variant">{{ item.quantity ?? '—' }} pcs · {{ photoCount }} BEF photos</span>
   </article>
-  <BaseDropdown panel-class="w-52 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest py-1 shadow-2xl">
+  <BaseDropdown v-if="canRegister" panel-class="w-52 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest py-1 shadow-2xl">
     <template #trigger="{ setTrigger, toggle, triggerAttrs }">
       <button :ref="setTrigger" v-bind="triggerAttrs" type="button" class="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-primary" :aria-label="`Actions for item ${index + 1}`" @click.stop="toggle">
         <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>

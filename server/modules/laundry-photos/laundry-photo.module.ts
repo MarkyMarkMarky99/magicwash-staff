@@ -9,6 +9,7 @@ import {
 import { getLaundryPhotosRepository } from '../../sheets/LaundryPhotos/LaundryPhotos.repository.js'
 import { laundryPhotosRowSchema } from '../../sheets/LaundryPhotos/LaundryPhotos.db-contract.js'
 import { getOrderItemFormsRepository } from '../../sheets/OrderItemForms/OrderItemForms.repository.js'
+import { getOrderFormRepository } from '../../sheets/OrderForm/OrderForm.repository.js'
 import { orderItemFormsRowSchema } from '../../sheets/OrderItemForms/OrderItemForms.db-contract.js'
 import { Mapper, type ApiRowFromFieldMap } from '../../shared/repositories/base.repository.js'
 import type { SheetBatchUpdateContract, SheetRepositoryContract } from '../../shared/repositories/sheet-repository.contract.js'
@@ -60,6 +61,7 @@ type LaundryPhotoRepository = Pick<SheetRepositoryContract<LaundryPhotosDbRow>, 
 export interface LaundryPhotoServiceOptions {
   repository?: LaundryPhotoRepository
   orderItemFormsRepository?: () => Pick<SheetRepositoryContract<OrderItemFormsDbRow>, 'read'>
+  orderStatus?: (orderId: string) => Promise<string | null | undefined>
 }
 
 export function createLaundryPhotoId(): string {
@@ -100,6 +102,7 @@ export class LaundryPhotoService extends BaseCrudService<
 > {
   private readonly photoRepository: LaundryPhotoRepository
   private readonly orderItemFormsRepository: () => Pick<SheetRepositoryContract<OrderItemFormsDbRow>, 'read'>
+  private readonly orderStatus: (orderId: string) => Promise<string | null | undefined>
 
   constructor(input: LaundryPhotoServiceOptions = {}) {
     const repository = input.repository ?? createLaundryPhotoRepository()
@@ -111,6 +114,18 @@ export class LaundryPhotoService extends BaseCrudService<
     })
     this.photoRepository = repository
     this.orderItemFormsRepository = input.orderItemFormsRepository ?? getOrderItemFormsRepository
+    this.orderStatus = input.orderStatus
+      ?? (async (orderId) => (await getOrderFormRepository().readFresh()).find((row) => row.id === orderId)?.status)
+  }
+
+  override async create(payload: unknown): Promise<LaundryPhotoCreateResponse> {
+    const data = parseOrThrow(laundryPhotoApiContract.request.create, payload)
+    const status = await this.orderStatus(data.orderId)
+    if (status === undefined) throw ApiError.notFound('Order not found')
+    if (status !== 'PENDING') {
+      throw ApiError.conflict('Garment photos can only be added before the order is approved')
+    }
+    return super.create(payload)
   }
 
   override async update(id: string, payload: unknown): Promise<LaundryPhotoUpdateResponse> {
