@@ -1,20 +1,20 @@
 import { readScanCode } from '@/shared/utils/scan-code'
 import type { z } from 'zod'
-import { isDepartmentWorkTicket } from '@shared/job-tickets/department-work'
+import { isDepartmentWorkTicket, usesDepartmentRouteSync } from '@shared/job-tickets/department-work'
 import { jobTicketDepartmentSchema, jobTicketStatusSchema } from '@contracts/job-tickets/job-ticket-api.schema'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import { addSheetDateDays, getSheetDateCalendar, normalizeSheetDate } from '@/shared/utils/sheet-date'
 import { ticketMatchesDay } from '@shared/job-tickets/department-day'
 import { normalizeGarmentTagId } from '@/shared/utils/garment-tag-id'
 import type { JobTicketAdvanceResult } from '@/data/job-tickets/job-ticket.service'
-import { departmentLabels, presentScanPopup, type ScanDisplay, type ScanTone } from './scan-result'
+import { blockedSummary, routeChangeSummary, presentScanPopup, type ScanDisplay, type ScanTone } from './scan-result'
 
 export type Department = Extract<z.infer<typeof jobTicketDepartmentSchema>, 'Washing' | 'DryCleaning' | 'Ironing' | 'Packaging' | 'Logistics'>
 export type TicketStatus = z.infer<typeof jobTicketStatusSchema>
 export type StatusFilter = 'ALL' | 'PENDING' | 'IN PROGRESS' | 'COMPLETED'
 export type Grouper = 'item' | 'order'
 export type AdvanceStatus = 'Pending' | 'In Progress'
-export type ScanQueueEntry = { ticketId: string; orderId: string; tag: string; source?: 'gun' | 'selection' }
+export type ScanQueueEntry = { ticketId: string; orderId: string; tag: string; observedStatus: AdvanceStatus; source?: 'gun' | 'selection' }
 
 export const AUTO_SUBMIT_SCAN_COUNT = 10
 export const AUTO_SUBMIT_IDLE_MS = 15_000
@@ -66,11 +66,16 @@ export function resolveScanTag(value: string, tickets: readonly JobTicketDto[], 
   const matching = tickets.filter(ticket => ticket.id && ticket.department === department && ticket.laundryItemId === tag)
   const queued = matching.find(ticket => queue.some(entry => entry.ticketId === ticket.id))
   if (queued) return { ticket: queued, message: 'Already queued' }
-  const candidates = matching.filter(row => row.status === status)
-  if (candidates.length > 1) return { ticket: candidates[0], message: `${candidates.length} tasks for this tag (${candidates.map(row => taskLabel(row) ?? 'no task').join(', ')}). Select them from the list` }
+  let candidates = matching.filter(row => row.status === status)
+  const pendingFallback = !candidates.length && status === 'In Progress' && usesDepartmentRouteSync(department)
+  if (pendingFallback) candidates = matching.filter(row => row.status === 'Pending')
+  if (candidates.length > 1) return { ticket: candidates[0], message: `${candidates.length} tasks for this tag (${candidates.map(row => taskLabel(row) ?? 'no task').join(', ')}). ${pendingFallback ? 'Start them from the Pending tab' : 'Select them from the list'}` }
   const ticket = candidates[0]
-  if (!ticket) return { ticket: matching[0], message: matching.length ? 'Not in this tab' : 'No job for this tag' }
-  return { entry: { ticketId: ticket.id, orderId: ticket.orderId, tag: tag! }, ticket, message: 'Queued' }
+  if (!ticket) {
+    const completedOnly = matching.length && matching.every(row => row.status === 'Completed')
+    return { ticket: matching[0], message: completedOnly ? 'Already completed' : matching.length ? 'Not in this tab' : 'No job for this tag' }
+  }
+  return { entry: { ticketId: ticket.id, orderId: ticket.orderId, tag: tag!, observedStatus: pendingFallback ? 'Pending' : status }, ticket, message: 'Queued' }
 }
 
 export function presentGunScan(value: string, ticket: JobTicketDto | undefined, customer: Pick<OrderInfo, 'customerName' | 'customerIndex'> | undefined, message: string, tone: ScanTone): ScanDisplay {
@@ -91,27 +96,73 @@ export function sortScannedFirst<T extends { id: string }>(tickets: readonly T[]
 }
 
 export function restoreScanQueue(value: unknown, tickets: readonly JobTicketDto[], status: AdvanceStatus, department: Department): ScanQueueEntry[] {
-  if (!Array.isArray(value)) return []
-  const valid = new Map(tickets.filter(ticket => ticket.id && ticket.status === status && ticket.department === department).map(ticket => [ticket.id, ticket]))
-  const restored = new Map<string, ScanQueueEntry>()
-  for (const entry of value) {
-    if (!entry || typeof entry !== 'object' || typeof entry.ticketId !== 'string') continue
+  const valid = new Map(tickets.filter(ticket => ticket.id && ticket.department === department
+    && (ticket.status === status || (status === 'In Progress' && ticket.status === 'Pending' && usesDepartmentRouteSync(department))))
+    .map(ticket => [ticket.id, ticket]))
+  return parseQueueEntries(value, status).filter(entry => {
     const ticket = valid.get(entry.ticketId)
-    if (ticket?.laundryItemId && !restored.has(ticket.id)) {
-      const restoredEntry: ScanQueueEntry = { ticketId: ticket.id, orderId: ticket.orderId, tag: ticket.laundryItemId }
-      if (entry.source === 'selection' || entry.source === 'gun') restoredEntry.source = entry.source
-      restored.set(ticket.id, restoredEntry)
-    }
+    return ticket?.orderId === entry.orderId && ticket.laundryItemId === entry.tag
+  })
+}
+
+function parseQueueEntries(value: unknown, status: AdvanceStatus): ScanQueueEntry[] {
+  if (!Array.isArray(value)) return []
+  const entries = new Map<string, ScanQueueEntry>()
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object' || typeof entry.ticketId !== 'string' || !entry.ticketId
+      || typeof entry.orderId !== 'string' || !entry.orderId || typeof entry.tag !== 'string' || !entry.tag
+      || entries.has(entry.ticketId)) continue
+    const { ticketId, orderId, tag, source, observedStatus } = entry
+    entries.set(ticketId, {
+      ticketId, orderId, tag,
+      observedStatus: observedStatus === 'Pending' || observedStatus === 'In Progress' ? observedStatus : status,
+      ...(source === 'selection' || source === 'gun' ? { source } : {}),
+    })
   }
-  return [...restored.values()]
+  return [...entries.values()]
+}
+
+export function readSavedScanQueue(value: unknown, status: AdvanceStatus): { unsent: ScanQueueEntry[]; sent: ScanQueueEntry[] } {
+  if (Array.isArray(value)) return { unsent: [], sent: parseQueueEntries(value, status) }
+  if (!value || typeof value !== 'object' || !('version' in value) || value.version !== 2) return { unsent: [], sent: [] }
+  const saved = value as { unsent?: unknown; sent?: unknown }
+  const sent = parseQueueEntries(saved.sent, status)
+  const sentIds = new Set(sent.map(entry => entry.ticketId))
+  return { unsent: parseQueueEntries(saved.unsent, status).filter(entry => !sentIds.has(entry.ticketId)), sent }
+}
+
+function garmentKey(entry: ScanQueueEntry): string {
+  return JSON.stringify([entry.orderId, normalizeGarmentTagId(entry.tag)])
+}
+
+export function scanGarmentCount(entries: readonly ScanQueueEntry[]): number {
+  return new Set(entries.map(garmentKey)).size
+}
+
+export function nextAdvanceBatch(entries: readonly ScanQueueEntry[], department: Department): ScanQueueEntry[] {
+  if (!usesDepartmentRouteSync(department)) return entries.slice(0, ADVANCE_BATCH_LIMIT)
+  const groups = new Map<string, ScanQueueEntry[]>()
+  for (const entry of entries) {
+    const key = garmentKey(entry)
+    const group = groups.get(key) ?? []
+    group.push(entry)
+    groups.set(key, group)
+  }
+  const batch: ScanQueueEntry[] = []
+  for (const group of groups.values()) {
+    if (batch.length + group.length <= ADVANCE_BATCH_LIMIT) batch.push(...group)
+  }
+  return batch
 }
 
 export function advanceSummary(result: Extract<JobTicketAdvanceResult, { kind: 'completed' }>, status: AdvanceStatus): string {
-  const blockers = [...new Set(result.blocked.map(ticket => departmentLabels[ticket.blockedByDepartment]))]
+  const alreadyCompleted = result.skipped.filter(entry => entry.reason === 'already_completed').length
   return [
     `${result.advanced.length} ${status === 'Pending' ? 'started' : 'completed'}`,
-    `${result.blocked.length} blocked${blockers.length ? ` by ${blockers.join(', ')}` : ''}`,
-    `${result.skipped.length} skipped`,
+    ...blockedSummary(result.blocked),
+    `${result.skipped.length - alreadyCompleted} skipped`,
+    ...(alreadyCompleted ? [`${alreadyCompleted} already completed`] : []),
+    ...routeChangeSummary(result),
     ...(result.scoreFailed > 0 ? [`Score not saved for ${result.scoreFailed} job${result.scoreFailed === 1 ? '' : 's'}. Tell an admin.`] : []),
   ].join(' · ')
 }

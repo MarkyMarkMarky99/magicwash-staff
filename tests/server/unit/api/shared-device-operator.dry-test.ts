@@ -69,7 +69,7 @@ try {
 
   const originalAdvance = jobTicketAdvanceService.advance
   let received: unknown
-  jobTicketAdvanceService.advance = async body => { received = body; return { kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0 } }
+  jobTicketAdvanceService.advance = async body => { received = body; return { kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0, autoCompleted: [], reset: [] } }
   const request: ApiHandlerRequest = { method: 'POST', params: { id: 'advance' }, query: {}, headers: {}, body: { scannedBy: 'forged', ticketIds: ['ticket'] }, staff: worker }
   try {
     assert.equal((await jobTicketRoutes.item!.handleRequest(request)).status, 200)

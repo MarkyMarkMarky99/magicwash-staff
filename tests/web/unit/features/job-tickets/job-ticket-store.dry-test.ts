@@ -13,6 +13,7 @@ const ticket = (id: string, orderId = 'order-1', status: JobTicketDto['status'] 
 const calls: URL[] = []
 let deferred: Promise<void> | undefined
 let fail = false
+let routeChanges = false
 const originalFetch = globalThis.fetch
 setActivePinia(createPinia())
 const store = useJobTicketStore()
@@ -22,7 +23,8 @@ globalThis.fetch = (async (input, init) => {
   if (init?.method === 'POST') {
     const payload = JSON.parse(String(init.body))
     const advanced = { ticketId: 'shared', laundryItemId: 'shared', status: 'In Progress', startedAt: '2026-10-09 10:00:00', startedBy: 'staff-1', completedAt: null }
-    const data = { kind: 'completed', advanced: [advanced], blocked: [], skipped: [], skippedWithoutTag: 0, scoreFailed: 0 }
+    const data = { kind: 'completed', advanced: [advanced], blocked: [], skipped: [], skippedWithoutTag: 0, skippedSameGarment: 0, skippedStatusChanged: 0, scoreFailed: 0,
+      autoCompleted: routeChanges ? [{ ticketId: 'washing', laundryItemId: 'washing', department: 'Washing' }] : [], reset: [] }
     assert.equal(payload.scannedBy, 'staff-1')
     return Response.json(data)
   }
@@ -71,6 +73,21 @@ try {
     assert.equal(row.scannedBy, 'staff-1')
     row.status = 'Pending'
   }
+  for (const write of [
+    () => store.startOrder({ orderId: 'order-1', department: 'Packaging', scannedBy: 'staff-1' }),
+    () => store.advanceTickets({ department: 'Packaging', fromStatus: 'Pending', scannedBy: 'staff-1', tickets: [{ ticketId: 'shared', orderId: 'order-1' }] }),
+  ]) {
+    routeChanges = true
+    calls.length = 0
+    await write()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls.filter(url => url.pathname.endsWith('/department-work')).map(url => url.searchParams.get('department')), ['Packaging'])
+    assert.equal(store.tickets[0]?.status, 'Pending', 'the active board shows the reloaded row')
+    await store.loadDepartment('Washing')
+    assert.equal(calls.at(-1)?.searchParams.get('department'), 'Washing', 'the inactive department was marked stale')
+    await store.loadDepartment('Packaging')
+  }
+  routeChanges = false
   await store.loadOrder('unused', 'Logistics')
   assert.equal(store.rows.has('older'), true)
   const releaseFirst = store.retainOrder('order-1')

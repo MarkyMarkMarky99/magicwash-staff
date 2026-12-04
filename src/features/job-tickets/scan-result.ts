@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import type { jobTicketDepartmentSchema } from '@contracts/job-tickets/job-ticket-api.schema'
-import type { JobTicketStartOrderResult } from '@/data/job-tickets/job-ticket.service'
+import type { JobTicketAdvanceResult, JobTicketStartOrderResult } from '@/data/job-tickets/job-ticket.service'
 
 export type ScanTone = 'loading' | 'success' | 'warning' | 'error'
 export type ScanPopup = { customerIndex: string | null; photoUrl: string | null; matched: boolean; itemName?: string; unmatchedText?: string }
@@ -31,6 +31,28 @@ export const departmentLabels: Record<z.infer<typeof jobTicketDepartmentSchema>,
   Logistics: 'Logistics',
 }
 
+type AdvanceCompleted = Extract<JobTicketAdvanceResult, { kind: 'completed' }>
+
+export function blockedSummary(blocked: AdvanceCompleted['blocked']): string[] {
+  const legacy = new Set<string>()
+  const reasons = new Set<string>()
+  for (const entry of blocked) {
+    const department = departmentLabels[entry.blockedByDepartment]
+    if (entry.reason === 'bagged') reasons.add('Blocked: garment already in a bag. Resume Packaging Confirm or ask the owner')
+    else if (entry.reason === 'later_completed') reasons.add(`Blocked: ${department} already Completed`)
+    else if (entry.reason === 'earlier_cancelled') reasons.add(`Blocked: ${department} cancelled`)
+    else legacy.add(department)
+  }
+  return [`${blocked.length} blocked${legacy.size ? ` by ${[...legacy].join(', ')}` : ''}`, ...reasons]
+}
+
+export function routeChangeSummary(result: Pick<AdvanceCompleted, 'autoCompleted' | 'reset'>): string[] {
+  return [
+    ...(result.autoCompleted.length ? [`${result.autoCompleted.length} earlier steps completed`] : []),
+    ...(result.reset.length ? [`${result.reset.length} later steps reset to Pending`] : []),
+  ]
+}
+
 export function presentStartOrderResult(result: JobTicketStartOrderResult): { tone: Exclude<ScanTone, 'loading'>; message: string } {
   if (result.kind === 'write_failed') return {
     tone: 'error',
@@ -38,11 +60,16 @@ export function presentStartOrderResult(result: JobTicketStartOrderResult): { to
       ? 'Could not save. Try again'
       : 'Could not save. Check the order before starting again',
   }
-  const departments = [...new Set(result.blocked.map(ticket => departmentLabels[ticket.blockedByDepartment]))]
   return {
-    tone: result.blocked.length ? 'error' : result.skippedWithoutTag ? 'warning' : 'success',
-    message: `${result.advanced.length} advanced · ${result.blocked.length} blocked · ${result.skippedWithoutTag} skipped without tag`
-      + (departments.length ? ` · Blocked by ${departments.join(', ')}` : ''),
+    tone: result.blocked.length ? 'error' : result.skippedWithoutTag || result.skippedSameGarment || result.skippedStatusChanged ? 'warning' : 'success',
+    message: [
+      `${result.advanced.length} advanced`,
+      ...blockedSummary(result.blocked),
+      `${result.skippedWithoutTag} skipped without tag`,
+      ...routeChangeSummary(result),
+      ...(result.skippedSameGarment ? [`${result.skippedSameGarment} skipped for the same garment`] : []),
+      ...(result.skippedStatusChanged ? [`${result.skippedStatusChanged} garments changed meanwhile. Refresh and check`] : []),
+    ].join(' · '),
   }
 }
 

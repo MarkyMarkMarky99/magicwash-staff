@@ -18,7 +18,8 @@ import { getStockTakesRepository, type StockTakesRow } from '../../sheets/StockT
 import { ApiError } from '../../shared/http/api-error.js'
 import { readActiveStockTakes } from '../../shared/services/stock-take-freeze.js'
 import { formatBangkokTimestamp } from '../../shared/utils/bangkok-timestamp.js'
-import { buildTicketPlan, preflight, stockTakeTimestamp, type PlanRow, type Scan, type Ticket } from './stock-take-plan.js'
+import { sheetTimestamp } from '../../shared/utils/sheet-timestamp.js'
+import { buildTicketPlan, preflight, type PlanRow, type Scan, type Ticket } from './stock-take-plan.js'
 import { computeStockTakeReport, entryScan, garmentKey, itemRoutes, scanKey, type Entry, type Inventory, type Session } from './stock-take-report.js'
 
 type Resolution = z.infer<typeof stockTakeResolutionEntrySchema>
@@ -48,9 +49,9 @@ async function readInventory(tickets: Ticket[]): Promise<Inventory> {
 function toSession(row: Partial<StockTakesRow>): Session {
   if (!row.id || !row.status || !row.opened_by || !row.opened_at) throw ApiError.internal('Stock-take session row is incomplete.')
   return {
-    id: row.id, status: row.status, openedAt: stockTakeTimestamp(row.opened_at)!, openedBy: String(row.opened_by),
-    closedAt: stockTakeTimestamp(row.closed_at), closedBy: row.closed_by ? String(row.closed_by) : null,
-    appliedAt: stockTakeTimestamp(row.applied_at), appliedBy: row.applied_by ? String(row.applied_by) : null, notes: row.notes ? String(row.notes) : null,
+    id: row.id, status: row.status, openedAt: sheetTimestamp(row.opened_at)!, openedBy: String(row.opened_by),
+    closedAt: sheetTimestamp(row.closed_at), closedBy: row.closed_by ? String(row.closed_by) : null,
+    appliedAt: sheetTimestamp(row.applied_at), appliedBy: row.applied_by ? String(row.applied_by) : null, notes: row.notes ? String(row.notes) : null,
   }
 }
 
@@ -162,7 +163,7 @@ export class StockTakeService {
       let latestCreatedAt = ''
       for (const route of orders) {
         for (const ticket of route) {
-          const createdAt = stockTakeTimestamp(ticket.created_at) ?? ''
+          const createdAt = sheetTimestamp(ticket.created_at) ?? ''
           if (createdAt > latestCreatedAt) {
             latestRoute = route
             latestCreatedAt = createdAt

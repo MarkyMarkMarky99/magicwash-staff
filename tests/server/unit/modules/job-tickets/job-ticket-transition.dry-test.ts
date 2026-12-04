@@ -15,6 +15,7 @@ function setup(rows: Row[]) {
   const scores: Parameters<WorkTransactionAppender['batchAppend']>[0][] = []
   const service = new JobTicketTransitionService({
     repository: () => ({
+      async readFresh(): Promise<never> { throw new Error('unexpected fresh read') },
       queryBuilder() { return GVizQueryBuilder.fromColumns(deriveGVizColumns(jobTicketsRowSchema)) },
       async readRaw(query: string) {
         rawReads.push(query)
@@ -52,7 +53,7 @@ if (result.kind === 'completed') {
   assert.deepEqual(result.advanced.map(row => [row.startedAt, row.completedAt]), [[timestamp, timestamp], ['previous', timestamp], [timestamp, timestamp]])
   assert.deepEqual(result.skipped, [{ ticketId: 'done', reason: 'status_changed' }, { ticketId: 'deleted', reason: 'not_found' },
     { ticketId: 'wrong', reason: 'not_found' }, { ticketId: 'missing', reason: 'not_found' }])
-  assert.deepEqual(result.blocked, [{ ticketId: 'blocked', laundryItemId: 'blocked', blockedByDepartment: 'Washing' }])
+  assert.deepEqual(result.blocked, [{ ticketId: 'blocked', laundryItemId: 'blocked', blockedByDepartment: 'Washing', reason: 'earlier_unfinished' }])
   assert.equal(result.scoreFailed, 0)
 }
 assert.equal(context.reads.length, 0)
@@ -72,7 +73,7 @@ assert.equal(context.updates.length, 1, 'retry never updates Completed tickets')
 assert.equal(context.scores.length, 1, 'retry never earns again')
 const disallowed = setup([row('pending')])
 const rejected = await disallowed.service.transition(request(['pending'], ['In Progress']))
-assert.deepEqual(rejected, { kind: 'completed', advanced: [], blocked: [], skipped: [{ ticketId: 'pending', reason: 'status_changed' }], scoreFailed: 0 })
+assert.deepEqual(rejected, { kind: 'completed', advanced: [], blocked: [], skipped: [{ ticketId: 'pending', reason: 'status_changed' }], scoreFailed: 0, autoCompleted: [], reset: [] })
 assert.equal(disallowed.updates.length, 0)
 assert.equal(disallowed.scores.length, 0)
 assert.deepEqual(disallowed.reads, [])
@@ -90,7 +91,7 @@ for (const department of ['Tagging', 'Washing', 'DryCleaning', 'Ironing', 'Packa
   assert.equal(result.kind, 'completed')
   if (result.kind === 'completed') {
     assert.deepEqual(result.advanced.map(ticket => ticket.ticketId), ['first'])
-    assert.deepEqual(result.blocked, [{ ticketId: 'second', laundryItemId: 'first', blockedByDepartment: department }])
+    assert.deepEqual(result.blocked, [{ ticketId: 'second', laundryItemId: 'first', blockedByDepartment: department, reason: 'earlier_unfinished' }])
   }
   assert.equal(context.updates.length, 1)
   assert.equal(context.scores.length, 0)

@@ -16,6 +16,7 @@ function setup(rows: Row[], failure?: Error) {
   let scores = 0
   const options: JobTicketTransitionServiceOptions = {
     repository: () => ({
+      async readFresh(): Promise<never> { throw new Error('unexpected fresh read') },
       async readRaw(): Promise<never> { throw new Error('not implemented') },
       queryBuilder(): never { throw new Error('not implemented') },
       async read(query) { reads.push(query); return rows },

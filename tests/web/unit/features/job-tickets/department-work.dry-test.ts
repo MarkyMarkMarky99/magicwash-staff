@@ -34,15 +34,15 @@ assert.deepEqual([...toggleTicketSelection(selected, selectionTicket, 'Pending')
 assert.deepEqual([...toggleTicketSelection(selected, selectionTicket, 'In Progress')], ['tag-a'])
 assert.deepEqual([...toggleTicketSelection(new Set<string>(), { ...selectionTicket, laundryItemId: null }, 'Pending')], [])
 const scanTickets = [selectionTicket, ticket('tag-b', 'order-1', 'Completed')]
-assert.deepEqual(resolveScanTag('tag-a', scanTickets, 'Pending', [], 'Washing'), { entry: { ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a' }, ticket: selectionTicket, message: 'Queued' })
-assert.equal(resolveScanTag('tag-b', scanTickets, 'Pending', [], 'Washing').message, 'Not in this tab')
+assert.deepEqual(resolveScanTag('tag-a', scanTickets, 'Pending', [], 'Washing'), { entry: { ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a', observedStatus: 'Pending' }, ticket: selectionTicket, message: 'Queued' })
+assert.equal(resolveScanTag('tag-b', scanTickets, 'Pending', [], 'Washing').message, 'Already completed')
 assert.equal(resolveScanTag('tag-b', scanTickets, 'Pending', [], 'Washing').ticket, scanTickets[1])
 assert.equal(resolveScanTag('missing', scanTickets, 'Pending', [], 'Washing').message, 'No job for this tag')
 assert.equal(resolveScanTag('missing', scanTickets, 'Pending', [], 'Washing').ticket, undefined)
-const queuedScan = resolveScanTag('tag-a', scanTickets, 'Pending', [{ ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a' }], 'Washing')
+const queuedScan = resolveScanTag('tag-a', scanTickets, 'Pending', [{ ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a', observedStatus: 'Pending' }], 'Washing')
 assert.equal(queuedScan.message, 'Already queued')
 assert.equal(queuedScan.ticket, selectionTicket)
-assert.deepEqual(restoreScanQueue([{ ticketId: 'tag-a' }, { ticketId: 'tag-a' }, { ticketId: 'tag-b' }, { ticketId: 'missing' }], scanTickets, 'Pending', 'Washing'), [{ ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a' }])
+assert.deepEqual(restoreScanQueue([...scanTickets, ...scanTickets].map(row => ({ ticketId: row.id, orderId: row.orderId, tag: row.laundryItemId })), scanTickets, 'Pending', 'Washing'), [{ ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a', observedStatus: 'Pending' }])
 assert.equal(AUTO_SUBMIT_SCAN_COUNT, 10)
 assert.equal(AUTO_SUBMIT_IDLE_MS, 15_000)
 assert.equal(autoSubmitDecision(0, 0, false, true), 'wait')
@@ -53,10 +53,10 @@ assert.equal(autoSubmitDecision(1, 0, false, true), 'flush')
 assert.equal(autoSubmitDecision(10, 10, false), 'flush')
 assert.equal(autoSubmitDecision(11, 11, false), 'flush')
 
-const returnedScan = { ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a' }
-const returnedSelection = { ticketId: 'tag-b', orderId: 'order-1', tag: 'tag-b', source: 'selection' } as const
-const newScan = { ticketId: 'tag-c', orderId: 'order-2', tag: 'tag-c', source: 'gun' } as const
-const missingScan = { ticketId: 'unknown', orderId: 'order-3', tag: 'unknown' }
+const returnedScan = { ticketId: 'tag-a', orderId: 'order-1', tag: 'tag-a', observedStatus: 'Pending' } as const
+const returnedSelection = { ticketId: 'tag-b', orderId: 'order-1', tag: 'tag-b', source: 'selection', observedStatus: 'Pending' } as const
+const newScan = { ticketId: 'tag-c', orderId: 'order-2', tag: 'tag-c', source: 'gun', observedStatus: 'Pending' } as const
+const missingScan = { ticketId: 'unknown', orderId: 'order-3', tag: 'unknown', observedStatus: 'Pending' } as const
 assert.deepEqual(mergeReturnedBatch([returnedScan, returnedSelection, returnedScan], [newScan, { ...returnedScan, tag: 'duplicate' }, newScan]), [
   returnedScan, returnedSelection, newScan,
 ])
@@ -66,7 +66,7 @@ assert.deepEqual(filterAlreadyAdvanced([returnedScan, returnedSelection, newScan
 assert.equal(resolveScanTag('tag-b', scanTickets, 'Pending', [returnedSelection], 'Washing').message, 'Already queued')
 assert.deepEqual(restoreScanQueue([{ ...returnedScan, source: 'selection' }], scanTickets, 'Pending', 'Washing'), [{ ...returnedScan, source: 'selection' }])
 const largeQueue = Array.from({ length: ADVANCE_BATCH_LIMIT + 1 }, (_, index) => ticket(`pending-${index}`, 'order-1', 'Pending'))
-assert.equal(restoreScanQueue(largeQueue.map(row => ({ ticketId: row.id })), largeQueue, 'Pending', 'Washing').length, largeQueue.length)
+assert.equal(restoreScanQueue(largeQueue.map(row => ({ ticketId: row.id, orderId: row.orderId, tag: row.laundryItemId })), largeQueue, 'Pending', 'Washing').length, largeQueue.length)
 
 const taskTickets = [
   { ...ticket('wash-b', 'order-1', 'Pending'), laundryItemId: 'tag-m', taskCode: 'WSH-B', stepNo: 2 },
@@ -77,7 +77,7 @@ const taskTickets = [
 ]
 for (const tag of ['tag-m', 'tag-solo', 'tag-legacy', 'unknown']) {
   for (const status of ['Pending', 'In Progress'] as const) {
-    for (const queue of [[], [{ ticketId: 'wash-solo', orderId: 'order-1', tag: 'tag-solo' }]]) {
+    for (const queue of [[], [{ ticketId: 'wash-solo', orderId: 'order-1', tag: 'tag-solo', observedStatus: 'Pending' }]]) {
       assert.deepEqual(resolveScanTag(`MWG-${tag}`, taskTickets, status, queue, 'Washing'), resolveScanTag(tag, taskTickets, status, queue, 'Washing'))
       assert.deepEqual(resolveScanTag(`mwg-${tag}`, taskTickets, status, queue, 'Washing'), resolveScanTag(tag, taskTickets, status, queue, 'Washing'))
     }
@@ -88,16 +88,18 @@ assert.deepEqual(resolveScanTag('tag-m', taskTickets, 'Pending', [], 'Washing'),
   ticket: taskTickets[0],
   message: '2 tasks for this tag (WSH-B, WSH-A). Select them from the list',
 })
-assert.deepEqual(resolveScanTag('tag-solo', taskTickets, 'Pending', [], 'Washing'), { entry: { ticketId: 'wash-solo', orderId: 'order-1', tag: 'tag-solo' }, ticket: taskTickets[3], message: 'Queued' })
-assert.deepEqual(resolveScanTag('tag-solo', taskTickets, 'Pending', [{ ticketId: 'wash-solo', orderId: 'order-1', tag: 'tag-solo' }], 'Washing').message, 'Already queued')
+assert.deepEqual(resolveScanTag('tag-solo', taskTickets, 'Pending', [], 'Washing'), { entry: { ticketId: 'wash-solo', orderId: 'order-1', tag: 'tag-solo', observedStatus: 'Pending' }, ticket: taskTickets[3], message: 'Queued' })
+assert.deepEqual(resolveScanTag('tag-solo', taskTickets, 'Pending', [{ ticketId: 'wash-solo', orderId: 'order-1', tag: 'tag-solo', observedStatus: 'Pending' }], 'Washing').message, 'Already queued')
 assert.deepEqual(resolveScanTag('tag-legacy', taskTickets, 'Pending', [], 'Washing').entry?.ticketId, 'wash-legacy')
 assert.deepEqual(resolveScanTag('tag-m', [taskTickets[0]!, { ...taskTickets[1]!, taskCode: null }], 'Pending', [], 'Washing'), {
   ticket: taskTickets[0],
   message: '2 tasks for this tag (WSH-B, no task). Select them from the list',
 })
-assert.deepEqual(restoreScanQueue([{ ticketId: 'wash-a' }, { ticketId: 'wash-legacy', orderId: 'order-9', tag: 'stale' }], taskTickets, 'Pending', 'Washing'), [
+assert.deepEqual(restoreScanQueue([
   { ticketId: 'wash-a', orderId: 'order-1', tag: 'tag-m' },
-  { ticketId: 'wash-legacy', orderId: 'order-1', tag: 'tag-legacy' },
+  { ticketId: 'wash-legacy', orderId: 'order-9', tag: 'stale' },
+], taskTickets, 'Pending', 'Washing'), [
+  { ticketId: 'wash-a', orderId: 'order-1', tag: 'tag-m', observedStatus: 'Pending' },
 ])
 assert.deepEqual(restoreScanQueue([{ ticketId: 'WSH-order-1-tag-m' }], taskTickets, 'Pending', 'Washing'), [])
 assert.equal(taskLabel(taskTickets[0]!), 'WSH-B')
@@ -117,10 +119,10 @@ assert.deepEqual(presentScanPopup({ title: 'x', message: 'm', tone: 'error', mat
 assert.deepEqual(recordScan(['a', 'b'], 'c'), ['a', 'b', 'c'])
 assert.deepEqual(recordScan(['a', 'b', 'c'], 'a'), ['b', 'c', 'a'])
 for (const scoreFailed of [1, 3]) {
-  assert.equal(advanceSummary({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed }, 'In Progress'),
+  assert.equal(advanceSummary({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed, autoCompleted: [], reset: [] }, 'In Progress'),
     `0 completed · 0 blocked · 0 skipped · Score not saved for ${scoreFailed} job${scoreFailed === 1 ? '' : 's'}. Tell an admin.`)
 }
-assert.equal(advanceSummary({ kind: 'completed', advanced: [{ ticketId: 'tag-a', laundryItemId: 'tag-a', status: 'In Progress', startedAt: null, completedAt: null }], blocked: [{ ticketId: 'tag-b', laundryItemId: null, blockedByDepartment: 'Washing' }], skipped: [{ ticketId: 'other', reason: 'not_found' }], scoreFailed: 0 }, 'Pending'), '1 started · 1 blocked by Washing · 1 skipped')
+assert.equal(advanceSummary({ kind: 'completed', advanced: [{ ticketId: 'tag-a', laundryItemId: 'tag-a', status: 'In Progress', startedAt: null, startedBy: null, completedAt: null }], blocked: [{ ticketId: 'tag-b', laundryItemId: null, blockedByDepartment: 'Washing' }], skipped: [{ ticketId: 'other', reason: 'not_found' }], scoreFailed: 0, autoCompleted: [], reset: [] }, 'Pending'), '1 started · 1 blocked by Washing · 1 skipped')
 
 const tickets = [ticket('tag-a', 'order-late', 'Pending'), ticket('tag-b', 'order-soon', 'Completed'), ticket('tag-c', 'order-soon', 'In Progress')]
 const orderInfo = new Map([

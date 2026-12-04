@@ -1,3 +1,4 @@
+import { usesDepartmentRouteSync } from '@shared/job-tickets/department-work'
 import { z } from 'zod'
 import { jobTicketCompleteOrderRequestSchema, jobTicketCompleteOrderResponseSchema, jobTicketAdvanceRequestSchema, jobTicketAdvanceResponseSchema, jobTicketDepartmentWorkQuerySchema, jobTicketListQuerySchema, jobTicketResponseSchema, jobTicketStartOrderRequestSchema, jobTicketStartOrderResponseSchema } from '@contracts/job-tickets/job-ticket-api.schema'
 import { apiGet, apiGetList, apiPost, type ListResult } from '@/shared/api/api-client'
@@ -63,6 +64,9 @@ const advanceResponseSchema = z.preprocess(value => {
 }, jobTicketAdvanceResponseSchema)
 
 export function advanceJobTickets(payload: JobTicketAdvancePayload): Promise<JobTicketAdvanceResult> {
+  if (usesDepartmentRouteSync(payload.department) && !jobTicketAdvanceRequestSchema.safeParse(payload).success) {
+    return Promise.resolve({ kind: 'write_failed', certainty: 'rejected', blocked: [], skipped: [] })
+  }
   return apiPost<JobTicketAdvanceResult>(`${ENDPOINT}/advance`, {
     data: payload,
     requestSchema: jobTicketAdvanceRequestSchema,

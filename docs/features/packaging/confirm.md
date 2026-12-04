@@ -20,7 +20,7 @@ are not rejected by this flow. Preserving the previous cross-order check would r
 unfiltered image read or another lookup.
 
 Before any write, every garment must have a non-deleted Packaging ITEM ticket in the order,
-must not belong to another bag, and must pass the same earlier-step gate as ticket advancement.
+must not belong to another bag, and all earlier steps for the garment must be Completed.
 Existing images and bag assignments must match the retry: an existing image must belong to this order with the same photo URL and inferred type. A non-null `weightKg` requires `WEIGHT` with matching numeric `quantity`; null requires `PACK` with blank `quantity` (null, undefined, or empty string). A PACK/WEIGHT type mismatch is a conflict. A legacy `BAG` row with the same id is a conflict. Invalid requests return 422;
 conflicting assignments or unfinished work return 409 with a staff-readable message.
 

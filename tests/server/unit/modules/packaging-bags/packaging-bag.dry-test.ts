@@ -49,6 +49,7 @@ function setup(failAt?: string, afterCommit = false, printerThrows = false) {
   }
   const ticketRepository = {
     queryBuilder() { return GVizQueryBuilder.fromColumns(deriveGVizColumns(jobTicketsRowSchema)) },
+    async readFresh(): Promise<never> { throw new Error('unexpected fresh read') },
     async readRaw(query: string) {
       reads.JobTickets += 1
       const orderIds = [...query.matchAll(/B = '([^']*)'/g)].map(match => match[1])

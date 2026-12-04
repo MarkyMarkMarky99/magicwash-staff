@@ -65,48 +65,78 @@ Returns the full camelCase ticket row.
 ## `PATCH /api/job-tickets/:id`
 
 The request accepts only `status` and `updatedBy`. This is the direct ticket maintenance endpoint;
-department work uses the shared gated transition below. A Completed patch records `updatedBy`
+department work uses the shared transition below. A Completed patch records `updatedBy`
 as the completing `scanned_by` actor; other statuses leave `scanned_by` unchanged.
 
 ## Shared department transition
 
-Start all pending, department batch advancement (including Logistics), and Packaging Confirm use
-`JobTicketTransitionService`. It takes ticket/order ID pairs, department, target status, allowed
-source statuses, and actor, plus optional tickets already read in the request. Missing, deleted,
-and wrong-department tickets are `not_found`; changed source statuses are `status_changed`.
-The lowest earlier unfinished step for the same order and garment blocks, including Cancelled
-and earlier tasks in the same department. All changes use one updateMany. Missing start times
-are stamped; completion stamps completion time and earns once for newly Completed tickets with
-finite numeric work minutes. Failed EARN writes report scoreFailed; retries do not repair scores.
-Packaging allows Pending or In Progress directly to Completed. Other callers retain their usual hop.
-The unused single-ticket `/scan` endpoint has been removed; the scanner queues a batch for `/advance`.
+Start all pending, department batch advancement (including Logistics), and Packaging Confirm share
+`JobTicketTransitionService`. Only Start and advance in Washing, DryCleaning, Ironing, and Packaging
+opt into route sync. Other callers and tickets ineligible for route sync retain their existing
+transition policy. Legacy gating reports `earlier_unfinished` and names the lowest earlier
+unfinished department. Packaging Confirm accepts Pending or In Progress for direct completion.
+The scanner queues tickets for `/advance`.
+
+Route sync uses one authenticated JobTickets snapshot filtered to the requested orders, including
+live Completed rows. Order IDs are strings, garment tags use `normalizeGarmentTagId`, and timestamp
+cells are normalized, including numeric Sheets serials. A live ITEM target needs a nonblank
+normalized tag and a numeric step. Validate ticket/order pairs, department, and source status
+before grouping by order and normalized tag. The lowest step wins, with ties broken by ticket ID.
+Other eligible requests in the group are skipped as `same_garment`. A Completed route target is
+skipped as `already_completed`.
+
+Earlier Pending and In Progress steps become Completed. Their completion and missing start times
+are stamped and `updated_by` records the actor. Their start and scan actors are retained, and no EARN
+is written for them. Later In Progress steps return to Pending with blank start time, starter and
+completion time. Notes append `auto-complete <timestamp> <actor>: <Department> scan` or
+`reset <timestamp> <actor>: <Department> scan`. An earlier Cancelled or later Completed step blocks
+the entire garment with `earlier_cancelled` or `later_completed`.
+
+If any plan has a reset, a second authenticated JobTickets snapshot rebuilds the full routes before
+writing. A change to the plan, route membership, or planned rows' status, start, completion or update
+timestamps drops that garment with `status_changed`. Plans without resets use one read. At final
+validation, planned non-Packaging moves or Packaging resets trigger a single authenticated BagItems
+read. A row with the same order and normalized tag blocks the plan with `bagged`, except for a
+Packaging target that only moves steps forward. Accepted patches use one `updateMany`. A concurrent
+write that lands after the last check can still be overwritten.
 
 ## `POST /api/job-tickets/start-order`
 
-The request accepts a non-empty `orderId`, `department`, and non-empty `scannedBy` staff actor.
-The service reads the order's tickets once. It starts Pending tickets in the requested department
-that have a garment tag and whose lower `stepNo` tickets for the same order and tag, including earlier
-tasks in the same department, are all `Completed`. Blocker checks use only tickets from that order. Pending tickets without tags are
-counted as skipped. Eligible tickets are written together in one batch; an existing `startedAt`
-is retained.
+The request accepts nonempty `orderId`, `department`, and `scannedBy`. It selects live Pending
+tickets for that order and department. Pending tickets without tags are counted in
+`skippedWithoutTag`. Eligible tickets start together and retain an existing start timestamp.
 
-The unwrapped response has two outcomes:
-
-- `completed` — 200, with `advanced` entries containing ticket id, garment tag, `In Progress`
-  status, nullable start time, and nullable `startedBy`; `blocked` entries containing ticket id, garment tag, and blocking
-  department; and a non-negative `skippedWithoutTag` count
-- `write_failed` — 502 for a rejected write or 500 for an unknown write outcome, with `certainty`,
-  `blocked`, and `skippedWithoutTag`; no advanced entries are reported
+The unwrapped HTTP 200 `completed` response includes `advanced` entries with ticket and garment IDs,
+`In Progress` status, and nullable `startedAt` and `startedBy`. Its `blocked` entries contain the ticket
+and garment IDs, blocking department and optional reason. The `autoCompleted` and `reset` arrays hold
+`{ ticketId, department, laundryItemId }` entries. Counts include `skippedWithoutTag`,
+`skippedSameGarment` and `skippedStatusChanged`. A write failure returns `write_failed` with
+`certainty`, `blocked` and `skippedWithoutTag`. Rejections return HTTP 502 and unknown outcomes return HTTP 500.
 
 ## `POST /api/job-tickets/advance`
 
-The request names a department, a source status of `Pending` or `In Progress`, a non-empty staff actor, and 1–200 ticket and order ID pairs. IDs and actor are trimmed. Repeated ticket IDs are processed once. The service reads JobTickets with one `readRaw` query per chunk of up to 50 requested orders, filtered to Pending, In Progress, or Cancelled and those order ids; it checks only tickets from each requested order. An order with a requested ticket outside those reads (Completed or missing) is read in full so the skip reason stays exact. Missing or deleted tickets and department mismatches are skipped as `not_found`; tickets whose status changed are skipped as `status_changed`. The lowest incomplete earlier step for the same order and garment blocks an update, including an earlier task in the same department, and the response names its department.
+The request names a department, a source status of `Pending` or `In Progress`, a nonempty staff actor
+and 1–200 ticket/order pairs. Each pair may include `observedStatus` of `Pending` or `In Progress`.
+IDs and actor are trimmed and repeated ticket IDs are processed once. Missing, deleted, and
+wrong-department tickets are `not_found`. Changed source statuses are `status_changed`.
 
-Eligible Pending tickets move to In Progress; eligible In Progress tickets move to Completed. The existing start time is retained, or stamped if missing. Completion stamps the completion time. The starter is recorded with a missing start time; only completion records the completing actor in `scanned_by`. The update actor is recorded on either hop. Eligible tickets are written in one batch.
+Pending advances to In Progress. The In Progress tab completes In Progress tickets, or Pending
+tickets that qualify for route sync and were explicitly observed as Pending. Legacy advance reads
+open statuses in chunks of up to 50 orders and reads an order in full if a requested ticket is
+missing from the open results.
 
-Completing a ticket through `/api/job-tickets/advance` appends one WorkTransactions EARN row with the ticket's `work_minutes` and `created_by` set to the staff StaffId; accepting work (Pending → In Progress) earns nothing. Tickets without `work_minutes` (created before the column existed) earn nothing and are not reported. If the score write fails, the affected tickets are counted in `scoreFailed` and the page shows “Score not saved … Tell an admin”; completion itself still succeeds.
+The target retains its existing start time, or receives one with the starter when missing. Completion
+stamps completion time and records the scan actor. The update actor is recorded on either hop.
+Each completed target with finite numeric work minutes earns one WorkTransactions EARN credited
+to the staff actor. `scoreFailed` counts failed score writes and the page reports those failures.
+Ticket completion still succeeds if score writes fail.
 
-The unwrapped response is `completed` with HTTP 200, or `write_failed` with HTTP 502 for a rejected write and HTTP 500 for an uncertain write. Completed responses list advanced ticket IDs, nullable garment IDs, new statuses, and nullable start and completion times, plus blocked and skipped entries and a non-negative integer `scoreFailed` count. Failed writes report certainty, blocked entries, and skipped entries without claiming advancement.
+The unwrapped HTTP 200 `completed` response lists `advanced` entries with ticket ID, nullable
+garment ID, status, and nullable start, starter, and completion fields. It also has `autoCompleted`
+and `reset` arrays of `{ ticketId, department, laundryItemId }`, `blocked` entries with ticket ID,
+nullable garment ID, blocking department and optional reason, `skipped` entries with ticket ID and
+reason, and the nonnegative `scoreFailed` count. A write failure returns `write_failed` with
+`certainty`, `blocked` and `skipped`. Rejections return HTTP 502 and unknown outcomes return HTTP 500.
 
 ## `POST /api/job-tickets/complete-order`
 

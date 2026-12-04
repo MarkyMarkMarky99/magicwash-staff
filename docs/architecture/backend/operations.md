@@ -243,6 +243,22 @@ non-ISSUED statuses pass through, and cancellation does not zero the computed ba
 matching InvoiceViewSync.js. Deleted invoices are omitted. Historical materialized-view
 row order, stale rows, and stale calculated values are not reconstructible from live sources.
 
+## Department scan and Start
+
+Only garment-department advance and Start opt into route sync. They plan against live JobTickets
+from one authenticated `readFresh` snapshot filtered to the requested orders, with normalized order
+IDs, garment tags and timestamps. One plan per garment can complete earlier steps without EARN and
+reset later In Progress steps. A planned reset triggers one more snapshot. The service rebuilds
+each plan and drops changed garments before submitting one `updateMany`. Plans without resets
+write after one JobTickets read. A concurrent write that lands after the last check can still be
+overwritten.
+
+BagItems is read once at final validation when a plan resets Packaging or moves a non-Packaging
+step. An existing assignment blocks the plan unless the Packaging target only moves steps forward.
+Packaging Confirm and Logistics advance keep their legacy transition policy. Complete-order and
+complete-orders continue bypassing gating and scoring. See the
+[job-ticket contract](../../features/orders/contracts/job-ticket.md) for outcomes and audit fields.
+
 ## Sheets writes and certainty
 
 Schema key order is physical column order for GViz reads; never reorder it cosmetically. Append

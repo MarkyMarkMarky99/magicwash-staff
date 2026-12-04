@@ -7,7 +7,7 @@ import { WriteRejectedError, WriteTransportError } from '../../../../../server/s
 
 type Row = Partial<z.infer<typeof jobTicketsRowSchema>>
 const row = (values: Row = {}): Row => ({
-  id: 'one', order_id: '1', laundry_item_id: 'tag-1', department: 'Washing',
+  id: 'one', order_id: '1', laundry_item_id: 'tag-1', department: 'Logistics',
   step_no: 2, status: 'Pending', started_at: null, completed_at: null, deleted_at: null, work_minutes: 12, ...values,
 })
 function setup(rows: Row[], error?: Error, scoreError?: Error) {
@@ -19,6 +19,7 @@ function setup(rows: Row[], error?: Error, scoreError?: Error) {
   let updateSucceeded = false
   const service = new JobTicketAdvanceService({
     repository: () => ({
+      async readFresh(): Promise<never> { throw new Error('unexpected fresh read') },
       queryBuilder() { return GVizQueryBuilder.fromColumns(deriveGVizColumns(jobTicketsRowSchema)) },
       async readRaw(query: string) {
         rawReads.push(query)
@@ -45,7 +46,7 @@ function setup(rows: Row[], error?: Error, scoreError?: Error) {
   return { service, rawReads, reads, batches, earnBatches, get workRepositoryCalls() { return workRepositoryCalls } }
 }
 const request = (tickets: { ticketId: string; orderId: string }[], fromStatus: 'Pending' | 'In Progress' = 'Pending') =>
-  ({ department: 'Washing', fromStatus, tickets, scannedBy: ' staff ' })
+  ({ department: 'Logistics', fromStatus, tickets, scannedBy: ' staff ' })
 
 const pending = setup([
   row({ id: 'one', order_id: 1 as unknown as string }),
@@ -88,9 +89,9 @@ assert.deepEqual(mixed.reads.sort(), ['1', '2'], 'orders with a requested ticket
 assert.equal(mixed.rawReads.length, 1)
 assert.deepEqual(result, {
   kind: 'completed',
-  scoreFailed: 0,
+  scoreFailed: 0, autoCompleted: [], reset: [],
   advanced: [{ ticketId: 'done', laundryItemId: 'tag-1', status: 'Completed', startedAt: '2026-09-23 10:00:00', startedBy: 'staff', completedAt: '2026-09-23 10:00:00' }],
-  blocked: [{ ticketId: 'blocked', laundryItemId: 'tag-2', blockedByDepartment: 'Tagging' }],
+  blocked: [{ ticketId: 'blocked', laundryItemId: 'tag-2', blockedByDepartment: 'Tagging', reason: 'earlier_unfinished' }],
   skipped: [
     { ticketId: 'missing', reason: 'not_found' }, { ticketId: 'wrong', reason: 'not_found' },
     { ticketId: 'changed', reason: 'status_changed' }, { ticketId: 'deleted', reason: 'not_found' },
@@ -107,7 +108,7 @@ assert.deepEqual(mixed.earnBatches[0]!.map(({ id, ...row }) => row), [
 ])
 const empty = setup([row({ status: 'Completed' })])
 assert.deepEqual(await empty.service.advance(request([{ ticketId: 'one', orderId: '1' }])), {
-  kind: 'completed', advanced: [], blocked: [], skipped: [{ ticketId: 'one', reason: 'status_changed' }], scoreFailed: 0,
+  kind: 'completed', advanced: [], blocked: [], skipped: [{ ticketId: 'one', reason: 'status_changed' }], scoreFailed: 0, autoCompleted: [], reset: [],
 })
 assert.equal(empty.batches.length, 0)
 assert.equal(empty.earnBatches.length, 0)
@@ -176,9 +177,9 @@ const sequential = setup([
   row({ id: 'wash-d', step_no: 2, task_code: 'WSH-D', laundry_item_id: 'tag-2', work_minutes: 6 }),
 ])
 assert.deepEqual(await sequential.service.advance(request(['wash-b', 'wash-d'].map(ticketId => ({ ticketId, orderId: '1' })))), {
-  kind: 'completed', scoreFailed: 0,
+  kind: 'completed', scoreFailed: 0, autoCompleted: [], reset: [],
   advanced: [{ ticketId: 'wash-d', laundryItemId: 'tag-2', status: 'In Progress', startedAt: '2026-09-23 10:00:00', startedBy: 'staff', completedAt: null }],
-  blocked: [{ ticketId: 'wash-b', laundryItemId: 'tag-1', blockedByDepartment: 'Washing' }],
+  blocked: [{ ticketId: 'wash-b', laundryItemId: 'tag-1', blockedByDepartment: 'Logistics', reason: 'earlier_unfinished' }],
   skipped: [],
 })
 const sequentialCompletion = setup([
@@ -216,7 +217,7 @@ const cancelledGate = setup([
 ])
 const cancelledResult = await cancelledGate.service.advance(request([{ ticketId: 'next', orderId: '12345678' }]))
 assert.deepEqual(cancelledResult.kind === 'completed' ? cancelledResult.blocked : null,
-  [{ ticketId: 'next', laundryItemId: 'tag-9', blockedByDepartment: 'Tagging' }], 'a Cancelled earlier ticket still blocks; numeric order ids match')
+  [{ ticketId: 'next', laundryItemId: 'tag-9', blockedByDepartment: 'Tagging', reason: 'earlier_unfinished' }], 'a Cancelled earlier ticket still blocks; numeric order ids match')
 assert.deepEqual(cancelledGate.reads, [])
 assert.equal(cancelledGate.rawReads.length, 1)
 

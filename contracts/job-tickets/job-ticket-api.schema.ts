@@ -142,19 +142,29 @@ export const jobTicketAdvanceRequestSchema = z.object({
   tickets: z.array(z.object({
     ticketId: z.string().trim().min(1),
     orderId: z.string().trim().min(1),
+    observedStatus: z.enum(['Pending', 'In Progress']).optional(),
   })).min(1).max(200),
   scannedBy: z.string().trim().min(1),
 })
+
+const routeBlockReasonSchema = z.enum(['earlier_unfinished', 'earlier_cancelled', 'later_completed', 'bagged'])
+const routeChangeSchema = z.object({
+  ticketId: z.string(),
+  department: jobTicketDepartmentSchema,
+  laundryItemId: z.string(),
+})
+const routeChanges = { autoCompleted: z.array(routeChangeSchema), reset: z.array(routeChangeSchema) }
 
 const jobTicketAdvanceBlockedSchema = z.object({
   ticketId: z.string(),
   laundryItemId: z.string().nullable(),
   blockedByDepartment: jobTicketDepartmentSchema,
+  reason: routeBlockReasonSchema.optional(),
 })
 
 const jobTicketAdvanceSkippedSchema = z.object({
   ticketId: z.string(),
-  reason: z.enum(['not_found', 'status_changed']),
+  reason: z.enum(['not_found', 'status_changed', 'already_completed', 'same_garment']),
 })
 
 export const jobTicketAdvanceResponseSchema = z.discriminatedUnion('kind', [
@@ -170,6 +180,7 @@ export const jobTicketAdvanceResponseSchema = z.discriminatedUnion('kind', [
     })),
     blocked: z.array(jobTicketAdvanceBlockedSchema),
     skipped: z.array(jobTicketAdvanceSkippedSchema),
+    ...routeChanges,
     scoreFailed: z.number().int().min(0),
   }),
   z.object({
@@ -184,6 +195,7 @@ const jobTicketStartOrderBlockedSchema = z.object({
   ticketId: z.string(),
   laundryItemId: z.string(),
   blockedByDepartment: jobTicketDepartmentSchema,
+  reason: routeBlockReasonSchema.optional(),
 })
 
 export const jobTicketStartOrderResponseSchema = z.discriminatedUnion('kind', [
@@ -198,6 +210,9 @@ export const jobTicketStartOrderResponseSchema = z.discriminatedUnion('kind', [
     })),
     blocked: z.array(jobTicketStartOrderBlockedSchema),
     skippedWithoutTag: z.number().int().min(0),
+    ...routeChanges,
+    skippedSameGarment: z.number().int().min(0),
+    skippedStatusChanged: z.number().int().min(0),
   }),
   z.object({
     kind: z.literal('write_failed'),

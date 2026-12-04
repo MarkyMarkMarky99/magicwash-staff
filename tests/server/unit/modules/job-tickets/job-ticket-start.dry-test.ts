@@ -19,6 +19,7 @@ function serviceWith(rows: Array<Partial<JobTicketRow>>, updateError?: Error) {
   const batches: unknown[] = []
   const service = new JobTicketStartService({
     repository: () => ({
+      async readFresh() { reads.push('fresh'); return rows },
       async readRaw(): Promise<never> { throw new Error('not implemented') },
       queryBuilder(): never { throw new Error('not implemented') },
       async read(query) { reads.push(query); return rows.filter(row => row.order_id === query?.where?.order_id) },
@@ -41,14 +42,14 @@ const mixed = serviceWith([
   ticket({ id: 'different-order', order_id: 'order-2', department: 'Tagging', step_no: 1, status: 'Pending' }),
 ])
 assert.deepEqual(await mixed.service.startOrder(payload), {
-  kind: 'completed',
+  kind: 'completed', autoCompleted: [], reset: [], skippedSameGarment: 0, skippedStatusChanged: 0,
   advanced: [
     { ticketId: 'ticket-1', laundryItemId: 'tag-1', status: 'In Progress', startedAt: '2026-09-23 10:00:00', startedBy: 'staff-1' },
     { ticketId: 'ticket-2', laundryItemId: 'tag-2', status: 'In Progress', startedAt: '2026-09-22 09:00:00', startedBy: null },
   ],
   blocked: [], skippedWithoutTag: 1,
 })
-assert.deepEqual(mixed.reads, [{ where: { order_id: 'order-1' } }])
+assert.deepEqual(mixed.reads, ['fresh'])
 assert.deepEqual(mixed.batches, [[
   { keyValue: 'ticket-1', patch: { status: 'In Progress', started_at: '2026-09-23 10:00:00', started_by: 'staff-1', updated_by: 'staff-1' } },
   { keyValue: 'ticket-2', patch: { status: 'In Progress', updated_by: 'staff-1' } },
@@ -60,8 +61,8 @@ const blocked = serviceWith([
   ticket({ id: 'missing', laundry_item_id: null as unknown as string }),
 ])
 assert.deepEqual(await blocked.service.startOrder(payload), {
-  kind: 'completed', advanced: [],
-  blocked: [{ ticketId: 'ticket-1', laundryItemId: 'tag-1', blockedByDepartment: 'Tagging' }],
+  kind: 'completed', autoCompleted: [], reset: [], skippedSameGarment: 0, skippedStatusChanged: 0, advanced: [],
+  blocked: [{ ticketId: 'ticket-1', laundryItemId: 'tag-1', blockedByDepartment: 'Tagging', reason: 'earlier_unfinished' }],
   skippedWithoutTag: 1,
 })
 assert.equal(blocked.batches.length, 0)
@@ -71,9 +72,9 @@ const sequential = serviceWith([
   ticket({ id: 'wash-b', task_code: 'WSH-B', step_no: 2 }),
 ])
 assert.deepEqual(await sequential.service.startOrder(payload), {
-  kind: 'completed',
+  kind: 'completed', autoCompleted: [], reset: [], skippedSameGarment: 0, skippedStatusChanged: 0,
   advanced: [{ ticketId: 'wash-a', laundryItemId: 'tag-1', status: 'In Progress', startedAt: '2026-09-23 10:00:00', startedBy: 'staff-1' }],
-  blocked: [{ ticketId: 'wash-b', laundryItemId: 'tag-1', blockedByDepartment: 'Washing' }],
+  blocked: [{ ticketId: 'wash-b', laundryItemId: 'tag-1', blockedByDepartment: 'Washing', reason: 'earlier_unfinished' }],
   skippedWithoutTag: 0,
 })
 assert.deepEqual(sequential.batches, [[

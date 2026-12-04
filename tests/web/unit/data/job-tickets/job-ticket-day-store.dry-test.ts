@@ -30,7 +30,7 @@ globalThis.fetch = (input, init) => {
         ticketId: 'shared', laundryItemId: 'shared', status: 'In Progress',
         startedAt: '2026-12-02 10:00:00', startedBy: 'staff-1', completedAt: null,
       }],
-      blocked: [], skipped: [], skippedWithoutTag: 0, scoreFailed: 0,
+      blocked: [], skipped: [], skippedWithoutTag: 0, scoreFailed: 0, autoCompleted: [], reset: [],
     }))
   }
   const url = new URL(String(input), 'http://localhost')

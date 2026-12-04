@@ -23,10 +23,11 @@ import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import { useCustomerStore } from '@/data/customers/customer.store'
 import { currentActor } from '@/shared/config/actor'
+import { usesDepartmentRouteSync } from '@shared/job-tickets/department-work'
 import { ApiError } from '@/shared/api/api-client'
 import { feedback, primeFeedbackAudio } from '@/shared/utils/scan-feedback'
 import { formatSheetDate, getSheetDateCalendar, todaySheetDate } from '@/shared/utils/sheet-date'
-import { ADVANCE_BATCH_LIMIT, AUTO_SUBMIT_IDLE_MS, advanceSummary, autoSubmitDecision, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, packedDate, presentGunScan, readDay, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, stepDayMonth, taskLabel, ticketSelectLabel, toggleTicketSelection } from '../department-work'
+import { AUTO_SUBMIT_IDLE_MS, advanceSummary, autoSubmitDecision, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, nextAdvanceBatch, packedDate, presentGunScan, readDay, readSavedScanQueue, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, scanGarmentCount, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, stepDayMonth, taskLabel, ticketSelectLabel, toggleTicketSelection } from '../department-work'
 import type { AdvanceStatus, Department, Grouper, OrderInfo, ScanQueueEntry, TicketStatus } from '../department-work'
 import { presentStartOrderResult, type ScanDisplay } from '../scan-result'
 import { useScanNotice } from '../composables/useScanNotice'
@@ -240,8 +241,9 @@ function queueKey(code: string, status: AdvanceStatus): string {
 function persistQueue(): void {
   if (!restoredQueueKey) return
   try {
-    const queue = [...inFlightBatch.value, ...pendingQueue.value]
-    if (queue.length) localStorage.setItem(restoredQueueKey, JSON.stringify(queue))
+    const unsent = pendingQueue.value
+    const sent = inFlightBatch.value
+    if (unsent.length || sent.length) localStorage.setItem(restoredQueueKey, JSON.stringify({ version: 2, unsent, sent }))
     else localStorage.removeItem(restoredQueueKey)
   } catch { /* storage unavailable */ }
 }
@@ -271,7 +273,7 @@ function scheduleAutoSubmit(): void {
   }
 }
 
-watch([() => department.value?.code, fromStatus, listLoading, listError, pageActive], ([code, status, loading, error, active], previous) => {
+watch([() => department.value?.code, fromStatus, listLoading, listError, pageActive], async ([code, status, loading, error, active], previous) => {
   if (!active) return
   const key = code && status ? queueKey(code, status) : ''
   if (key === restoredQueueKey) {
@@ -286,8 +288,23 @@ watch([() => department.value?.code, fromStatus, listLoading, listError, pageAct
   confirmIntent.value = null
   if (!key || !code || !status || loading || error) return
   restoredQueueKey = key
-  try { setPendingQueue(restoreScanQueue(JSON.parse(localStorage.getItem(key) ?? 'null'), departmentTickets.value, status, code)) }
-  catch { setPendingQueue([]) }
+  let savedValue: unknown
+  try { savedValue = JSON.parse(localStorage.getItem(key) ?? 'null') }
+  catch { savedValue = null }
+  const saved = readSavedScanQueue(savedValue, status)
+  inFlightBatch.value = saved.sent
+  setPendingQueue(saved.sent.length ? saved.unsent : restoreScanQueue(saved.unsent, departmentTickets.value, status, code))
+  if (saved.sent.length) {
+    const returned = await reconcileBatch(saved.sent, code, status, true, Array.isArray(savedValue))
+    if (returned === null) {
+      restoredQueueKey = ''
+      inFlightBatch.value = []
+      return
+    }
+    inFlightBatch.value = []
+    const currentUnsent = restoreScanQueue(pendingQueue.value, departmentTickets.value, status, code)
+    setPendingQueue(mergeReturnedBatch(returned, currentUnsent))
+  }
   scheduleAutoSubmit()
 }, { immediate: true })
 
@@ -296,13 +313,14 @@ watch(syncingOrderIds, (current, previous) => {
 })
 
 function toggleTicket(ticket: JobTicketDto): void {
-  if (!restoredQueueKey || tapStates.value.get(ticket.id) === 'saving') return
-  const next = toggleTicketSelection(selectedTicketIds.value, ticket, fromStatus.value)
+  const observedStatus = fromStatus.value
+  if (!observedStatus || !restoredQueueKey || tapStates.value.get(ticket.id) === 'saving') return
+  const next = toggleTicketSelection(selectedTicketIds.value, ticket, observedStatus)
   if (next.has(ticket.id) === selectedTicketIds.value.has(ticket.id)) return
   if (next.has(ticket.id)) {
     if (!ticket.laundryItemId || pendingQueue.value.some(entry => entry.ticketId === ticket.id)) return
     const wasEmpty = !pendingQueue.value.length
-    setPendingQueue([...pendingQueue.value, { ticketId: ticket.id, orderId: ticket.orderId, tag: ticket.laundryItemId, source: 'selection' }])
+    setPendingQueue([...pendingQueue.value, { ticketId: ticket.id, orderId: ticket.orderId, tag: ticket.laundryItemId, observedStatus, source: 'selection' }])
     if (wasEmpty) scheduleAutoSubmit()
   } else {
     setPendingQueue(pendingQueue.value.filter(entry => entry.ticketId !== ticket.id))
@@ -349,12 +367,26 @@ function sendConfirmed(): void {
   void sendPending(true)
 }
 
-async function reconcileBatch(batch: ScanQueueEntry[], code: Department, status: AdvanceStatus): Promise<ScanQueueEntry[]> {
+async function reconcileBatch(
+  batch: ScanQueueEntry[], code: Department, status: AdvanceStatus, restored = false, oldQueue = false,
+): Promise<ScanQueueEntry[] | null> {
   showPageNotice({ title: 'Checking job updates', message: 'The result is uncertain. Checking the department shortly.', tone: 'warning' })
-  await new Promise(resolve => setTimeout(resolve, UNCERTAIN_ADVANCE_REFRESH_MS))
-  if (!pageActive.value) return batch
-  const refreshed = await ticketStore.loadDepartment(code, true, { background: true }).catch(() => false)
-  const remaining = refreshed ? filterAlreadyAdvanced(batch, departmentTickets.value, status) : batch
+  if (!restored) await new Promise(resolve => setTimeout(resolve, UNCERTAIN_ADVANCE_REFRESH_MS))
+  const routeSync = usesDepartmentRouteSync(code)
+  if (!pageActive.value) return routeSync || oldQueue ? null : batch
+  const [refreshed, dayRefreshed] = await Promise.all([
+    ticketStore.loadDepartment(code, true, { background: true }).catch(() => false),
+    routeSync ? syncDay(true)?.catch(() => false) : undefined,
+  ])
+  const refreshedTickets = mergeTicketsById(refreshed ? ticketStore.tickets : [], dayRefreshed ? dayRows.value : [])
+  const remaining = routeSync || oldQueue ? filterAlreadyAdvanced(batch, refreshedTickets, status)
+    : refreshed ? filterAlreadyAdvanced(batch, departmentTickets.value, status) : batch
+  if (routeSync || oldQueue) {
+    if (remaining.length) showPageNotice({ title: 'Job check finished',
+      message: `Check and rescan ${scanGarmentCount(remaining)} garments`, tone: 'warning' })
+    else showPageNotice({ title: 'Job check finished', message: `${batch.length} already updated`, tone: 'success' })
+    return []
+  }
   showPageNotice({
     title: refreshed ? 'Job check finished' : 'Could not check jobs',
     message: refreshed ? `${batch.length - remaining.length} already updated · ${remaining.length} returned to pending` : 'The batch was returned to pending.',
@@ -368,7 +400,8 @@ async function sendPending(manual = false): Promise<void> {
   const status = fromStatus.value
   if (!code || !status || !restoredQueueKey || !pageActive.value || sending.value || !eligiblePending.value.length) return
   clearTimeout(idleTimer)
-  const batch = eligiblePending.value.slice(0, ADVANCE_BATCH_LIMIT)
+  const batch = nextAdvanceBatch(eligiblePending.value, code)
+  if (!batch.length) return
   const manualRemainder = manual && eligiblePending.value.length > batch.length
   const ids = new Set(batch.map(entry => entry.ticketId))
   inFlightBatch.value = batch
@@ -376,12 +409,12 @@ async function sendPending(manual = false): Promise<void> {
   if (!pendingQueue.value.length) confirmIntent.value = null
   for (const entry of batch) setTapState(entry.ticketId, 'saving')
 
-  let returned: ScanQueueEntry[] = []
+  let returned: ScanQueueEntry[] | null = []
   retryAfterIdle = false
   try {
     const response = await ticketStore.advanceTickets({
       department: code, fromStatus: status,
-      tickets: batch.map(({ ticketId, orderId }) => ({ ticketId, orderId })),
+      tickets: batch.map(({ ticketId, orderId, observedStatus }) => ({ ticketId, orderId, observedStatus })),
       scannedBy: currentActor(Array.isArray(route.query.by) ? route.query.by[0] : route.query.by),
     })
     if (response.kind === 'completed') {
@@ -395,25 +428,29 @@ async function sendPending(manual = false): Promise<void> {
       showPageNotice({ title: 'Could not save', message: 'The batch was returned to pending.', tone: 'error' })
     }
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 429 || error.status === 408 || error.status >= 500)) {
+    const routeSync = usesDepartmentRouteSync(code)
+    const rejected = error instanceof ApiError && error.status >= 400 && error.status < 500
+      && error.status !== 408 && error.status !== 429
+    if (routeSync ? !rejected : error instanceof ApiError && (error.status === 429 || error.status === 408 || error.status >= 500)) {
       returned = await reconcileBatch(batch, code, status)
     } else {
       returned = batch
       showPageNotice({ ...failureNotice(error, error instanceof ApiError ? 'Could not save' : 'Connection failed', 'The batch was returned to pending.'), tone: 'error' })
     }
   } finally {
-    const returnedIds = new Set(returned.map(entry => entry.ticketId))
+    if (returned === null) restoredQueueKey = ''
+    const returnedIds = new Set(returned?.map(entry => entry.ticketId))
     for (const entry of batch) {
       if (tapStates.value.get(entry.ticketId) === 'saving') setTapState(entry.ticketId, returnedIds.has(entry.ticketId) ? 'failed' : null)
     }
     inFlightBatch.value = []
-    if (returned.length) {
+    if (returned?.length) {
       retryAfterIdle = true
       setPendingQueue(mergeReturnedBatch(returned, pendingQueue.value))
     } else {
       persistQueue()
     }
-    if (manualRemainder && !returned.length) void sendPending(true)
+    if (manualRemainder && returned && !returned.length) void sendPending(true)
     else scheduleAutoSubmit()
   }
 }

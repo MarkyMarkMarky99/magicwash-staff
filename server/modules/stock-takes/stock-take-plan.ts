@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { normalizeSheetTimestamp } from '../../../shared/utils/bangkok-datetime.js'
+import { sheetTimestamp } from '../../shared/utils/sheet-timestamp.js'
 import { jobTicketStatusSchema, type jobTicketsRowSchema } from '../../sheets/JobTickets/JobTickets.db-contract.js'
 import type { StockTakeEntriesRow } from '../../sheets/StockTakeEntries/StockTakeEntries.repository.js'
 import type { stockTakeScanSchema } from '../../../contracts/stock-takes/stock-take-api.schema.js'
@@ -81,26 +81,17 @@ export function inspectRoute(
   }
 }
 
-export function stockTakeTimestamp(value: unknown): string | null {
-  // An unformatted Sheets datetime is a local calendar serial.
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    const date = new Date(Date.UTC(1899, 11, 30) + Math.round(value * 86400) * 1000)
-    return date.toISOString().slice(0, 19).replace('T', ' ')
-  }
-  return normalizeSheetTimestamp(value) || null
-}
-
 function baseline(ticket: Ticket) {
   return {
     status: ticket.status,
-    started_at: stockTakeTimestamp(ticket.started_at),
-    completed_at: stockTakeTimestamp(ticket.completed_at),
+    started_at: sheetTimestamp(ticket.started_at),
+    completed_at: sheetTimestamp(ticket.completed_at),
     department: ticket.department,
     task_code: ticket.task_code ?? null,
     step_no: ticket.step_no,
     notes: ticket.notes == null || ticket.notes === '' ? null : String(ticket.notes),
     scanned_by: ticket.scanned_by == null || ticket.scanned_by === '' ? null : String(ticket.scanned_by),
-    updated_at: stockTakeTimestamp(ticket.updated_at),
+    updated_at: sheetTimestamp(ticket.updated_at),
     updated_by: ticket.updated_by == null || ticket.updated_by === '' ? null : String(ticket.updated_by),
   }
 }

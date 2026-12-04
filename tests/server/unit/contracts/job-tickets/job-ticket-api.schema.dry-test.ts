@@ -60,7 +60,7 @@ assert.deepEqual(jobTicketStartOrderResponseSchema.parse({
   kind: 'completed',
   advanced: [{ ticketId: 'ticket-1', laundryItemId: 'tag-1', status: 'In Progress', startedAt: null, startedBy: null }],
   blocked: [{ ticketId: 'ticket-2', laundryItemId: 'tag-2', blockedByDepartment: 'DryCleaning' }],
-  skippedWithoutTag: 1,
+  skippedWithoutTag: 1, autoCompleted: [], reset: [], skippedSameGarment: 0, skippedStatusChanged: 0,
 }).kind, 'completed')
 assert.deepEqual(jobTicketStartOrderResponseSchema.parse({
   kind: 'write_failed', certainty: 'unknown', blocked: [], skippedWithoutTag: 0,
@@ -75,7 +75,7 @@ assert.equal(jobTicketAdvanceRequestSchema.parse({ ...advanceRequest, tickets: A
 assert.throws(() => jobTicketAdvanceRequestSchema.parse({ ...advanceRequest, tickets: Array(201).fill(advanceRequest.tickets[0]) }))
 assert.throws(() => jobTicketAdvanceRequestSchema.parse({ ...advanceRequest, fromStatus: 'Completed' }))
 assert.throws(() => jobTicketAdvanceRequestSchema.parse({ ...advanceRequest, tickets: [{ ticketId: ' ', orderId: 'order' }] }))
-assert.equal(jobTicketAdvanceResponseSchema.parse({ kind: 'completed', advanced: [{ ticketId: 'one', laundryItemId: null, status: 'Completed', startedAt: null, startedBy: null, completedAt: null }], blocked: [], skipped: [], scoreFailed: 0 }).kind, 'completed')
+assert.equal(jobTicketAdvanceResponseSchema.parse({ kind: 'completed', advanced: [{ ticketId: 'one', laundryItemId: null, status: 'Completed', startedAt: null, startedBy: null, completedAt: null }], blocked: [], skipped: [], scoreFailed: 0, autoCompleted: [], reset: [] }).kind, 'completed')
 assert.equal(jobTicketAdvanceResponseSchema.parse({ kind: 'write_failed', certainty: 'unknown', blocked: [], skipped: [{ ticketId: 'two', reason: 'status_changed' }] }).kind, 'write_failed')
 assert.throws(() => jobTicketAdvanceResponseSchema.parse({ kind: 'write_failed', certainty: 'maybe', blocked: [], skipped: [] }))
 

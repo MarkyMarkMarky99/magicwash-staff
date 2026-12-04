@@ -150,7 +150,7 @@ try {
   }
   assert.equal((await jobTicketRoutes.item!.handleRequest(request('scan'))).status, 404)
 
-  startMethods.startOrder = async () => ({ kind: 'completed', advanced: [], blocked: [], skippedWithoutTag: 0 })
+  startMethods.startOrder = async () => ({ kind: 'completed', advanced: [], blocked: [], skippedWithoutTag: 0, autoCompleted: [], reset: [], skippedSameGarment: 0, skippedStatusChanged: 0 })
   const started = await jobTicketRoutes.item!.handleRequest(request('start-order'))
   assert.equal(started.status, 200)
   assert.equal((started.body as { kind: string }).kind, 'completed')
@@ -159,7 +159,7 @@ try {
   startMethods.startOrder = async () => ({ kind: 'write_failed', certainty: 'unknown', blocked: [], skippedWithoutTag: 0 })
   assert.equal((await jobTicketRoutes.item!.handleRequest(request('start-order'))).status, 500)
 
-  advanceMethods.advance = async () => ({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0 })
+  advanceMethods.advance = async () => ({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0, autoCompleted: [], reset: [] })
   assert.equal((await jobTicketRoutes.item!.handleRequest(request('advance'))).status, 200)
   advanceMethods.advance = async () => ({ kind: 'write_failed', certainty: 'rejected', blocked: [], skipped: [] })
   assert.equal((await jobTicketRoutes.item!.handleRequest(request('advance'))).status, 502)

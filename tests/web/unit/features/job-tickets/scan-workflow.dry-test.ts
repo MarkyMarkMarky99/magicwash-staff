@@ -34,7 +34,7 @@ try {
     kind: 'completed',
     advanced: [{ ticketId: row.id, laundryItemId: 9305753, status: 'In Progress', startedAt: '2026-09-23 10:00:00', startedBy: 'staff-2' }],
     blocked: [{ ticketId: 'ticket-2', laundryItemId: 9305754, blockedByDepartment: 'DryCleaning' }],
-    skippedWithoutTag: 1,
+    skippedWithoutTag: 1, autoCompleted: [], reset: [], skippedSameGarment: 0, skippedStatusChanged: 0,
   }
   const started = await store.startOrder(startPayload)
   assert.equal(requests.at(-1)?.url, '/api/job-tickets/start-order')
@@ -43,14 +43,14 @@ try {
     kind: 'completed',
     advanced: [{ ticketId: row.id, laundryItemId: '09305753', status: 'In Progress', startedAt: '2026-09-23 10:00:00', startedBy: 'staff-2' }],
     blocked: [{ ticketId: 'ticket-2', laundryItemId: '09305754', blockedByDepartment: 'DryCleaning' }],
-    skippedWithoutTag: 1,
+    skippedWithoutTag: 1, autoCompleted: [], reset: [], skippedSameGarment: 0, skippedStatusChanged: 0,
   })
   assert.deepEqual(countDepartmentStatuses(store.orderTickets('order-1')), { ALL: 1, PENDING: 0, 'IN PROGRESS': 1, COMPLETED: 0 })
   assert.equal(store.orderTickets('order-1')[0]?.status, 'In Progress')
   assert.equal(store.orderTickets('order-1')[0]?.startedAt, '2026-09-23 10:00:00')
   assert.equal(store.orderTickets('order-1')[0]?.scannedBy, 'staff-2')
   const advancePayload = { department: 'Washing', fromStatus: 'In Progress', tickets: [{ ticketId: row.id, orderId: 'order-1' }], scannedBy: 'staff-3' } as const
-  rawResponse = { kind: 'completed', advanced: [{ ticketId: row.id, laundryItemId: 9305753, status: 'Completed', startedAt: '2026-09-23 10:00:00', startedBy: 'staff-2', completedAt: '2026-09-23 11:00:00' }], blocked: [{ ticketId: 'ticket-2', laundryItemId: 9305754, blockedByDepartment: 'DryCleaning' }], skipped: [], scoreFailed: 0 }
+  rawResponse = { kind: 'completed', advanced: [{ ticketId: row.id, laundryItemId: 9305753, status: 'Completed', startedAt: '2026-09-23 10:00:00', startedBy: 'staff-2', completedAt: '2026-09-23 11:00:00' }], blocked: [{ ticketId: 'ticket-2', laundryItemId: 9305754, blockedByDepartment: 'DryCleaning' }], skipped: [], scoreFailed: 0, autoCompleted: [], reset: [] }
   const advanced = await store.advanceTickets(advancePayload)
   assert.equal(requests.at(-1)?.url, '/api/job-tickets/advance')
   assert.deepEqual(requests.at(-1)?.body, advancePayload)
@@ -66,12 +66,12 @@ try {
   assert.equal(store.orderTickets('order-1')[0]?.scannedBy, 'staff-3')
   rawResponse = null
   assert.deepEqual(presentStartOrderResult(started), {
-    tone: 'error', message: '1 advanced · 1 blocked · 1 skipped without tag · Blocked by Dry Cleaning',
+    tone: 'error', message: '1 advanced · 1 blocked by Dry Cleaning · 1 skipped without tag',
   })
-  assert.deepEqual(presentStartOrderResult({ kind: 'completed', advanced: [], blocked: [], skippedWithoutTag: 1 }), {
+  assert.deepEqual(presentStartOrderResult({ kind: 'completed', advanced: [], blocked: [], skippedWithoutTag: 1, autoCompleted: [], reset: [], skippedSameGarment: 0, skippedStatusChanged: 0 }), {
     tone: 'warning', message: '0 advanced · 0 blocked · 1 skipped without tag',
   })
-  assert.deepEqual(presentStartOrderResult({ kind: 'completed', advanced: [], blocked: [], skippedWithoutTag: 0 }), {
+  assert.deepEqual(presentStartOrderResult({ kind: 'completed', advanced: [], blocked: [], skippedWithoutTag: 0, autoCompleted: [], reset: [], skippedSameGarment: 0, skippedStatusChanged: 0 }), {
     tone: 'success', message: '0 advanced · 0 blocked · 0 skipped without tag',
   })
   for (const [certainty, status, message] of [

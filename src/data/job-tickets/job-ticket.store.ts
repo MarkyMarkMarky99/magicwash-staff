@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, reactive } from 'vue'
 import type { JobTicketCompleteOrderPayload, JobTicketAdvancePayload, JobTicketListQuery, JobTicketStartOrderPayload, JobTicketDto } from './job-ticket.service'
 import { completeJobTicketOrder, advanceJobTickets, listJobTickets, loadDepartmentWork, MAX_DEPARTMENT_TICKETS, startJobTicketOrder } from './job-ticket.service'
-import { onCacheInvalidated } from '@/shared/api/response-cache'
+import { invalidate as invalidateResponses, onCacheInvalidated } from '@/shared/api/response-cache'
 
 const DEPARTMENT_WORK_FRESH_MS = 60 * 60 * 1000
 
@@ -232,6 +232,10 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
     const result = await startJobTicketOrder(payload)
     if (result.kind === 'completed') {
       ticketWrites += 1
+      if (result.autoCompleted.length || result.reset.length) {
+        invalidateResponses('/api/job-tickets')
+        return result
+      }
       for (const advanced of result.advanced) {
         const ticket = rows.value.get(advanced.ticketId)
         if (ticket) {
@@ -266,6 +270,10 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
     const result = await advanceJobTickets(payload)
     if (result.kind === 'completed') {
       ticketWrites += 1
+      if (result.autoCompleted.length || result.reset.length) {
+        invalidateResponses('/api/job-tickets')
+        return result
+      }
       for (const advanced of result.advanced) {
         const ticket = rows.value.get(advanced.ticketId)
         if (ticket) {

@@ -52,9 +52,27 @@ A gun read moves the queued ticket to the top of the list and scrolls to the top
 
 In the four garment departments, the scan button opens the shared scanner with `scan=1` in the query. Browser Back closes an overlay opened from the page. Closing a refreshed scanner deep link removes the query with replace. A camera or gun read resolves a loaded ticket in the active department and status tab, queues it, and gives success or failure feedback. A tag in the pending queue or the batch being sent shows “Already queued”. For tags with several eligible tasks, the feedback names the task codes so staff can select them from the list. Reads also explain tags outside the tab and unknown tags. The scanner and list show the pending count and “Sending N” during submission.
 
-The page sends the pending queue in the background when it reaches ten scans or after fifteen seconds with pending work and no new scan. Image selections are included in a send but do not count toward the ten-scan threshold. New scans and selections join pending while one batch is in flight. When a batch settles, ten pending scans trigger another send. If work remains below the threshold, the fifteen-second timer starts again. A rejected send or connection failure returns the batch to the front of pending without duplicates and shows a notice. The next qualifying scan, the idle timer, or Confirm can retry it. When the outcome is uncertain, the page shows a notice, waits five seconds, and refreshes department tickets in the background. It drops tickets from that batch whose refreshed status shows they advanced and returns the rest to the front of pending. If the refresh fails, the batch returns to pending.
+The page sends the pending queue in the background at ten scans or after fifteen seconds with
+pending work and no new scan. Image selections join the send and do not count toward the ten scans.
+Each request carries up to 200 tickets and keeps all selected tasks for an order and garment in
+the same batch. Scans and selections record the observed status when queued. On the In Progress tab,
+the scanner prefers In Progress tasks and can complete a Pending task directly if it saw it as
+Pending. Several Pending matches prompt staff to start them from the Pending tab. A Completed-only
+match shows “Already completed.”
 
-A successful batch updates its ticket statuses, timestamps, and actor and shows a summary with advanced, blocked, and skipped counts. New pending work stays queued. Pending and in-flight work are saved locally by department and status, keyed by ticket ID. On restoration, entries are validated against loaded tickets in that status. Older queue entries without task codes still restore by ticket ID. Closing the scanner with queued work and no batch in flight offers Send, Discard, or Cancel. Leaving the page, switching departments, or switching tabs waits for an in-flight batch to settle. Pending work stays on the device when staff leave.
+The device saves the queue per department and tab in version 2, with separate unsent and sent
+lists. Restoration keeps the status originally observed, even if an In Progress task is now
+Pending. An older entry without an observed status uses the saved tab status. An old flat queue
+is treated as potentially sent. After an uncertain result, including a lost connection or an
+unreadable response, the page waits five seconds and refreshes the department. On reload it checks
+potentially sent entries against a fresh read. Entries the refresh cannot show as applied are dropped
+with “Check and rescan N garments.” Only a definite rejection returns a dispatched batch to the
+automatic queue. Closing the scanner with unsent work and no batch in flight offers Send, Discard,
+or Cancel. Navigation waits for an in-flight batch to settle. Unsent work stays on the device.
+
+A successful batch reports advanced, blocked, skipped, and already-completed counts. When earlier
+steps complete or later steps reset, the notice reports those changes and the shared store marks all
+departments stale and reloads the active views.
 
 Completing a ticket through `/api/job-tickets/advance` appends one WorkTransactions EARN row with the ticket's `work_minutes` and `created_by` set to the staff StaffId; accepting work (Pending → In Progress) earns nothing. Tickets without `work_minutes` (created before the column existed) earn nothing and are not reported. If the score write fails, the affected tickets are counted in `scoreFailed` and the page shows “Score not saved … Tell an admin”; completion itself still succeeds.
 
@@ -70,11 +88,31 @@ WorkRates successful reads are indexed by task code and cached in memory for the
 a TTL, so a rate change reaches approvals and weight photos only after the instance restarts; concurrent reads share one in-flight request. Failed reads are logged and are not cached,
 so a later approval can try again. Minutes already stored on tickets are not affected by a rate change.
 
-Start and advance share the same transition core and earlier-step gate as Packaging Confirm.
+Scan and Start in Washing, Dry Cleaning, Ironing, and Packaging use route sync. The lowest eligible
+selected step for an order and garment is the target. Other eligible selections for that garment
+are skipped. Earlier Pending or In Progress tasks become Completed without KPI credit. Later In
+Progress tasks return to Pending. An earlier Cancelled task or later Completed task blocks the
+garment. The request does not move a ticket that was Completed when the request was checked.
+When bag assignments exist, moving a non-Packaging step or resetting a Packaging task blocks the
+garment. A Packaging target that only advances Packaging and earlier steps is allowed. The notice
+asks staff to resume Packaging Confirm or ask the owner. Packaging bag Confirm and Logistics
+advance retain their existing gating. Stock-take can correct a route in either direction and
+preserves existing credit. Re-completing a reset task by scan earns credit again.
+
+Plans without resets have one JobTickets read and write without rechecking. If any plan includes a
+reset, the server checks the full garment routes again before writing. Sheets has no conditional
+write or cross-instance lock, so a concurrent write that lands after the last check can still be
+overwritten. Uncertain requests use refresh and drop without operation IDs. Other devices see the
+changes on their normal reload.
 
 On the All and Pending tabs, the play arrow on each garment department order card sends one `/api/job-tickets/start-order` request to start all Pending tickets with tags in that order. In Progress, Completed, and Cancelled tickets are skipped; Pending tickets without tags are counted as skipped. Each order's Start runs in the background and shows a spinning sync icon while that order syncs. Its button is disabled during that order's sync, while the order has a ticket in an advance batch, or when the order has no Pending tickets. The actor is the signed-in StaffId, or `unknown` when signed out; the optional `by` query is ignored.
 
-Start shows one summary notice with counts of advanced, blocked, and skipped without a tag, plus the blocking department names when any are blocked. A task blocked by an earlier task in its own department names that same department. A failed Start write asks staff to retry or check the order according to write certainty. The shared sound and vibration controls appear in the scanner header. A queued read plays one short beep and a 70 ms vibration; rejected reads play two short beeps and a distinct vibration pattern, subject to the independent preferences. Image taps and Start are silent.
+Start reports advanced, blocked, skipped without a tag, same-garment skips, earlier completions and
+later resets. Changed garments are reported with “N garments changed meanwhile. Refresh and check.”
+A failed Start write asks staff to retry or check the order according to write certainty. The scanner
+header has separate sound and vibration controls. A queued read plays one short beep and a 70 ms
+vibration. A rejected read plays two short beeps and a distinct vibration pattern. Image taps and
+Start are silent.
 
 On the In Progress tab, admins see Complete in the same position and style as the order's Start
 button. It closes every Pending and In Progress list-visible job for that order and department,
@@ -146,7 +184,7 @@ for all departments and reads BagItems in parallel. Cached Packaging tickets ren
 immediately, then the page rebuilds as the reads finish. Garments use their disabled style and cannot
 be selected or scanned until the full order ticket load succeeds; invalidation reloads disable them
 again until earlier-department gates and older Completed tickets are known. Non-deleted Packaging ITEM tickets
-define garments; the shared advance gate identifies the earliest unfinished department. A garment's
+define garments. Packaging Confirm's earlier-step gate identifies the earliest unfinished department. A garment's
 photo is its Packaging ticket's `photoEvidenceUrl`, as on the department page. Garments sort by tag ID, independent of preview or full-load ticket order. BagItems defines
 confirmed assignments, bag counts, and the earliest timestamp for each bag. A confirmed bag photo
 comes from the matching `LOG-<orderId>-<bagId>-LOG-BAG` Logistics ticket’s `photoEvidenceUrl`,
@@ -209,6 +247,7 @@ The Packaging bag workflow (create bags, assign garments, confirm, print tags) i
 The backend also exposes admin/AI `POST /api/job-tickets/reopen` for Completed tickets. AI is limited
 to Washing and Ironing. It requires a reason, blocks rework when a later step of the same garment
 and order is already In Progress or Completed, voids each unreversed EARN before resetting the
-ticket to Pending, and retains the reason in ticket notes. Retries reconcile linked VOIDs and the
+ticket to Pending, and retains the reason in ticket notes. To remove credit, resolve downstream In
+Progress work first, then reopen Completed steps from the furthest downstream to the earliest. Retries reconcile linked VOIDs and the
 last reopen notes line. This adds no department-page control. See the
 [job-ticket API contract](../orders/contracts/job-ticket.md) for outcomes and partial-write behavior.

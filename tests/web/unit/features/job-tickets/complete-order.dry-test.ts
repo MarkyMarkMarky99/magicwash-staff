@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue'
 import { parse } from '@vue/compiler-sfc'
 import { transpileModule, ScriptTarget } from 'typescript'
+import { usesDepartmentRouteSync } from '@shared/job-tickets/department-work'
 import { ApiError } from '@/shared/api/api-client'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
@@ -30,7 +31,8 @@ const job = (id: string, status: JobTicketDto['status'] = 'Pending'): JobTicketD
   photoEvidenceUrl: null, createdAt: null, createdBy: null, updatedAt: null, deletedAt: null,
   deletedBy: null, workMinutes: 5,
 })
-function harness() {
+const savedQueueKey = 'department-work:scan-queue:Packaging:In Progress'
+function harness(savedQueue?: unknown) {
   const scope = effectScope()
   const route = reactive({ params: { department: 'packaging' }, query: { status: 'IN PROGRESS' }, name: 'department-work' })
   const auth = reactive({ isAdmin: true })
@@ -41,14 +43,15 @@ function harness() {
   let result: unknown = { kind: 'completed', completed: ['pending', 'progress', 'no-tag'].map(ticketId => ({ ticketId })) }
   const refreshes: unknown[] = []
   const savedQueues = new Map<string, string>()
+  if (savedQueue !== undefined) savedQueues.set(savedQueueKey, JSON.stringify(savedQueue))
   const timers = new Map<number, { run: () => void; delay: number }>()
   let nextTimer = 0
-  let advance = async (_payload: unknown): Promise<unknown> => ({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0 })
+  let advance = async (_payload: unknown): Promise<unknown> => ({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0, autoCompleted: [], reset: [] })
   let scanGun!: (value: string) => void
   let leave!: () => boolean | void
   let update!: (to: { params: typeof route.params; query: { status: string; scan?: string } }) => boolean | void
   const dependencies = {
-    ...departmentWork, ApiError, computed, nextTick, ref, watch,
+    ...departmentWork, usesDepartmentRouteSync, ApiError, computed, nextTick, ref, watch,
     useScannerGunInput: (onScan: (value: string) => void) => { scanGun = onScan }, useScanNotice,
     useAuthStore: () => auth, useCustomerStore: () => ({ customers: [] }),
     useJobTicketStore: () => ({
@@ -94,7 +97,7 @@ function harness() {
 const gun = harness()
 gun.scanGun('progress')
 assert.deepEqual([...gun.page.selectedTicketIds.value], ['progress'])
-const queuedGun = { ticketId: 'progress', orderId: '123', tag: 'progress', source: 'gun' }
+const queuedGun = { ticketId: 'progress', orderId: '123', tag: 'progress', observedStatus: 'In Progress', source: 'gun' }
 assert.deepEqual(gun.page.pendingQueue.value, [queuedGun])
 const queueBeforeDuplicate = gun.page.pendingQueue.value
 gun.scanGun('progress')
@@ -126,10 +129,12 @@ assert.equal(flow.page.pageNotice.value.message, 'Already queued')
 flow.scanGun('tag-10')
 assert.equal(flow.requests.length, 1)
 assert.deepEqual(flow.page.pendingQueue.value.map((entry: { ticketId: string }) => entry.ticketId), ['tag-10'])
-const savedQueueKey = 'department-work:scan-queue:Packaging:In Progress'
-assert.equal(JSON.parse(flow.savedQueues.get(savedQueueKey)!).length, 11)
+const saved = JSON.parse(flow.savedQueues.get(savedQueueKey)!)
+assert.equal(saved.version, 2)
+assert.equal(saved.sent.length, 10)
+assert.deepEqual(saved.unsent.map((entry: { ticketId: string }) => entry.ticketId), ['tag-10'])
 const settle = () => new Promise(resolve => setImmediate(resolve))
-rejectBatch(new ApiError('Too many requests', 429))
+rejectBatch(new SyntaxError('Unreadable response'))
 await settle()
 assert.equal(flow.refreshes.length, 1, 'uncertain batches wait before refresh')
 assert.equal(flow.page.inFlightBatch.value.length, 10)
@@ -139,23 +144,46 @@ flow.runTimer(5_000)
 await settle()
 assert.deepEqual(flow.refreshes[1], ['Packaging', true, { background: true }])
 assert.equal(flow.page.inFlightBatch.value.length, 0)
-assert.equal(flow.requests.length, 1, 'returned jobs wait for the next trigger')
-assert.deepEqual(flow.page.pendingQueue.value.map((entry: { ticketId: string }) => entry.ticketId),
-  Array.from({ length: 11 }, (_, index) => `tag-${index + 1}`))
+assert.equal(flow.requests.length, 1, 'uncertain jobs are not resent')
+assert.equal(flow.page.pageNotice.value.message, 'Check and rescan 9 garments')
+assert.deepEqual(flow.page.pendingQueue.value.map((entry: { ticketId: string }) => entry.ticketId), ['tag-10', 'tag-11'])
 
 flow.setAdvance(async () => ({ kind: 'write_failed', certainty: 'rejected' }))
 flow.runTimer(departmentWork.AUTO_SUBMIT_IDLE_MS)
 await settle()
 assert.equal(flow.requests.length, 2)
-assert.equal(flow.page.pendingQueue.value.length, 11, 'rejected batches return intact')
+assert.equal(flow.page.pendingQueue.value.length, 2, 'rejected batches return intact')
 assert.equal(flow.page.pageNotice.value.tone, 'error')
-flow.setAdvance(async () => ({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0 }))
+flow.setAdvance(async () => ({ kind: 'completed', advanced: [], blocked: [], skipped: [], scoreFailed: 0, autoCompleted: [], reset: [] }))
 flow.page.sendConfirmed()
 await settle()
 assert.equal(flow.requests.length, 3)
 assert.equal(flow.page.pendingQueue.value.length, 0)
 assert.equal(flow.savedQueues.has(savedQueueKey), false)
 flow.scope.stop()
+
+const oldQueue = harness([
+  { ticketId: 'pending', orderId: '123', tag: 'pending' },
+  { ticketId: 'done', orderId: '123', tag: 'done' },
+])
+await settle()
+assert.equal(oldQueue.requests.length, 0)
+assert.deepEqual(oldQueue.page.pendingQueue.value, [])
+assert.equal(oldQueue.page.pageNotice.value.message, 'Check and rescan 1 garments')
+assert.equal(oldQueue.savedQueues.has(savedQueueKey), false)
+oldQueue.scope.stop()
+
+const restored = harness({
+  version: 2,
+  sent: [{ ticketId: 'pending', orderId: '123', tag: 'pending', observedStatus: 'Pending' }],
+  unsent: [queuedGun],
+})
+await settle()
+assert.equal(restored.requests.length, 0)
+assert.deepEqual(restored.page.pendingQueue.value, [queuedGun])
+assert.equal(restored.page.pageNotice.value.message, 'Check and rescan 1 garments')
+assert.deepEqual(JSON.parse(restored.savedQueues.get(savedQueueKey)!), { version: 2, sent: [], unsent: [queuedGun] })
+restored.scope.stop()
 
 const ui = harness()
 for (const department of ['washing', 'drycleaning', 'ironing', 'packaging', 'logistics']) {
