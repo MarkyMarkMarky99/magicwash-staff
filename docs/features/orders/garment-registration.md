@@ -3,9 +3,10 @@
 Camera tag input uses the shared scan code reader: `MWG-<tagId>` and legacy bare IDs both work.
 Prefixes match case-insensitively; saved tags contain only the case-sensitive eight-character ID.
 
-Garment photos can be added only while the order is `PENDING` (owner, 2026-12-04). Order detail
-hides both register actions once the order has another status, and `POST /api/laundry-photos`
-refuses a photo for an order that is not `PENDING` (409) or does not exist (404). This covers every
+Garment photos can be added only before the order is approved: while it is `PENDING`, `RECEIVED`
+or `SUBMITTED` (owner, 2026-12-04). Order detail hides both register actions for any other status,
+and `POST /api/laundry-photos` refuses a photo for an order in any other status (409) or that does
+not exist (404). This covers every
 caller of that route, including the gallery's before-photo upload.
 
 The order detail item menu opens the before-photo registration overlay with

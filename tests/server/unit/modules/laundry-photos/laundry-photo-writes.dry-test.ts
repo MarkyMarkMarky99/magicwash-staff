@@ -34,7 +34,7 @@ const orderHeaders = [
 const orderRow = (id: string, status: string) => orderHeaders.map((column) => ({
   id, customer_id: 'customer-1', received_date: '2026-12-01', due_date: '2026-12-04', service_type: 'WASH', status,
 } as Record<string, string>)[column] ?? '')
-const orderRows = [orderRow('order-1', 'PENDING'), orderRow('order-2', 'PENDING'), orderRow('order-approved', 'APPROVED')]
+const orderRows = [orderRow('order-1', 'PENDING'), orderRow('order-2', 'RECEIVED'), orderRow('order-submitted', 'SUBMITTED'), orderRow('order-approved', 'APPROVED'), orderRow('order-completed', 'COMPLETED')]
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -130,6 +130,10 @@ try {
     orderId: 'order-approved', imageUrl: 'https://example.test/photo-3.jpg', createdBy: 'staff-3',
   }))
   assert.equal(locked.status, 409, 'approved orders must refuse new garment photos')
+  const completed = await laundryPhotoRoutes.collection.handleRequest(request('POST', {
+    orderId: 'order-completed', imageUrl: 'https://example.test/photo-5.jpg', createdBy: 'staff-3',
+  }))
+  assert.equal(completed.status, 409, 'completed orders must refuse new garment photos')
   const missing = await laundryPhotoRoutes.collection.handleRequest(request('POST', {
     orderId: 'order-missing', imageUrl: 'https://example.test/photo-4.jpg', createdBy: 'staff-3',
   }))
@@ -141,6 +145,10 @@ try {
   const repository = createLaundryPhotoRepository()
   await repository.append({ id: 'server-provided-id' })
   assert.equal(rows[2]![0], 'server-provided-id')
+  const submitted = await laundryPhotoRoutes.collection.handleRequest(request('POST', {
+    orderId: 'order-submitted', imageUrl: 'https://example.test/photo-6.jpg', createdBy: 'staff-3',
+  }))
+  assert.equal(submitted.status, 201, 'submitted orders still accept garment photos')
 
 
 } finally {

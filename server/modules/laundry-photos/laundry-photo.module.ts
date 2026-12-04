@@ -64,6 +64,8 @@ export interface LaundryPhotoServiceOptions {
   orderStatus?: (orderId: string) => Promise<string | null | undefined>
 }
 
+const PHOTO_OPEN_STATUSES = new Set(['PENDING', 'RECEIVED', 'SUBMITTED'])
+
 export function createLaundryPhotoId(): string {
   return generateShortId()
 }
@@ -122,7 +124,7 @@ export class LaundryPhotoService extends BaseCrudService<
     const data = parseOrThrow(laundryPhotoApiContract.request.create, payload)
     const status = await this.orderStatus(data.orderId)
     if (status === undefined) throw ApiError.notFound('Order not found')
-    if (status !== 'PENDING') {
+    if (!PHOTO_OPEN_STATUSES.has(status ?? '')) {
       throw ApiError.conflict('Garment photos can only be added before the order is approved')
     }
     return super.create(payload)
