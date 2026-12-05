@@ -9,5 +9,5 @@ export const fetchHistory = (id: string, options: { before?: number, limit?: num
 export const fetchAfter = (id: string, after: number) => gateway.getDirectChatAfter(access(), id, after)
 export const sendMessage = (id: string, body: gateway.DirectChatSend, files: File[] = []) => gateway.sendDirectChatMessage(access(), id, body, files)
 export const markRead = (id: string, eventId: string) => gateway.markDirectChatRead(access(), id, eventId)
-export const retryTranslation = (id: string, seq: number) => gateway.retryDirectChatTranslation(access(), id, seq)
+export const translateConversation = (id: string) => gateway.translateDirectChat(access(), id)
 export const fetchImage = (id: string, imageId: string) => gateway.getDirectChatImage(access(), id, imageId)

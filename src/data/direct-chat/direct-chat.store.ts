@@ -19,6 +19,7 @@ export function createDirectChatState(api = service, prepareImage = prepareChatI
   const loadingOlder = ref(false)
   const inboxLoading = ref(false)
   const sending = ref(false)
+  const translating = ref(false)
   const error = shallowRef<unknown>(null)
   const inboxError = shallowRef<unknown>(null)
   const pendingSend = shallowRef<PendingDirectChatSend | null>(null)
@@ -32,7 +33,15 @@ export function createDirectChatState(api = service, prepareImage = prepareChatI
   let inboxVersion = 0
   let inboxFlight: Promise<void> | null = null
   let afterFlight: Promise<void> | null = null
+  let translationFlight: Promise<void> | null = null
   const imageFlights = new Map<string, Promise<string | null>>()
+
+  function needsTranslation(message: DirectChatMessage): boolean {
+    const state = message.translate?.state
+    return !!viewer && message.speaker.staffId !== viewer && !!message.text.trim()
+      && (state === undefined || state === 'none' || state === 'unavailable')
+  }
+  const untranslatedCount = computed(() => messages.value.filter(needsTranslation).length)
 
   function token() { return { auth: authGeneration, thread: threadGeneration, id: conversationId.value } }
   function current(key: ReturnType<typeof token>) { return key.auth === authGeneration && key.thread === threadGeneration && key.id === conversationId.value }
@@ -50,10 +59,12 @@ export function createDirectChatState(api = service, prepareImage = prepareChatI
     loading.value = false
     loadingOlder.value = false
     sending.value = false
+    translating.value = false
     error.value = null
     pendingSend.value = null
     threadVisible.value = false
     afterFlight = null
+    translationFlight = null
   }
   function bindSession(staffId: string | null, sessionKey: unknown = staffId): void {
     if (viewer === staffId && session === sessionKey) return
@@ -206,15 +217,46 @@ export function createDirectChatState(api = service, prepareImage = prepareChatI
     if (current(key)) await retrySend()
   }
   function discardPendingSend(): void { if (!sending.value) pendingSend.value = null }
-  async function retryTranslation(seq: number): Promise<void> {
-    if (!conversationId.value) return
+  function translateConversation(): Promise<void> {
+    if (translationFlight) return translationFlight
+    const id = conversationId.value
+    if (!id) return Promise.resolve()
     const key = token()
-    try {
-      const result = await api.retryTranslation(key.id!, seq)
+    const optimistic = new Map<number, {
+      previous: DirectChatMessage['translate']
+      pending: DirectChatMessage['translate']
+    }>()
+    const flight = Promise.resolve().then(async () => {
       if (!current(key)) return
-      const message = messages.value.find(message => message.seq === seq)
-      if (message) message.translate = result.translate
-    } catch (reason) { if (current(key)) { error.value = reason; throw reason } }
+      try {
+        const result = await api.translateConversation(id)
+        if (!current(key)) return
+        const translations = new Map(result.messages.map(({ seq, translate }) => [seq, translate]))
+        for (const message of messages.value) {
+          const translation = translations.get(message.seq)
+          if (translation) message.translate = translation
+        }
+      } catch (reason) {
+        if (current(key)) { error.value = reason; throw reason }
+      } finally {
+        if (current(key)) {
+          for (const message of messages.value) {
+            const snapshot = optimistic.get(message.seq)
+            if (snapshot && message.translate === snapshot.pending) message.translate = snapshot.previous
+          }
+          translationFlight = null
+          translating.value = false
+        }
+      }
+    })
+    translationFlight = flight
+    translating.value = true
+    for (const message of messages.value.filter(needsTranslation)) {
+      const previous = message.translate
+      message.translate = { ...previous, state: 'pending' }
+      optimistic.set(message.seq, { previous, pending: message.translate })
+    }
+    return flight
   }
   function loadImage(imageId: string): Promise<string | null> {
     if (!conversationId.value) return Promise.resolve(null)
@@ -237,9 +279,9 @@ export function createDirectChatState(api = service, prepareImage = prepareChatI
   }
   function setThreadVisible(visible: boolean): void { threadVisible.value = visible }
   return { inbox, inboxLoading, inboxError, unreadTotal, conversationId, peer, messages, nextAfter, readSeq, hasOlder,
-    loading, loadingOlder, sending, error, pendingSend, imageUrls, threadVisible,
+    loading, loadingOlder, sending, translating, untranslatedCount, error, pendingSend, imageUrls, threadVisible,
     bindSession, refreshInbox, invalidateInbox, startConversation, openThread, closeThread, loadOlder, pollThread,
-    markVisiblePeerRead, send, retrySend, discardPendingSend, retryTranslation, loadImage, setThreadVisible }
+    markVisiblePeerRead, send, retrySend, discardPendingSend, translateConversation, loadImage, setThreadVisible }
 }
 
 export const useDirectChatStore = defineStore('direct-chat', () => {

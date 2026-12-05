@@ -20,13 +20,14 @@ let afterCall: typeof Service.fetchAfter = async (_id, after) => ({ messages: []
 let inboxCall: typeof Service.fetchInbox = async () => ({ conversations: [row(3)] })
 let imageCall: typeof Service.fetchImage = async () => new Blob(['image'])
 let sendCall: typeof Service.sendMessage = async () => ({ message: message(8, 'S1') })
+let translateCall: typeof Service.translateConversation = async () => ({ messages: [] })
 let reads = 0
 const api: typeof Service = {
   fetchHistory: (...args) => historyCall(...args), fetchAfter: (...args) => afterCall(...args),
   fetchInbox: () => inboxCall(), fetchImage: (...args) => imageCall(...args), sendMessage: (...args) => sendCall(...args),
   createConversation: async () => ({ conversationId: a, peer }),
   markRead: async (_id, eventId) => { reads++; return { readSeq: Number(eventId) } },
-  retryTranslation: async () => ({ translate: { to: 'my', state: 'pending' } }),
+  translateConversation: id => translateCall(id),
 }
 const state = createDirectChatState(api)
 state.bindSession('S1', 1)
@@ -65,9 +66,82 @@ afterCall = async (_id, cursor) => ({ messages: [], translationUpdates: [
 await state.pollThread()
 assert.equal(state.messages.value.find(m => m.seq === 3)?.translate?.same, true)
 assert.equal(state.messages.value.find(m => m.seq === 6)?.translate?.state, 'unavailable')
-await state.retryTranslation(6)
-assert.equal(state.messages.value.find(m => m.seq === 6)?.translate?.state, 'pending')
-// A -> B -> A must reject the first A's history and translation replies.
+const translationMessages: DirectChatMessage[] = [
+  { ...message(1), translate: { state: 'none' } },
+  { ...message(2), translate: { state: 'unavailable', to: 'my', error: 'failed' } },
+  { ...message(3), translate: undefined },
+  { ...message(4, 'S1'), translate: { state: 'none' } },
+  { ...message(5), translate: { state: 'done', to: 'my', text: 'translated' } },
+  message(6),
+  { ...message(7), text: '  ', translate: { state: 'none' } },
+  { ...message(8), translate: { state: 'off' } },
+  { ...message(9), translate: { state: 'none' } },
+]
+type TranslationResponse = Awaited<ReturnType<typeof Service.translateConversation>>
+const translation = deferred<TranslationResponse>()
+const translated = { state: 'done', to: 'my', text: 'translated' } as const
+let translationCalls = 0
+translateCall = id => { assert.equal(id, a); translationCalls++; return translation.promise }
+historyCall = async id => history(id, translationMessages.map(entry => ({ ...entry })))
+await state.openThread(a)
+assert.equal(state.untranslatedCount.value, 4)
+const translating = state.translateConversation()
+assert.equal(state.translateConversation(), translating)
+assert.equal(state.translating.value, true)
+assert.equal(state.untranslatedCount.value, 0)
+assert.deepEqual(state.messages.value.map(m => m.translate?.state), [
+  'pending', 'pending', 'pending', 'none', 'done', 'pending', 'none', 'off', 'pending',
+])
+assert.deepEqual(state.messages.value[1].translate, { state: 'pending', to: 'my', error: 'failed' })
+afterCall = async (_id, cursor) => ({
+  messages: [], translationUpdates: [{ seq: cursor + 1, kind: 'translation', refSeq: 9, lang: 'my', text: 'from poll' }],
+  nextAfter: cursor + 1, hasMore: false,
+})
+await state.pollThread()
+assert.equal(translationCalls, 1)
+const unavailable = { state: 'unavailable', to: 'my', error: 'again' } as const
+translation.resolve({ messages: [{ seq: 1, translate: translated }, { seq: 2, translate: unavailable }] })
+await translating
+assert.equal(state.translating.value, false)
+assert.deepEqual(state.messages.value[0].translate, translated)
+assert.deepEqual(state.messages.value[1].translate, unavailable)
+assert.equal(state.messages.value[2].translate, undefined)
+assert.equal(state.messages.value[8].translate?.text, 'from poll')
+assert.equal(state.untranslatedCount.value, 2)
+
+const translationError = new Error('translation failed')
+translateCall = async () => { throw translationError }
+const failedTranslation = state.translateConversation()
+assert.equal(state.messages.value[1].translate?.state, 'pending')
+await assert.rejects(failedTranslation, translationError)
+assert.equal(state.error.value, translationError)
+assert.equal(state.translating.value, false)
+assert.deepEqual(state.messages.value[1].translate, unavailable)
+assert.equal(state.messages.value[2].translate, undefined)
+assert.equal(state.untranslatedCount.value, 2)
+
+// A -> B -> A must ignore replies from the first visit to A.
+const oldTranslation = deferred<TranslationResponse>()
+const newTranslation = deferred<TranslationResponse>()
+translateCall = () => oldTranslation.promise
+const staleTranslation = state.translateConversation()
+await Promise.resolve()
+await state.openThread(b)
+assert.equal(state.translating.value, false)
+await state.openThread(a)
+translateCall = () => newTranslation.promise
+const currentTranslation = state.translateConversation()
+oldTranslation.resolve({ messages: [{ seq: 1, translate: translated }] })
+await staleTranslation
+assert.equal(state.translating.value, true)
+assert.equal(state.translateConversation(), currentTranslation)
+assert.deepEqual(state.messages.value[0].translate, { state: 'pending' })
+newTranslation.resolve({ messages: [] })
+await currentTranslation
+assert.equal(state.translating.value, false)
+assert.deepEqual(state.messages.value[0].translate, { state: 'none' })
+assert.equal(state.untranslatedCount.value, 4)
+
 const oldHistory = deferred<Awaited<ReturnType<typeof Service.fetchHistory>>>()
 historyCall = () => oldHistory.promise
 const opening = state.openThread(a)

@@ -45,12 +45,13 @@ See [Secretary settings](../features/agents/agent-chat.md#secretary-settings).
 `contracts/ai-gateway/direct-chat-api.schema.ts`. Inbox is `{ conversations }`. Before-history uses
 message seqs and returns `highWater` and `readSeq`; after-history uses the journal cursor and
 returns `translationUpdates`, `nextAfter` and `hasMore`. These are separate response contracts.
-Translation states are `pending`, `done`, `unavailable`, `off`, with `to`, `text` and `same` when
+Translation states are `none`, `pending`, `done`, `unavailable`, `off`, with `to`, `text` and `same` when
 provided. Message sends use JSON `{ text, clientId }`, or FormData with JSON field `request` and
 repeated file field `images`. `callAiGatewayEndpoint` accepts FormData directly and leaves its
 Content-Type unset so the browser supplies the boundary; existing JSON callers retain their behavior.
-Image reads use `callAiGatewayBlob`. Read and translation retry calls use the direct-chat routes,
-never generic task history. Direct-chat timestamps preserve the upstream UTC ISO values.
+Image reads use `callAiGatewayBlob`. Translation uses a bodyless `POST /direct/conversations/:id/translate`
+and returns results by message seq for the reader's batch. Direct-chat timestamps preserve the
+upstream UTC ISO values.
 
 `shared/ai-gateway/tasks/preferences.ts` validates `GET /preferences?staffId=<id>` and
 `POST /preferences` with `{ staffId, language }`; both return `{ staffId, language }` and validate

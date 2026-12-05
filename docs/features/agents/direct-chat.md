@@ -39,11 +39,13 @@ remains after a failure the composer is disabled and a strip "Message not sent" 
 shows a dismissible error instead.
 
 **Translation** (`DirectChatTranslation.vue`, in the list's `staff-extra` slot). Only for messages with
-text. The recipient sees the original and, below it, "Translated · Thai|Burmese|English" and the
-translation. The sender sees "Sent as <language>: <text>". `pending` (and a running retry) shows
-"Translating…"; `unavailable` shows "Translation unavailable" and a Retry button calling
-`retryTranslation(seq)`. `same`, `off` or a missing translation shows nothing extra. The translation
-text carries the target `lang`.
+text. Messages are sent without translation. The reader taps **Translate** above the composer to
+translate up to 20 of the peer's latest untranslated messages in context into the reader's preferred
+language in one request. The recipient sees the original and, below it, "Translated · Thai|Burmese|English"
+and the translation. The sender sees "Sent as <language>: <text>" when a translation is available.
+`pending` shows "Translating…". `unavailable` shows "Translation unavailable" and a Retry button that
+makes the same conversation translation request. `same`, `off`, `none` or a missing translation shows
+nothing extra. The translation text carries the target `lang`.
 
 **Preferred language** is set by admins on the staff profile; see [Staff profile](../staff/profile.md#preferred-language).
 
@@ -64,7 +66,12 @@ Direct-chat timestamps retain the gateway's UTC ISO representation, including mi
   containing only translations. A non-advancing cursor with `hasMore` is an error.
 - Translation updates replace the loaded message's translation with `to = lang`, state `pending`
   for error `pending`, `unavailable` for another error, otherwise `done`, preserving `text`/`same`.
-  Message translation state also accepts `off`. Translation retry POST returns `{ translate }`.
+  Message translation state also accepts `none` and `off`. A message with no translation outcome
+  has `{ state: 'none' }`.
+- `POST /direct/conversations/:id/translate` sends no body and returns
+  `{ messages: [{ seq, translate }] }` for the attempted batch. An empty list means nothing
+  needed translation. Failed attempts return `unavailable` per message. Disabled translation
+  or an unreadable language preference returns a gateway error.
 - Message POST sends JSON `{ text, clientId }` without images, otherwise multipart field `request`
   containing that JSON and repeated file fields `images`. No multipart Content-Type is forced.
 - Read POST sends `{ eventId }` and returns `{ readSeq }`. Neither opening nor polling marks read.
@@ -88,7 +95,9 @@ service; all derive from schemas. `DirectChatInbox` is the conversation-row arra
 | `readSeq` | `number`, server-confirmed read position (initially 0) |
 | `hasOlder` | `boolean`, latest before-history `hasMore` |
 | `loading`, `loadingOlder`, `sending` | `boolean`; sending includes image preparation |
-| `error` | `unknown`, initially null; thread/send error |
+| `untranslatedCount` | computed `number`, loaded peer messages with text and missing, `none` or `unavailable` translation |
+| `translating` | `boolean`, true while the current thread's translation request is in flight |
+| `error` | `unknown`, initially null; thread/send/translation error |
 | `pendingSend` | `PendingDirectChatSend \| null`, `{ text: string, clientId: string, files: File[] }` |
 | `imageUrls` | `Record<string, string>`, image ID to owned object URL |
 | `threadVisible` | `boolean`, page visibility supplied through its action |
@@ -107,7 +116,7 @@ service; all derive from schemas. `DirectChatInbox` is the conversation-row arra
 | `send(text: string, files?: File[], options?: { prepared?: boolean }): Promise<void>` | Prepare files then send; errors recorded and rethrown; no-op while sending or a failed pending send remains |
 | `retrySend(): Promise<void>` | Reuse pending text, UUID and exact prepared files; clear pending on success |
 | `discardPendingSend(): void` | Drop failed pending send, unless currently sending |
-| `retryTranslation(seq: number): Promise<void>` | Retry via message seq and update loaded message translation |
+| `translateConversation(): Promise<void>` | Single-flight batch translation; mark eligible messages pending, apply results by seq, restore unmatched optimistic updates; current errors are recorded and rethrown |
 | `loadImage(imageId: string): Promise<string \| null>` | Lazy single-flight Blob download/cache; null if stale; current errors reject |
 | `bindSession(staffId: string \| null, sessionKey?: unknown): void` | Infrastructure action, automatically called by the store's synchronous auth watcher; UI must not override it |
 
@@ -156,7 +165,7 @@ fetchAfter(id: string, after: number): Promise<{
 }>
 sendMessage(id: string, body: DirectChatSend, files?: File[]): Promise<{ message: DirectChatMessage }>
 markRead(id: string, eventId: string): Promise<{ readSeq: number }>
-retryTranslation(id: string, seq: number): Promise<{ translate: DirectChatTranslation }>
+translateConversation(id: string): Promise<{ messages: { seq: number; translate: DirectChatTranslation }[] }>
 fetchImage(id: string, imageId: string): Promise<Blob>
 ```
 

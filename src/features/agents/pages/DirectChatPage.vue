@@ -25,7 +25,7 @@ const router = useRouter()
 const { goBack } = useGoBack()
 const { staff } = storeToRefs(useAuthStore())
 const store = useDirectChatStore()
-const { messages, peer, loading, loadingOlder, hasOlder, sending, error, pendingSend, imageUrls } = storeToRefs(store)
+const { messages, peer, loading, loadingOlder, hasOlder, sending, error, pendingSend, imageUrls, untranslatedCount, translating } = storeToRefs(store)
 
 const viewerId = computed(() => staff.value?.staffId ?? '')
 const draft = ref('')
@@ -34,7 +34,6 @@ const sendError = ref<string | null>(null)
 const loadFailed = ref(false)
 const olderFailed = ref(false)
 const failedImages = ref<Record<string, true>>({})
-const retryingTranslations = ref<number[]>([])
 const atBottom = ref(false)
 const pageVisible = ref(!document.hidden)
 const threadReady = ref(false)
@@ -169,13 +168,7 @@ async function retryLoad(): Promise<void> {
   await open(props.conversationId, viewerId.value)
 }
 
-function retryTranslation(seq: number): void {
-  if (retryingTranslations.value.includes(seq)) return
-  retryingTranslations.value = [...retryingTranslations.value, seq]
-  store.retryTranslation(seq).catch(leaveIfUnavailable).finally(() => {
-    retryingTranslations.value = retryingTranslations.value.filter(item => item !== seq)
-  })
-}
+function translate(): void { store.translateConversation().catch(leaveIfUnavailable) }
 
 function addFiles(files: File[]): void {
   for (const file of files) {
@@ -257,8 +250,7 @@ async function retrySend(): Promise<void> {
           v-if="messageById.get(event.id)"
           :message="messageById.get(event.id)!"
           :own="own"
-          :retrying="retryingTranslations.includes(messageById.get(event.id)!.seq)"
-          @retry="retryTranslation"
+          @retry="translate"
         />
       </template>
     </TeamAgentEventList>
@@ -272,6 +264,15 @@ async function retrySend(): Promise<void> {
     </div>
     <div v-else-if="sendError" class="flex-none px-3 pb-2">
       <InlineNotice tone="error" size="sm" dismissible @dismiss="sendError = null">{{ sendError }}</InlineNotice>
+    </div>
+
+    <div v-if="untranslatedCount > 0 && threadReady" class="flex-none px-3 pb-2 flex justify-center" aria-live="polite">
+      <button
+        type="button"
+        class="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-4 font-body text-sm font-extrabold text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime disabled:opacity-60"
+        :disabled="translating"
+        @click="translate"
+      >{{ translating ? 'Translating…' : `Translate (${untranslatedCount})` }}</button>
     </div>
 
     <AgentComposer

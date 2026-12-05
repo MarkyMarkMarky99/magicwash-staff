@@ -6,7 +6,7 @@ export const directChatStaffIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
 export const directChatSeqSchema = z.number().int().nonnegative().safe()
 export const directChatLanguageSchema = z.enum(['th', 'my', 'en'])
 export const directChatTranslationSchema = z.object({
-  state: z.enum(['pending', 'done', 'unavailable', 'off']),
+  state: z.enum(['none', 'pending', 'done', 'unavailable', 'off']),
   to: directChatLanguageSchema.optional(), text: z.string().optional(), same: z.boolean().optional(),
   reason: z.string().optional(), error: z.string().optional(),
 })
@@ -34,6 +34,9 @@ export const directChatHistorySchema = directChatConversationSchema.extend({
 export const directChatAfterSchema = z.object({
   messages: z.array(directChatMessageSchema), translationUpdates: z.array(directChatTranslationUpdateSchema),
   nextAfter: directChatSeqSchema, hasMore: z.boolean(),
+})
+export const directChatTranslateResponseSchema = z.object({
+  messages: z.array(z.object({ seq: directChatSeqSchema, translate: directChatTranslationSchema })),
 })
 export const directChatSendSchema = z.object({
   text: z.string().max(4000).refine(text => !/\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(text)),

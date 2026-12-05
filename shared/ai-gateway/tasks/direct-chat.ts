@@ -8,14 +8,14 @@ import {
   directChatTranslationUpdateSchema, directChatPeerSchema, directChatMessageSchema,
   directChatInboxSchema, directChatConversationSchema, directChatHistorySchema,
   directChatAfterSchema, directChatSendSchema, directChatStaffIdSchema,
-  directChatSeqSchema,
+  directChatSeqSchema, directChatTranslateResponseSchema,
 } from '../../../contracts/ai-gateway/direct-chat-api.schema.js'
 export {
   conversationIdSchema, directChatLanguageSchema, directChatTranslationSchema,
   directChatTranslationUpdateSchema, directChatPeerSchema, directChatMessageSchema,
   directChatInboxSchema, directChatConversationSchema, directChatHistorySchema,
   directChatAfterSchema, directChatSendSchema, directChatStaffIdSchema,
-  directChatSeqSchema,
+  directChatSeqSchema, directChatTranslateResponseSchema,
 } from '../../../contracts/ai-gateway/direct-chat-api.schema.js'
 
 export type DirectChatTranslation = z.infer<typeof directChatTranslationSchema>
@@ -72,8 +72,8 @@ export function sendDirectChatMessage(access: DirectChatAccess, id: string, body
 export function markDirectChatRead(access: DirectChatAccess, id: string, eventId: string) {
   return result(z.object({ readSeq: directChatSeqSchema }), access, 'POST', `${threadPath(id)}/read`, { eventId: input(z.string().regex(/^[1-9][0-9]*$/), eventId) })
 }
-export function retryDirectChatTranslation(access: DirectChatAccess, id: string, seq: number) {
-  return result(z.object({ translate: directChatTranslationSchema }), access, 'POST', `${threadPath(id)}/messages/${input(directChatSeqSchema.min(1), seq)}/translate`)
+export function translateDirectChat(access: DirectChatAccess, id: string) {
+  return result(directChatTranslateResponseSchema, access, 'POST', `${threadPath(id)}/translate`)
 }
 export function getDirectChatImage(access: DirectChatAccess, id: string, imageId: string) {
   return callAiGatewayBlob({ ...access, path: `${threadPath(id)}/images/${encodeURIComponent(input(z.string().min(1), imageId))}` })
