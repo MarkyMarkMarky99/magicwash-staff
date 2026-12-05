@@ -22,6 +22,7 @@ type LaundryPhotoReassignResponse = z.infer<typeof laundryPhotoReassignResponseS
 export interface GalleryPhoto {
   id: string
   orderItemId: string | null
+  tag?: string | null
   imageUrl: string
   notes: string | null
 }
@@ -51,7 +52,7 @@ export async function listIntakeLaundryPhotos(orderId: string) {
 function normalizePhotos(photos: LaundryPhotoDto[]): GalleryPhoto[] {
   return photos.flatMap(photo => (
     photo.imageUrl && !photo.deletedAt
-      ? [{ id: photo.laundryPhotoId, orderItemId: photo.orderItemId, imageUrl: photo.imageUrl, notes: photo.notes }]
+      ? [{ id: photo.laundryPhotoId, orderItemId: photo.orderItemId, tag: normalizeGarmentTagId(photo.itemId), imageUrl: photo.imageUrl, notes: photo.notes }]
       : []
   ))
 }

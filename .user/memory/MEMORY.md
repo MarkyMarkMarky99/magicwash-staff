@@ -2,7 +2,6 @@
 - Branch: `main`; `main` customer-package invoice deployment still needs verification.
 
 ## Branches in flight
-- **`feat/live-order-helper`** — stale read-only helper awaiting revival and live parity checks; see `.user/memory/feat-live-order-helper.md`.
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
@@ -36,9 +35,8 @@
   - Time Book save on prod (~4 s on `vercel dev`; estimate 2–2.5 s).
   - Open: Hand wash option (needs a no-machine booking contract); tag label look not owner-approved; >1:30 warning colour, dryer copy, Photo button edge; KPI deferred.
 - **Packaging bags and Logistics**
-  - Print one unweighed (PACK) bag tag on prod; PACK photos do not show on order detail yet.
+  - Owner prod tests: one unweighed PACK bag tag print; packaging bag sheet gun scan, names, weight + photo. PACK photos not on order detail; camera overlay shows the old scan card.
   - Test order `ffa710fc` on live sheets is packed test data (bag `e7f8a9b0`).
-  - Packaging bag sheet gun scan, item names, weight + photo: owner to test on prod; camera overlay still shows the old text scan card.
   - Later, needs design: customer page listing the garments in a bag from BagItems.
   - Bag tag Count field + employee name shipped 2026-10-30 unverified: phone-check the weight prompt, real-print a tag.
   - Print server must run C:\MagicwashInvoice `8e41fa4`+ (Block A tag, `MWB-` barcode, employeeName); restarted 2026-10-30.
@@ -67,8 +65,8 @@
   - JobTickets `started_by` (col Y) shipped in code; add the header to the live sheet right after deploy, then curl prod.
   - Garment workflow shipped 2026-10-27; PENDING real print test (garment `MWG-` QR + bag `MWB-` barcode, owner at the printer) — see `.user/memory/garment-workflow-followups.md`.
   - Register Garments Print tags live and prod-checked 2026-12-02 (real print not tried); persist tag ids at print time and add a single-tag reprint before real use.
-  - Intake AI (plan `docs/plans/intake-ai-classification.md`) live 2026-12-02: real-camera run on prod with `cbcc555a` (photo → AI → Approve → tickets) not yet done.
-  - Intake row-sheet tiles show no tag caption; gun scan registered only with the Tag field focused (check with a real gun).
+  - Intake AI live 2026-12-02: real-camera prod run with `cbcc555a` not done; row-sheet tiles lack tag caption; gun scan needs the Tag field focused (check with a real gun).
+  - Order-detail Analyse with AI live 2026-12-05: no real-photo run yet (use a `cbcc555a` order).
   - BLOCKER for real use: new garment workflow goes live only once paper tags become permanent fabric (ribbon) tags and CCTV is ready (owner, 2026-10-27).
   - MagicwashAI `classify-laundry-items` writes `itemId` via PATCH /api/laundry-items/:id + `x-service-key` (`AI_SERVICE_KEY` set in Vercel); plan in C:\MagicwashAI\docs\plans\.
   - LaundryItems holds 125 rows backfilled 2026-10-22 (image_url = Drive flat-lay images); timestamps read back as GViz `Date(...)`.
@@ -87,9 +85,8 @@
   - Browser-verify the ring head following the arc when a ticket status changes (tap or Start).
   - Deferred backend: job-ticket cancel timestamps.
   - Tablet layout for the department page (2–3 order columns) deferred by user; needs an opt-in wide route flag in `App.vue`.
-  - Not started: garment registration batch-appends LaundryPhotos on camera close; Approve-gating decision open, see `.user/memory/laundry-photos-batch-append.md`.
+  - Not started: batch-append LaundryPhotos on camera close (`.user/memory/laundry-photos-batch-append.md`); decide whether to remove the old BEF album add-photo path.
   - Phone Back closes garment registration while uploads are pending; blocking it not decided.
-  - Decide whether to remove the old BEF album add-photo path.
   - Physical QR labels: real-print scan test pending; consider print DENSITY and larger QR cells.
   - Numeric legacy tags in JobTickets/LaundryPhotos make GViz read base62 tags as null; user is clearing the numeric rows.
 - **Forms and navigation**

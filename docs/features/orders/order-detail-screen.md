@@ -41,6 +41,14 @@ after capture and when returning from photo moves or deletions. The Items menu o
 Reassign quantities; it sends one batch for items with at least one BEF photo whose count
 differs from stored quantity. Zero-photo items are skipped. The list shows saving and error states.
 
+The Items menu offers **Analyse with AI** under the same status rule as the register actions. It
+is disabled while no BEF photo is unassigned. Pressing it sends every unassigned photo that has a
+tag (one per tag) to the MagicwashAI `classify-intake-photos` task and shows "AI is analysing N
+photos · m:ss" under the list. Each suggested item joins the order's existing line for that item,
+or gets a new line with the item's Thai name; the photos are reassigned to that line. Photos the AI
+leaves without an item stay unassigned. After the run the page reloads, runs Reassign quantities,
+and shows "AI grouped X of Y photos" with how many are left. Leaving the order cancels the run.
+
 A square Approve action anchored to the bottom-right of the app column appears for PENDING,
 RECEIVED, and SUBMITTED orders. Its error toast uses the same anchor. The action is disabled
 when header and item quantities mismatch or while saving. Approval uses the normal

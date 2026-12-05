@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import BaseDropdown from '@/shared/components/BaseDropdown.vue'
 
-defineProps<{ reassigning: boolean; reassignDisabled: boolean; canRegister: boolean }>()
+defineProps<{ reassigning: boolean; reassignDisabled: boolean; canRegister: boolean; analysing: boolean; analyseDisabled: boolean }>()
 
 const emit = defineEmits<{
   addItem: []
@@ -9,14 +9,16 @@ const emit = defineEmits<{
   openLibrary: []
   registerGarments: []
   reassignQuantities: []
+  analysePhotos: []
 }>()
 
-function select(action: 'addItem' | 'openAlbum' | 'openLibrary' | 'registerGarments' | 'reassignQuantities', close: () => void): void {
+function select(action: 'addItem' | 'openAlbum' | 'openLibrary' | 'registerGarments' | 'reassignQuantities' | 'analysePhotos', close: () => void): void {
   close()
   if (action === 'addItem') emit('addItem')
   else if (action === 'openAlbum') emit('openAlbum')
   else if (action === 'openLibrary') emit('openLibrary')
   else if (action === 'reassignQuantities') emit('reassignQuantities')
+  else if (action === 'analysePhotos') emit('analysePhotos')
   else emit('registerGarments')
 }
 </script>
@@ -79,6 +81,16 @@ function select(action: 'addItem' | 'openAlbum' | 'openLibrary' | 'registerGarme
         >
           <span class="material-symbols-outlined text-[16px] leading-none text-primary" aria-hidden="true">qr_code_scanner</span>
           Register garments
+        </button>
+        <button
+          v-if="canRegister"
+          type="button"
+          class="flex w-full items-center gap-2 px-3 py-2 text-left font-body text-[12px] text-on-surface transition-colors hover:bg-surface-container-low focus:bg-surface-container-low focus:outline-none active:bg-surface-container disabled:opacity-50"
+          :disabled="analyseDisabled"
+          @click="select('analysePhotos', close)"
+        >
+          <span class="material-symbols-outlined text-[16px] leading-none text-primary" aria-hidden="true">auto_awesome</span>
+          {{ analysing ? 'Analysing…' : 'Analyse with AI' }}
         </button>
       </div>
     </template>

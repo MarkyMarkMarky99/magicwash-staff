@@ -155,7 +155,7 @@ try {
   assert.equal(listCalls[1]!.searchParams.get('sortBy'), 'createdAt')
   assert.equal(listCalls[1]!.searchParams.get('sortOrder'), 'asc')
   assert.deepEqual(beforePhotos, [
-    { id: 'before-1', orderItemId: 'item-before', imageUrl: 'https://example.com/before.jpg', notes: 'before' },
+    { id: 'before-1', orderItemId: 'item-before', tag: null, imageUrl: 'https://example.com/before.jpg', notes: 'before' },
   ])
   assert.deepEqual(afterPhotos, [
     { id: 'after-1', orderItemId: 'item-after', imageUrl: 'https://example.com/after-1.jpg', notes: null },
