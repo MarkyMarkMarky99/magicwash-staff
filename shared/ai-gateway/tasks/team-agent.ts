@@ -21,7 +21,7 @@ const eventSchema = z.object({
   images: z.array(z.object({ id: z.coerce.string(), name: z.string(), type: z.string() })).nullish(),
   action: z.object({
     type: z.enum([
-      'create', 'reschedule', 'cancel', 'remind', 'reminder-cancelled', 'close', 'reopen',
+      'create', 'reschedule', 'cancel', 'link-orders', 'complete-order', 'complete-appointment', 'change-due', 'remind', 'reminder-cancelled', 'close', 'reopen',
       'assign', 'assignment-done', 'assignment-cancelled', 'assignment-overdue', 'assignment-closed',
     ]),
     appointmentId: z.string().nullish(),
