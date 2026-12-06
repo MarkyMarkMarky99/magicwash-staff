@@ -245,6 +245,9 @@ async function retrySend(): Promise<void> {
       @load-older="loadOlder"
       @bottom-change="atBottom = $event"
     >
+      <template #meta-extra="{ event }">
+        <span v-if="messageById.get(event.id)?.via === 'secretary'" class="font-semibold normal-case tracking-normal"> · via secretary</span>
+      </template>
       <template #staff-extra="{ event, own }">
         <DirectChatTranslation
           v-if="messageById.get(event.id)"

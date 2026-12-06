@@ -15,8 +15,10 @@ assert.ok(visible('admin').includes('billing'))
 for (const role of ['staff', 'device', null] as const) assert.ok(!visible(role).includes('billing'))
 assert.equal(agentById('personal').name, 'ผู้ช่วยส่วนตัว')
 assert.equal(agentById('personal').role, 'My assistant')
-assert.ok(visible('admin').includes('personal') && visible('staff').includes('personal'))
-assert.ok(!visible('device').includes('personal') && !visible(null).includes('personal'))
+for (const role of ['admin', 'staff', 'device', null] as const) {
+  assert.ok(!visible(role).includes('personal'), 'personal is retired into the Secretary')
+  assert.equal(agentVisibleToViewer(agentById('personal'), role, true), false)
+}
 console.log('agents.dry-test: OK')
 
 for (const role of ['admin', 'staff', 'device', null] as const) {

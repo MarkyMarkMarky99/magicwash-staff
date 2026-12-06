@@ -15,6 +15,7 @@ defineProps<{
   loading: boolean
   error: string | null
   cancellingId: string | null
+  readOnly?: boolean
 }>()
 defineEmits<{ close: []; cancelReminder: [id: string] }>()
 </script>
@@ -35,7 +36,7 @@ defineEmits<{ close: []; cancelReminder: [id: string] }>()
               <p class="mt-0.5 whitespace-pre-wrap break-words font-body text-sm leading-snug [overflow-wrap:anywhere]">{{ reminder.note }}</p>
               <span class="mt-1 block font-label text-[10px] font-bold uppercase text-on-surface-variant">Created {{ formatEventTime(reminder.createdAt) }}</span>
             </div>
-            <button type="button" class="h-9 shrink-0 rounded-full border-[1.5px] border-error px-3.5 font-body text-[13px] font-extrabold text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime active:bg-error-container disabled:opacity-50" :disabled="cancellingId !== null" @click="$emit('cancelReminder', reminder.id)">
+            <button v-if="!readOnly" type="button" class="h-9 shrink-0 rounded-full border-[1.5px] border-error px-3.5 font-body text-[13px] font-extrabold text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime active:bg-error-container disabled:opacity-50" :disabled="cancellingId !== null" @click="$emit('cancelReminder', reminder.id)">
               {{ cancellingId === reminder.id ? 'Cancelling…' : 'Cancel' }}
             </button>
           </li>

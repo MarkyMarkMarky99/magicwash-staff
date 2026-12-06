@@ -17,6 +17,16 @@ function requireAdmin(req: ApiHandlerRequest): string {
 
 export function createStaffRoutes(service: StaffService): GatewayModuleRoutes {
   return {
+    itemActions: {
+      'secretary-status': {
+        collection: new ApiHandler({
+          GET: async (req) => ({
+            ...ok(await service.getSecretaryStatus(req.params.id!)),
+            headers: { 'Cache-Control': 'no-store' },
+          }),
+        }),
+      },
+    },
     nestedItem: {
       path: 'secretary',
       handler: new ApiHandler({

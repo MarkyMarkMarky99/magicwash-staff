@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { VercelRequest } from '@vercel/node'
 import { jobTicketDepartmentSchema } from '../../../contracts/job-tickets/job-ticket-api.schema.js'
+import { secretaryOwnerIdSchema } from '../../../contracts/staff/staff-api.schema.js'
 import { createStaffService } from '../../modules/staff/staff.service.js'
 import type { SecretaryOwner } from '../auth/staff-list.js'
 import { ApiError } from './api-error.js'
@@ -19,9 +20,10 @@ export function secretaryOwnerId(headers: VercelRequest['headers']): string | un
   const expected = Buffer.from(expectedKey)
   const supplied = Buffer.from(key)
   if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) throw ApiError.forbidden()
-  const match = /^AI-([^\s,/\\\x00-\x1f\x7f]+)$/.exec(assistantId)
-  if (!match || match[0] !== assistantId) throw ApiError.forbidden()
-  return match[1]!
+  if (!assistantId.startsWith('AI-')) throw ApiError.forbidden()
+  const ownerId = secretaryOwnerIdSchema.safeParse(assistantId.slice(3))
+  if (!ownerId.success) throw ApiError.forbidden()
+  return ownerId.data
 }
 
 export async function resolveSecretary(ownerId: string) {

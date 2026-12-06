@@ -1,12 +1,12 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/data/auth/auth.store'
-import { PERSONAL_AGENT_TARGET_ROUTE_NAME } from '@/shared/navigation/form-routes'
+import { SECRETARY_AGENT_TARGET_ROUTE_NAME } from '@/shared/navigation/form-routes'
 import { TEAM_AGENT_IDS } from './agent-chat.types'
 
 async function adminOnly() {
   const authStore = useAuthStore()
   await authStore.ready()
-  return authStore.isAdmin ? true : { name: 'team-agent-chat', params: { agentId: 'personal' }, replace: true }
+  return authStore.isAdmin ? true : { name: 'team-agent-chat', params: { agentId: 'secretary' }, replace: true }
 }
 
 export const agentRoutes: RouteRecordRaw[] = [
@@ -35,11 +35,19 @@ export const agentRoutes: RouteRecordRaw[] = [
     props: true,
   },
   {
+    path: '/agents/personal',
+    redirect: { name: 'team-agent-chat', params: { agentId: 'secretary' } },
+  },
+  {
     path: '/agents/personal/:staffId',
-    name: PERSONAL_AGENT_TARGET_ROUTE_NAME,
+    redirect: to => ({ name: SECRETARY_AGENT_TARGET_ROUTE_NAME, params: { staffId: String(to.params.staffId) } }),
+  },
+  {
+    path: '/agents/secretary/:staffId',
+    name: SECRETARY_AGENT_TARGET_ROUTE_NAME,
     component: () => import('./pages/TeamAgentChatRoute.vue'),
     meta: { parent: 'agent-list' },
-    props: route => ({ agentId: 'personal', staffId: String(route.params.staffId) }),
+    props: route => ({ agentId: 'secretary', staffId: String(route.params.staffId) }),
     beforeEnter: adminOnly,
   },
   {

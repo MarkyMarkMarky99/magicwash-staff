@@ -103,9 +103,10 @@ collection/item customers GET; job-ticket collection/department-work GET; work-o
 staff directory GET (exactly `GET /api/staff/directory`);
 work-order item PATCH, with either `status` set to COMPLETED or `dueDate` alone (other bodies return 403);
 and job-ticket complete-order, complete-orders, and reopen POST. Job-ticket AI writes are limited to Washing and Ironing.
-All service-key requests resolve their actor via `findStaffById('AI')`
+These service-key routes resolve their actor via `findStaffById('AI')`
 from the active Staff allowlist; a missing or inactive AI row returns 403. Actor fields are replaced
-with that row's StaffId. Other methods and routes retain their normal authentication.
+with that row's StaffId. The read-only secretary status route uses the same key without a Staff actor.
+Other methods and routes retain their normal authentication.
 The shared CRUD handler supplies authenticated staff actors. Repository audit declarations
 stamp `created_at` on append and `updated_at` on update using Bangkok `yyyy-MM-dd HH:mm:ss`.
 Item GET/PATCH validate the same tag format and return 404 for missing rows. There is no delete
@@ -325,7 +326,7 @@ JSON, schema, and count-mismatch failures and redact the print server URL and Ac
 
 ## Environment and external state
 
-The gateway leaves `portal` and `delivery-tracking` public. Outside the AI and secretary key exceptions for the directory,
+The gateway leaves `portal` and `delivery-tracking` public. Outside the key-authenticated staff directory and secretary status routes,
 the `staff` module verifies identity through
 `authenticateIdentity`; missing or invalid Firebase ID tokens in the `Authorization: Bearer`
 header return 401. Token verification uses Firebase's public keys for `FIREBASE_PROJECT_ID` and requires
@@ -366,6 +367,7 @@ OrderForm tab once and aggregates it in memory, including per-day detail in `day
 | `POST /api/staff` | Valid token | Register own verified email; 201, or 409 for any existing email |
 | `GET /api/staff` | Approved staff; verified identities without an approved StaffMember return 401 | All employee and device rows with nonempty Email, including pending and inactive profiles and legacy blank StaffIds |
 | `GET /api/staff/directory` | Approved staff, AI service key, or secretary proxy key with assistant identity | Rows projected to `{ staffId, name, role, active, departments }`. Staff and secretaries receive active and inactive assistants for history names. The literal AI directory supplies assignment recipients and excludes assistants. |
+| `GET /api/staff/:staffId/secretary-status` | AI service key only | Live Secretary eligibility with owner role when enabled and a reason otherwise. |
 | `GET /api/staff/:staffId` | Active admin | Staff row, or 404 |
 | `PATCH /api/staff/:staffId` | Active admin | Updated row, or 404; own role/active fields return 409 |
 
@@ -383,7 +385,7 @@ mapped directly without strict response-schema parsing so a bad cell cannot brea
 reads and patches. Request bodies remain schema-validated. The login reader reads A:I. Staff writes use `RAW` for every cell so phone numbers retain leading zeroes;
 Active is a native boolean. Registration appends a full-width row with an unprefixed
 `generateShortId()`, blank Role/Position/StartDate, and Active false. PATCH writes only the
-provided columns. Rows with empty Email are absent; legacy owner rows with empty StaffId
+provided columns. Rows with empty Email are absent from the employee roster and directory; legacy owner rows with empty StaffId
 remain visible but cannot be addressed by an empty ID. Duplicate email lookup is
 case-insensitive; Sheets provides no atomic unique-email constraint across concurrent requests.
 See [Staff registration and management](../../features/staff/registration.md) for department mapping
@@ -396,6 +398,8 @@ role `assistant`, Active true, and a unique non-login Email. The Vercel gateway 
 `x-secretary-key` with the server-only `SECRETARY_PROXY_KEY` using a timing-safe comparison
 and resolves `x-assistant-id` against the Staff sheet on every request. An unset or blank key
 disables secretary access. The assistant and its admin or staff owner must both be active.
+Both StaffIds must occur exactly once, counting rows with blank Email cells. The literal legacy `AI`
+row cannot own a secretary.
 The owner's current role and Departments determine permissions. Audit fields record the
 secretary's own StaffId. Combining these headers with another authentication method, sending
 `x-assistant-id` with the legacy service key, or failing identity resolution returns 403.
@@ -552,3 +556,11 @@ existing `nestedItem` convention. These routes are outside the AI and secretary 
 allowlists. See [Staff administration](../../features/staff/registration.md#secretary-administration)
 for validation, persistence and idempotency; contracts are in `contracts/staff/staff-api.schema.ts`.
 Language/Codex settings GET and POST belong to MagicwashAI at `/secretary/settings`, not Vercel.
+
+MagicwashAI's main container reads `GET /api/staff/:staffId/secretary-status` through the same
+catch-all. It sends its `WEBAPP_SERVICE_KEY` as `x-service-key`; Vercel compares it with
+`AI_SERVICE_KEY`. This route requires the service key and has no Staff actor. It reads Staff live
+using the same eligibility check as Secretary identity resolution and sets `Cache-Control: no-store`.
+Success data is `{ enabled: true, role: 'staff' | 'admin' }` or `{ enabled: false, reason }`, where
+`reason` is `owner-missing`, `owner-inactive`, `assistant-missing`, `assistant-inactive`,
+`duplicate-rows`, or `wrong-role`. A sheet read failure returns 5xx so MagicwashAI can retry.

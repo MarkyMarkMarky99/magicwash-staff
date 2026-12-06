@@ -28,9 +28,11 @@ const { goBack } = useGoBack()
 const authStore = useAuthStore()
 const staffStore = useStaffStore()
 const { status, role, staff, isAdmin } = storeToRefs(authStore)
-const target = props.agentId === 'personal' && isAdmin.value && props.staffId && props.staffId !== staff.value?.staffId
+const target = (props.agentId === 'personal' || props.agentId === 'secretary') && isAdmin.value && props.staffId && props.staffId !== staff.value?.staffId
   ? props.staffId
   : undefined
+/** An admin looking at another employee's Secretary: no composer, no reminder cancel. */
+const readOnly = props.agentId === 'secretary' && target !== undefined
 const store = useTeamAgentStore(props.agentId, target)
 store.bindViewer(staff.value?.staffId ?? null)
 const {
@@ -134,7 +136,7 @@ async function send(): Promise<void> {
 }
 
 function sendCardMessage(text: string): void {
-  if (sending.value || preparing.value) return
+  if (sending.value || preparing.value || readOnly) return
   void store.send(text, [])
 }
 
@@ -164,13 +166,14 @@ function openPanel(): void {
       :own-staff-id="staff?.staffId ?? ''"
       :own-name="staff?.name ?? ''"
       @load-older="store.loadOlder()"
-      :card-message-disabled="sending || preparing"
+      :card-message-disabled="sending || preparing || readOnly"
       @open-billing-draft="openBillingDraft"
       @open-card-route="router.push($event)"
       @send-card-message="sendCardMessage"
     />
 
     <AgentComposer
+      v-if="!readOnly"
       :text="draft"
       :images="draftImages"
       :thinking="sending || preparing"
@@ -187,6 +190,7 @@ function openPanel(): void {
       :loading="panelLoading"
       :error="panelError"
       :cancelling-id="cancellingId"
+      :read-only="readOnly"
       @close="panelOpen = false"
       @cancel-reminder="store.cancelPendingReminder($event)"
     />

@@ -522,11 +522,11 @@ function defineTeamAgentStore(agentId: TeamAgentId, target: string | undefined) 
 const definitions = new Map<string, ReturnType<typeof defineTeamAgentStore>>()
 
 export function useTeamAgentStore(agentId: TeamAgentId, target?: string) {
-  const personalTarget = agentId === 'personal' ? target || undefined : undefined
-  const id = storeId(agentId, personalTarget)
+  const staffTarget = isPerStaffAgent(agentId) ? target || undefined : undefined
+  const id = storeId(agentId, staffTarget)
   let definition = definitions.get(id)
   if (!definition) {
-    definition = defineTeamAgentStore(agentId, personalTarget)
+    definition = defineTeamAgentStore(agentId, staffTarget)
     definitions.set(id, definition)
   }
   return definition()

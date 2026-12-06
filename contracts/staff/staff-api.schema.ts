@@ -55,6 +55,7 @@ export const staffApiContract = {
 } satisfies ModuleApiContract
 
 export const secretaryStaffIdSchema = z.string().trim().min(1)
+export const secretaryOwnerIdSchema = z.string().min(1).refine((id) => !/[\s,/\\\x00-\x1f\x7f]/.test(id))
 export const updateStaffSecretaryBodySchema = z.object({ active: z.boolean() }).strict()
 export const staffSecretarySchema = z.object({
   staffId: secretaryStaffIdSchema,
@@ -67,4 +68,17 @@ export const staffSecretaryApiContract = {
   query: { list: z.never() },
   request: { create: z.never(), update: updateStaffSecretaryBodySchema },
   response: { list: staffSecretarySchema, detail: staffSecretarySchema, update: staffSecretarySchema },
+} satisfies ModuleApiContract
+
+export const staffSecretaryStatusSchema = z.object({
+  enabled: z.boolean(),
+  role: z.enum(['staff', 'admin']).optional(),
+  reason: z.enum([
+    'owner-missing', 'owner-inactive', 'assistant-missing', 'assistant-inactive', 'duplicate-rows', 'wrong-role',
+  ]).optional(),
+})
+
+export const staffSecretaryStatusApiContract = {
+  query: { list: z.never() },
+  response: { list: staffSecretaryStatusSchema, detail: staffSecretaryStatusSchema },
 } satisfies ModuleApiContract

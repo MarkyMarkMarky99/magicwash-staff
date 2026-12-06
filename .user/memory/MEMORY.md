@@ -5,6 +5,7 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
+- **`feat/secretary-merge`** — personal assistant merged into the Secretary, committed, waiting for the owner's cut-over; see `.user/memory/feat-secretary-merge.md`.
 
 ## Pending work
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.
@@ -17,12 +18,11 @@
   - Need 3–5 more real slips (other branches, harder handwriting) for `scripts/eval-read-slip.js`.
   - Price groups KLINIQ, KLINIQUE, MAISON, MAISON_GAYSORN, SOULTEL live (2026-10-21) on the shared default slip prompt; only blank forms tested, need filled slips (esp. KLINIQ, whose LAUNDRY COUNT sits beside SPA COUNT).
 - **Agent chat (`/agents`)** — pending items in `.user/memory/agent-chat.md`; prod chats need MagicwashAI running on this PC.
-  - Secretary (plan `docs/plans/personal-secretary.md`): admins enable it per staff on staff detail; batch `close-orders` untested on real tickets; no push notifications yet; it can book its owner's day off (cancel stays admin-only).
+  - Secretary (plan `docs/plans/personal-secretary.md`): batch `close-orders` untested on real tickets; personal merge + push pending cut-over on `feat/secretary-merge`; all share one Codex login, refresh survival unproven.
   - Chats DMs (plan `docs/plans/direct-chat.md`): translation is now on demand (Translate button, one Sol batch), not yet tried by staff on a phone; DM push live (sender name), not checked on a phone; empty divider under Secretary switch when off.
   - Billing assistant น้องออกบิล (plan `docs/plans/billing-assistant.md`): live, AI composes lines freely; card photo thumbnails not yet checked with real photos on a phone; MagicwashAI commits unpushed (live in local Docker).
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
-  - All secretaries share one Codex login (MagicwashAI `/codex-home/shared/auth.json`); survival across a token refresh is unproven.
 - **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
 - **AI due-date rescheduling** — น้องนัดหมาย 08:15/20:15 (MagicwashAI `due-dates.mjs`); next: watch first live runs, owner decides the asked orders.
 - **Corporate count-sheet order** — see `docs/features/orders/corporate-order-form.md`

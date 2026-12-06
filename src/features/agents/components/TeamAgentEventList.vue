@@ -159,7 +159,7 @@ watch(() => [props.events.length, props.pending.length, props.busy, props.loadin
 
         <div v-else class="flex" :class="event.speaker?.staffId === ownStaffId ? 'justify-end' : 'justify-start'">
           <div class="flex min-w-0 max-w-[86%] flex-col" :class="event.speaker?.staffId === ownStaffId ? 'items-end' : 'items-start'">
-            <span class="mb-0.5 px-1 font-label text-[10px] font-extrabold uppercase tracking-[0.08em] text-on-surface-variant">{{ event.speaker?.name ?? 'Staff' }} · {{ formatEventTime(event.at) }}</span>
+            <span class="mb-0.5 px-1 font-label text-[10px] font-extrabold uppercase tracking-[0.08em] text-on-surface-variant">{{ event.speaker?.name ?? 'Staff' }} · {{ formatEventTime(event.at) }}<slot name="meta-extra" :event="event" /></span>
             <TeamAgentEventImages v-if="event.images?.length" class="mb-1.5" :images="event.images" :states="imageStates" :align-end="event.speaker?.staffId === ownStaffId" />
             <p v-if="event.text" class="whitespace-pre-wrap break-words px-3.5 py-2 font-body text-sm font-semibold leading-relaxed text-primary [overflow-wrap:anywhere]" :class="event.speaker?.staffId === ownStaffId ? 'rounded-[18px_6px_18px_18px] bg-lime' : 'rounded-[6px_18px_18px_18px] bg-secondary-container'">{{ event.text }}</p>
             <slot name="staff-extra" :event="event" :own="event.speaker?.staffId === ownStaffId" />

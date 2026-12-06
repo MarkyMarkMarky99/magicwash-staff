@@ -22,7 +22,7 @@ import ReportTotal from '@/shared/components/reports/ReportTotal.vue'
 import type { ReportOption } from '@/shared/components/reports/report-types'
 import StaffPreferredLanguageSection from '../components/StaffPreferredLanguageSection.vue'
 import StaffSecretarySection from '../components/StaffSecretarySection.vue'
-import { personalAgentTargetRoute, staffEditRoute } from '@/shared/navigation/form-routes'
+import { secretaryAgentTargetRoute, staffEditRoute } from '@/shared/navigation/form-routes'
 import { changePercent, formatCount, shortDate, tileLabel } from '@/shared/utils/report-format'
 import { useAuthStore } from '@/data/auth/auth.store'
 import { useStaffStore } from '@/data/staff/staff.store'
@@ -90,7 +90,7 @@ const menuActions = computed(() => {
   const actions: { key: string; label: string; icon: string; to: RouteLocationRaw }[] = []
   if (isAdmin.value) {
     actions.push({ key: 'edit', label: 'Edit', icon: 'edit', to: staffEditRoute(props.staffId) })
-    actions.push({ key: 'assistant', label: 'Open assistant', icon: 'smart_toy', to: personalAgentTargetRoute(props.staffId) })
+    actions.push({ key: 'assistant', label: 'Open assistant', icon: 'smart_toy', to: secretaryAgentTargetRoute(props.staffId) })
   }
   if (isAdmin.value || staff.value?.staffId === props.staffId) {
     actions.push({ key: 'day-off', label: 'Day off', icon: 'event_busy', to: '/attendance' })

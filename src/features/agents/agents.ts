@@ -13,6 +13,8 @@ export interface AgentInfo {
   suggestions: { icon: string; text: string }[]
   /** Roles that may see and open the agent; absent means every signed-in role. */
   roles?: readonly StaffRole[]
+  /** Merged into the Secretary: never listed or polled, and its routes redirect to the Secretary. */
+  retired?: true
 }
 
 export const AGENTS: AgentInfo[] = [
@@ -96,6 +98,7 @@ export const AGENTS: AgentInfo[] = [
     greeting: 'สวัสดีค่ะ หนูเป็นผู้ช่วยส่วนตัวของคุณ ถามงานค้าง คะแนนงาน ให้ช่วยเตือน หรือรับงานที่หัวหน้ามอบหมายได้เลยค่ะ',
     suggestions: [],
     roles: ['admin', 'staff'],
+    retired: true,
   },
   {
     id: 'secretary',
@@ -109,6 +112,7 @@ export const AGENTS: AgentInfo[] = [
 ]
 
 export function agentVisibleToRole(agent: AgentInfo, role: StaffRole | null): boolean {
+  if (agent.retired) return false
   return !agent.roles || (role !== null && agent.roles.includes(role))
 }
 

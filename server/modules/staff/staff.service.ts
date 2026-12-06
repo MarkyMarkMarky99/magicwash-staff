@@ -2,11 +2,13 @@ import { z } from 'zod'
 import { jobTicketDepartmentSchema } from '../../../contracts/job-tickets/job-ticket-api.schema.js'
 import {
   registerStaffBodySchema,
+  secretaryOwnerIdSchema,
   secretaryStaffIdSchema,
   staffDirectoryEntrySchema,
   staffReadRoleSchema,
   staffSchema,
   staffSecretarySchema,
+  staffSecretaryStatusSchema,
   updateStaffBodySchema,
   updateStaffSecretaryBodySchema,
 } from '../../../contracts/staff/staff-api.schema.js'
@@ -19,6 +21,17 @@ import { generateShortId } from '../../shared/utils/id.js'
 
 type Staff = z.infer<typeof staffSchema>
 type StaffDirectoryEntry = z.infer<typeof staffDirectoryEntrySchema>
+type StaffRow = { staff: Staff; rowNumber: number }
+type StaffSecretaryStatus = z.infer<typeof staffSecretaryStatusSchema>
+type SecretaryRows =
+  | { reason: 'owner-missing' | 'owner-inactive' | 'duplicate-rows' | 'wrong-role'; message: string }
+  | { reason: 'assistant-missing'; owner: StaffRow; ownerRole: SecretaryOwner['role']; assistant?: undefined }
+  | { reason: 'assistant-inactive' | undefined; owner: StaffRow; ownerRole: SecretaryOwner['role']; assistant: StaffRow }
+
+type SecretaryEnablementPlan = { staffId: string } & (
+  | { action: 'create' | 'reactivate' | 'already-enabled' }
+  | { action: 'skip'; reason: string }
+)
 
 const departmentsColumn = 'Departments'
 const staffColumns = {
@@ -56,18 +69,41 @@ export class StaffService {
   }
 
   async resolveSecretary(ownerId: string): Promise<(StaffMember & { onBehalfOf: SecretaryOwner }) | undefined> {
-    const { rows } = await this.load()
-    const assistants = rows.filter(({ staff }) => staff.staffId === `AI-${ownerId}`)
-    const owners = rows.filter(({ staff }) => staff.staffId === ownerId)
-    if (assistants.length !== 1 || owners.length !== 1) return undefined
-    const assistant = assistants[0]!.staff
-    const owner = owners[0]!.staff
-    if (!assistant.active || assistant.role !== 'assistant' || !owner.active || owner.staffId.toUpperCase() === 'AI'
-      || (owner.role !== 'admin' && owner.role !== 'staff')) return undefined
+    const id = parseOrThrow(secretaryOwnerIdSchema, ownerId)
+    const { rows } = await this.load(true)
+    const result = this.inspectSecretary(rows, id)
+    if (result.reason !== undefined) return undefined
+    const { assistant: { staff: assistant }, owner: { staff: owner }, ownerRole } = result
     return {
-      staffId: assistant.staffId, email: assistant.email, name: assistant.name, role: assistant.role,
-      onBehalfOf: { staffId: owner.staffId, role: owner.role, departments: owner.departments },
+      staffId: assistant.staffId, email: assistant.email, name: assistant.name, role: 'assistant',
+      onBehalfOf: { staffId: owner.staffId, role: ownerRole, departments: owner.departments },
     }
+  }
+
+  async getSecretaryStatus(staffId: string): Promise<StaffSecretaryStatus> {
+    const id = parseOrThrow(secretaryOwnerIdSchema, staffId)
+    const { rows } = await this.load(true)
+    const result = this.inspectSecretary(rows, id)
+    return result.reason === undefined
+      ? { enabled: true, role: result.ownerRole }
+      : { enabled: false, reason: result.reason }
+  }
+
+  async planSecretaryEnablement(): Promise<SecretaryEnablementPlan[]> {
+    const { rows } = await this.load(true)
+    const staffIds = new Set(rows.flatMap(({ staff }) =>
+      staff.active && (staff.role === 'admin' || staff.role === 'staff') && staff.staffId.toUpperCase() !== 'AI'
+        ? [staff.staffId] : [],
+    ))
+    return Array.from(staffIds, (staffId): SecretaryEnablementPlan => {
+      if (!secretaryOwnerIdSchema.safeParse(staffId).success) return { staffId, action: 'skip', reason: 'invalid-staff-id' }
+      const { reason } = this.inspectSecretary(rows, staffId)
+      if (reason === undefined) return { staffId, action: 'already-enabled' }
+      if (reason === 'assistant-inactive') return { staffId, action: 'reactivate' }
+      if (reason === 'assistant-missing') return this.availableSecretaryEmail(rows, staffId)
+        ? { staffId, action: 'create' } : { staffId, action: 'skip', reason: 'email-conflict' }
+      return { staffId, action: 'skip', reason }
+    })
   }
 
   async me(email: string): Promise<Staff> {
@@ -140,10 +176,8 @@ export class StaffService {
         await this.client.updateCells([{ range: `Staff!${header.letterByName.Active}${assistant.rowNumber}`, values: [[active]] }], 'RAW')
       }
     } else if (active) {
-      const email = `secretary+${id}@example.invalid`
-      if (rows.some(({ staff }) => staff.email.trim().toLowerCase() === email.toLowerCase())) {
-        throw ApiError.conflict('Secretary email already belongs to another row')
-      }
+      const email = this.availableSecretaryEmail(rows, id)
+      if (!email) throw ApiError.conflict('Secretary email already belongs to another row')
       const values: SheetsApiValue[] = Array(header.width).fill('')
       const fields = { Email: email, Name: `เลขาของ ${owner.staff.name}`, Role: 'assistant', Active: true, StaffId: assistantId }
       for (const [column, value] of Object.entries(fields)) values[header.indexByName[column]] = value
@@ -155,18 +189,36 @@ export class StaffService {
 
   private async secretaryRows(id: string) {
     const loaded = await this.load(true)
-    const owners = loaded.rows.filter(({ staff }) => staff.staffId === id)
-    if (!owners.length) throw ApiError.notFound('Secretary owner not found')
-    if (owners.length !== 1) throw ApiError.conflict('Secretary owner StaffId is not unique')
+    const result = this.inspectSecretary(loaded.rows, id)
+    if ('owner' in result) return { ...loaded, owner: result.owner, assistant: result.assistant }
+    if (result.reason === 'owner-missing') throw ApiError.notFound(result.message)
+    throw ApiError.conflict(result.message)
+  }
+
+  private inspectSecretary(rows: StaffRow[], id: string): SecretaryRows {
+    const owners = rows.filter(({ staff }) => staff.staffId === id)
+    if (!owners.length) return { reason: 'owner-missing', message: 'Secretary owner not found' }
+    if (owners.length !== 1) return { reason: 'duplicate-rows', message: 'Secretary owner StaffId is not unique' }
     const owner = owners[0]!
-    if (!owner.staff.active || id.toUpperCase() === 'AI' || !['admin', 'staff'].includes(owner.staff.role ?? '')) {
-      throw ApiError.conflict('Secretary owner must be an active human admin or staff member')
+    const ownerRole = owner.staff.role
+    const ownerError = 'Secretary owner must be an active human admin or staff member'
+    if (id.toUpperCase() === 'AI' || (ownerRole !== 'admin' && ownerRole !== 'staff')) {
+      return { reason: 'wrong-role', message: ownerError }
     }
-    const assistants = loaded.rows.filter(({ staff }) => staff.staffId === `AI-${id}`)
-    if (assistants.length > 1) throw ApiError.conflict('Secretary StaffId is not unique')
+    if (!owner.staff.active) return { reason: 'owner-inactive', message: ownerError }
+    const assistants = rows.filter(({ staff }) => staff.staffId === `AI-${id}`)
+    if (assistants.length > 1) return { reason: 'duplicate-rows', message: 'Secretary StaffId is not unique' }
     const assistant = assistants[0]
-    if (assistant && assistant.staff.role !== 'assistant') throw ApiError.conflict('Secretary StaffId belongs to a non-assistant row')
-    return { ...loaded, owner, assistant }
+    if (!assistant) return { reason: 'assistant-missing', owner, ownerRole }
+    if (assistant.staff.role !== 'assistant') {
+      return { reason: 'wrong-role', message: 'Secretary StaffId belongs to a non-assistant row' }
+    }
+    return { reason: assistant.staff.active ? undefined : 'assistant-inactive', owner, ownerRole, assistant }
+  }
+
+  private availableSecretaryEmail(rows: StaffRow[], id: string): string | undefined {
+    const email = `secretary+${id}@example.invalid`
+    if (!rows.some(({ staff }) => staff.email.trim().toLowerCase() === email.toLowerCase())) return email
   }
 
   private async load(includeBlankEmail = false) {
@@ -175,7 +227,7 @@ export class StaffService {
     const data = await this.client.readRange(`A2:${columnLetterForIndex(header.width - 1)}`, {
       valueRenderOption: 'UNFORMATTED_VALUE',
     })
-    const rows: { staff: Staff; rowNumber: number }[] = []
+    const rows: StaffRow[] = []
     const departmentsIndex = header.indexByName[departmentsColumn]
     for (const [index, cells] of data.entries()) {
       const values = Object.fromEntries(Object.entries(staffColumns).map(([field, column]) => [

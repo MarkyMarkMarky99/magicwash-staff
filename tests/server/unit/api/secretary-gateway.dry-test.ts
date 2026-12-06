@@ -210,6 +210,7 @@ try {
 
   await forbidden('/api/staff/secretary/Owner1', 'PATCH', { active: false })
   await forbidden('/api/staff/secretary/Owner1', 'PATCH', { active: true })
+  await forbidden('/api/staff/Owner1/secretary-status')
 
   const legacy = { 'x-service-key': 'legacy-key' }
   assert.deepEqual((await call('/api/work-orders/O1', 'PATCH', { ...completed, updatedBy: 'supplied' }, legacy)).body,

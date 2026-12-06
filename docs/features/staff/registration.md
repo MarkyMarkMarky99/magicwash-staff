@@ -96,3 +96,17 @@ across instances can race on append; later reads/writes reject duplicate IDs for
 The preloaded directory supplies secretary eligibility. Staff store actions update its assistant
 state after successful reads/writes; assistants stay outside the employee roster. Failed directory
 reloads clear eligibility, and duplicate directory IDs cannot enable the agent-list gate.
+
+### Enable Secretaries in bulk
+
+From the repo root, use `.env.local` with `STAFF_SPREADSHEET_ID` and `GOOGLE_SERVICE_ACCOUNT_KEY`.
+Preview the actions first, then add `--apply` to use the same write path as the Staff profile toggle.
+
+```sh
+npx tsx --env-file=.env.local scripts/enable-secretary-all.ts
+npx tsx --env-file=.env.local scripts/enable-secretary-all.ts --apply
+```
+
+The script reports creates, reactivations, already-enabled Secretaries, skipped conflicts, and write
+failures. Writes affect only `AI-<StaffId>` assistant rows. Each apply operation rechecks the live
+Staff rows before writing, subject to the same Sheets concurrency limits as the profile toggle.
