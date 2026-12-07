@@ -4,7 +4,6 @@
 ## Branches in flight
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
-- **`fix/secretary-customer-appointments`** — lets the Secretary read appointments by `customerId` (MagicwashAI op customer-appointments); awaiting owner OK to merge and push.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
 
 ## Pending work
