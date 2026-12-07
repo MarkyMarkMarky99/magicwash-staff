@@ -13,6 +13,8 @@ import { useCloseRoute } from '@/shared/navigation/use-close-route'
 import { getStaff, registerStaff, updateStaff, type StaffDto } from '@/data/staff/staff.service'
 import { useStaffStore } from '@/data/staff/staff.store'
 import { useAuthStore } from '@/data/auth/auth.store'
+import { issueStaffKeyFor } from '@/data/auth/staff-key.service'
+import ConfirmOverlay from '@/shared/layouts/ConfirmOverlay.vue'
 import StaffReadonlyField from '../components/StaffReadonlyField.vue'
 import {
   createStaffPayload,
@@ -41,6 +43,12 @@ const initializing = ref(isEdit.value)
 const submitting = ref(false)
 const formError = ref<string | null>(null)
 let loadStarted = false
+
+const keyConfirmOpen = ref(false)
+const issuingKey = ref(false)
+const issuedKey = ref<string | null>(null)
+const keyCopied = ref(false)
+const keyError = ref<string | null>(null)
 
 const displayEmail = computed(() => (isEdit.value ? row.value?.email : googleEmail.value) ?? '')
 const isSelf = computed(() =>
@@ -111,6 +119,34 @@ async function loadRow(): Promise<void> {
       : 'ไม่สามารถโหลดข้อมูลพนักงานได้'
   } finally {
     initializing.value = false
+  }
+}
+
+async function issueServiceKey(): Promise<void> {
+  keyConfirmOpen.value = false
+  if (!props.staffId || issuingKey.value) return
+  issuingKey.value = true
+  keyError.value = null
+  keyCopied.value = false
+  issuedKey.value = null
+  try {
+    issuedKey.value = await issueStaffKeyFor(props.staffId)
+  } catch (reason) {
+    keyError.value = reason instanceof ApiError && reason.status === 403
+      ? 'You do not have permission to issue a service key'
+      : 'Could not issue the service key. Try again'
+  } finally {
+    issuingKey.value = false
+  }
+}
+
+async function copyServiceKey(): Promise<void> {
+  if (issuedKey.value === null) return
+  try {
+    await navigator.clipboard.writeText(issuedKey.value)
+    keyCopied.value = true
+  } catch {
+    keyError.value = 'Could not copy. Select the key and copy it by hand'
   }
 }
 
@@ -236,6 +272,45 @@ onMounted(() => void authStore.ready())
             @update:model-value="form.active = $event"
           />
         </div>
+
+        <section class="flex flex-col gap-3 rounded-xl border border-outline-variant p-4" aria-label="Service key">
+          <div class="flex flex-col gap-1">
+            <h2 class="font-headline text-sm font-bold text-primary">Service key</h2>
+            <p class="font-body text-xs text-on-surface-variant">A key lets a program sign in as this staff member.</p>
+          </div>
+          <button
+            type="button"
+            class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-outline-variant px-4 py-2 font-label text-sm font-semibold text-on-surface transition-all active:scale-[0.98] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime"
+            :disabled="issuingKey || row === null"
+            @click="keyConfirmOpen = true"
+          >
+            <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">key</span>
+            {{ issuingKey ? 'Issuing…' : 'Issue service key' }}
+          </button>
+          <div v-if="issuedKey" class="flex flex-col gap-2">
+            <code class="select-all break-all rounded-lg bg-surface-container-low px-3 py-2 font-mono text-xs text-on-surface">{{ issuedKey }}</code>
+            <button
+              type="button"
+              class="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 font-label text-sm font-semibold text-on-primary transition-all active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime"
+              @click="copyServiceKey"
+            >
+              <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">{{ keyCopied ? 'check' : 'content_copy' }}</span>
+              {{ keyCopied ? 'Copied' : 'Copy' }}
+            </button>
+            <p class="font-body text-xs text-on-surface-variant">Shown once. Put it in the program's .env. Issuing again stops the old key.</p>
+          </div>
+          <p v-if="keyError" class="font-body text-sm text-error" role="alert">{{ keyError }}</p>
+        </section>
+
+        <ConfirmOverlay
+          :open="keyConfirmOpen"
+          title="Issue service key?"
+          description="Issuing again stops the old key."
+          cancel-label="Cancel"
+          confirm-label="Issue"
+          @close="keyConfirmOpen = false"
+          @confirm="issueServiceKey"
+        />
       </template>
 
       <p v-if="formError" class="rounded-lg bg-error-container px-3 py-2 text-sm text-on-error-container" role="alert">

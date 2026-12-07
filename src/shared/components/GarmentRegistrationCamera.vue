@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CloseButton from '@/shared/components/CloseButton.vue'
+import { readScanCode } from '@/shared/utils/scan-code'
 import { startBarcodeScanner } from '@/shared/utils/barcode-scanner'
 import { canVibrate, setSoundEnabled, setVibrationEnabled, soundEnabled, vibrationEnabled } from '@/shared/utils/scan-feedback'
 import { encodeCanvasToJpeg } from '@/utils/imageCompression'
@@ -187,6 +188,7 @@ async function startCamera(): Promise<void> {
     const nextStop = await startBarcodeScanner(videoRef.value, value => {
       if (token !== startToken || !props.open || props.tag) return
       const trimmed = value.trim()
+      if (readScanCode(trimmed).kind === 'staffKey') return
       const now = Date.now()
       if (trimmed && (trimmed !== lastResult || now - lastResultAt > 2000)) {
         lastResult = trimmed

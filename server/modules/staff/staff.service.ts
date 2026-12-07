@@ -114,11 +114,19 @@ export class StaffService {
     return row.staff
   }
 
-  async getById(staffId: string): Promise<Staff> {
+  async getById(staffId: string, includeBlankEmail = false): Promise<Staff> {
     const id = parseOrThrow(z.string().min(1), staffId)
-    const row = (await this.load()).rows.find(({ staff }) => staff.role !== 'assistant' && staff.staffId === id)
+    const row = (await this.load(includeBlankEmail)).rows.find(({ staff }) =>
+      staff.role !== 'assistant' && (includeBlankEmail ? staff.staffId.trim() : staff.staffId) === id)
     if (!row) throw ApiError.notFound('Staff not found')
     return row.staff
+  }
+
+  async getStaffIdForKey(staffId: string): Promise<string> {
+    const id = staffId.toLowerCase()
+    const row = (await this.load(true)).rows.find(({ staff }) => staff.staffId.trim().toLowerCase() === id)
+    if (!row) throw ApiError.notFound('Staff not found')
+    return row.staff.staffId.trim()
   }
 
   async register(email: string, payload: unknown): Promise<Staff> {
@@ -139,13 +147,14 @@ export class StaffService {
     return staff
   }
 
-  async update(staffId: string, email: string, payload: unknown): Promise<Staff> {
+  async update(staffId: string, email: string, payload: unknown, actorId?: string): Promise<Staff> {
     const id = parseOrThrow(z.string().min(1), staffId)
     const { departments, ...body } = parseOrThrow(updateStaffBodySchema, payload)
-    const { header, rows } = await this.load()
+    const { header, rows } = await this.load(actorId !== undefined)
     const row = rows.find(({ staff }) => staff.role !== 'assistant' && staff.staffId === id)
     if (!row) throw ApiError.notFound('Staff not found')
-    if (row.staff.email.trim().toLowerCase() === email && (body.role !== undefined || body.active !== undefined)) {
+    const isSelf = actorId ? row.staff.staffId.trim() === actorId : row.staff.email.trim().toLowerCase() === email
+    if (isSelf && (body.role !== undefined || body.active !== undefined)) {
       throw ApiError.conflict('You cannot change your own role or active status')
     }
     const updates = Object.entries(body).filter(([, value]) => value !== undefined).map(([field, value]) => {

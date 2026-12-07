@@ -96,6 +96,9 @@ const menuActions = computed(() => {
   if (isAdmin.value || staff.value?.staffId === props.staffId) {
     actions.push({ key: 'day-off', label: 'Day off', icon: 'event_busy', to: '/attendance' })
   }
+  if (staff.value?.staffId === props.staffId) {
+    actions.push({ key: 'my-qr', label: 'My QR', icon: 'qr_code_2', to: '/staff/me/qr' })
+  }
   return actions
 })
 const resultsReady = computed(() => loadedFor.value === fortnight.value[0] && !error.value)

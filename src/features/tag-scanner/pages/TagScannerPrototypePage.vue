@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onDeactivated, ref } from 'vue'
+import { readScanCode } from '@/shared/utils/scan-code'
 import { startBarcodeScanner } from '@/shared/utils/barcode-scanner'
 import AppLayout from '@/shared/layouts/AppLayout.vue'
 import ScrollRegion from '@/shared/components/ScrollRegion.vue'
@@ -79,7 +80,7 @@ function handleTerminalScanError(startToken: number) {
 
 function acceptResult(rawValue: string, format: string) {
   const value = rawValue.trim()
-  if (!value || seenValues.has(value)) return
+  if (!value || readScanCode(value).kind === 'staffKey' || seenValues.has(value)) return
 
   seenValues.add(value)
   scans.value.unshift({

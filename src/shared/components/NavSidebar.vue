@@ -173,7 +173,7 @@ function logout() {
         </li>
         <li>
           <button
-            v-if="signedIn"
+            v-if="signedIn || staffSignedIn"
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
             @click="logout"
           >

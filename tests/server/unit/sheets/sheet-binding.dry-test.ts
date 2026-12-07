@@ -35,8 +35,9 @@ import { stockTakesDbContract } from '../../../../server/sheets/StockTakes/Stock
 import { stockTakeEntriesDbContract } from '../../../../server/sheets/StockTakeEntries/StockTakeEntries.db-contract.js'
 import { workTransactionsDbContract } from '../../../../server/sheets/WorkTransactions/WorkTransactions.db-contract.js'
 import { workRatesDbContract } from '../../../../server/sheets/WorkRates/WorkRates.db-contract.js'
+import { credentialsDbContract } from '../../../../server/sheets/Credentials/Credentials.db-contract.js'
 
-const expectedSheetCount = 33
+const expectedSheetCount = 34
 const expectedSheetDirectories = [
   'LaundryItemPhotos',
   'OrderGarments',
@@ -71,10 +72,12 @@ const expectedSheetDirectories = [
   'WashQueue',
   'WorkRates',
   'WorkTransactions',
+  'Credentials',
 ] as const
 
 const bindings = [
   { name: 'Attendance', contract: attendanceDbContract, expectedSpreadsheetId: 'STAFF_SPREADSHEET_ID', expectedSheetName: 'Attendance' },
+  { name: 'Credentials', contract: credentialsDbContract, expectedSpreadsheetId: 'STAFF_SPREADSHEET_ID', expectedSheetName: 'Credentials' },
   { name: 'StockTakes', contract: stockTakesDbContract, expectedSpreadsheetId: 'JOB_TICKETS_SPREADSHEET_ID', expectedSheetName: 'StockTakes' },
   { name: 'StockTakeEntries', contract: stockTakeEntriesDbContract, expectedSpreadsheetId: 'JOB_TICKETS_SPREADSHEET_ID', expectedSheetName: 'StockTakeEntries' },
   { name: 'LaundryItemPhotos', contract: laundryItemPhotosDbContract, expectedSpreadsheetId: 'LAUNDRY_ITEMS_SPREADSHEET_ID', expectedSheetName: 'LaundryItemPhotos' },

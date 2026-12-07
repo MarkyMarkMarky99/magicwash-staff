@@ -328,9 +328,8 @@ JSON, schema, and count-mismatch failures and redact the print server URL and Ac
 
 The gateway leaves `portal` and `delivery-tracking` public. Outside the key-authenticated staff directory and secretary status routes,
 the `staff` module verifies identity through
-`authenticateIdentity`; missing or invalid Firebase ID tokens in the `Authorization: Bearer`
-header return 401. Token verification uses Firebase's public keys for `FIREBASE_PROJECT_ID` and requires
-a verified email, normalized by trimming and lowercasing. Missing or invalid tokens return 401.
+`authenticateIdentity`. Firebase ID tokens in `Authorization: Bearer` are verified using the
+public keys for `FIREBASE_PROJECT_ID` and must carry a verified email.
 The restricted `Staff` tab in `STAFF_SPREADSHEET_ID` is read through the authenticated Sheets
 API, never GViz. The active allowlist includes `admin`, `staff`, `intake`, `customer_service`,
 `delivery`, and `device` roles and is cached for 60 seconds. Successful staff POST and PATCH
@@ -340,10 +339,23 @@ in-flight read cannot repopulate the cache after invalidation.
 `GET /api/auth/me` still requires an active allowlist entry (403 otherwise) and returns its
 staffId, email, name, and role. The staff module receives the verified email and, when listed, the
 active StaffMember. Unregistered verified identities can still register and request their own row.
-Every other module, including `auth`, requires approved staff through `authenticate`: missing or
+Protected routes in other modules require approved staff through `authenticate`: missing or
 invalid tokens return 401, and identities outside the active allowlist return 403. The approved
 StaffMember is passed to the handler. Registry lookup returns 404 for unknown modules before
 authentication; authentication completes before the registered module is loaded.
+
+`x-api-key` resolves the SHA-256 hash of an `MWK-` key to an active StaffId. The gateway rejects
+requests that send both `x-api-key` and `Authorization`. `POST /api/auth/key-session` exchanges a
+key for a 12-hour HS256 Bearer token signed with `STAFF_SESSION_SECRET`. Key and session requests
+resolve the same Staff row, including rows with blank email. `GET /api/staff/me` uses StaffId for
+those credentials. Unknown keys and invalid sessions return 401. Missing or inactive Staff rows
+return 403.
+
+`POST /api/auth/staff-key` requires an active Firebase session. Staff can issue their own key,
+and admins can also issue for another StaffId. The response returns the key once. Only its hash
+and issue metadata go into the authenticated `Credentials` tab in `STAFF_SPREADSHEET_ID`. Issuance
+clears the local credential cache. Other instances can accept the previous key or its sessions for
+up to the 60-second cache window.
 
 The invoice printing exception is `GET /api/invoices/:id`, with exactly two path segments.
 It accepts an `x-print-api-key` header exactly matching the server-only `PRINT_API_KEY`, compared
@@ -449,7 +461,8 @@ App startup, the route guard and the preloaded data are described in
 [App startup](../frontend/app-startup.md). Frontend writes record
 the signed-in StaffId as actor, or `unknown` when signed out; `?by=` is ignored.
 
-`FIREBASE_PROJECT_ID` and `STAFF_SPREADSHEET_ID` are server-only environment variables.
+`FIREBASE_PROJECT_ID`, `STAFF_SPREADSHEET_ID`, and `STAFF_SESSION_SECRET` are server-only
+environment variables. Staff key session signing and verification require a configured secret.
 
 Repository getters are lazy, memoized module singletons. Each reads its workbook environment key on
 first use; writable sheets also need `GOOGLE_SERVICE_ACCOUNT_KEY`. Server environment variables

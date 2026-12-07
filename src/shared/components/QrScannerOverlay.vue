@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
+import { acceptsStaffKeyScan } from '@/shared/utils/scan-code'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CloseButton from '@/shared/components/CloseButton.vue'
 import { startBarcodeScanner } from '@/shared/utils/barcode-scanner'
@@ -7,6 +9,7 @@ import { canVibrate, setSoundEnabled, setVibrationEnabled, soundEnabled, vibrati
 const props = defineProps<{ open: boolean; title: string }>()
 const emit = defineEmits<{ close: []; scan: [value: string] }>()
 const vibrationAvailable = canVibrate()
+const route = useRoute()
 
 const videoRef = ref<HTMLVideoElement | null>(null)
 const cameraError = ref('')
@@ -58,6 +61,7 @@ async function startCamera(): Promise<void> {
     const nextStop = await startBarcodeScanner(videoRef.value, value => {
       if (token !== startToken || !props.open) return
       const trimmed = value.trim()
+      if (!acceptsStaffKeyScan(trimmed, route?.name)) return
       const now = Date.now()
       if (trimmed && (trimmed !== lastResult || now - lastResultAt > 2000)) {
         lastResult = trimmed

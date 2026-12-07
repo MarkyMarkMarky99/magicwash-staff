@@ -18,7 +18,10 @@ loads once and keeps for every page. Owner of this behavior: `src/main.js`, `src
    in, or redirects to login with the requested path in `redirect`.
 4. `authStore.ready()` starts the Firebase sign-in listener once. For a signed-in Firebase user it
    calls `GET /api/auth/me`. The status becomes `signedIn` (or `pending` / `unregistered` on a 403)
-   and the ready promise resolves.
+   and the ready promise resolves. When Firebase has no user, the store restores an unexpired
+   Staff key session from `mw.staffSession` and runs the same `GET /api/auth/me` check. A staff-key
+   QR sign-in creates that session through `POST /api/auth/key-session`. Sign-out or a 401 clears
+   the stored session. Firebase Bearer tokens take precedence when a Firebase user exists.
    For an admin or staff session, the auth store also syncs an existing push subscription in
    the background once per sign-in. See [Agent chat](../../features/agents/agent-chat.md#push-notifications).
 5. `App.vue` `onMounted`, after `router.isReady()` and only on non-public routes:

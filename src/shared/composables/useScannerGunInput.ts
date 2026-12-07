@@ -1,7 +1,10 @@
+import { useRoute } from 'vue-router'
+import { acceptsStaffKeyScan } from '@/shared/utils/scan-code'
 import { isStaffCardCode } from '@/shared/utils/staff-card'
 import { onMounted, onUnmounted, toValue, type MaybeRefOrGetter } from 'vue'
 
 export function useScannerGunInput(onScan: (code: string) => void, enabled: MaybeRefOrGetter<boolean>, options: { staffCards?: 'skip' | 'only' } = {}): void {
+  const route = useRoute()
   let buffer = ''
   let lastKeyTime = 0
 
@@ -15,7 +18,7 @@ export function useScannerGunInput(onScan: (code: string) => void, enabled: Mayb
 
     if (event.code === 'Enter' || event.code === 'NumpadEnter') {
       if (buffer.length >= 3 && (isStaffCardCode(buffer) === (options.staffCards === 'only'))) {
-        onScan(buffer)
+        if (acceptsStaffKeyScan(buffer, route?.name)) onScan(buffer)
         event.preventDefault()
       }
       buffer = ''

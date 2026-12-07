@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import CloseButton from '@/shared/components/CloseButton.vue'
+import QrScannerOverlay from '@/shared/components/QrScannerOverlay.vue'
+import { useScannerGunInput } from '@/shared/composables/useScannerGunInput'
 import { useCloseRoute } from '@/shared/navigation/use-close-route'
 import { staffRegisterRoute } from '@/shared/navigation/form-routes'
 import { useAuthStore } from '@/data/auth/auth.store'
@@ -14,7 +16,36 @@ const { close } = useCloseRoute('/')
 const { status, error, signingIn, email, pendingStaff } = storeToRefs(authStore)
 void authStore.ready()
 
-const busy = computed(() => signingIn.value || status.value === 'loading')
+const STAFF_KEY_PREFIX = 'MWK-'
+
+const keySigningIn = ref(false)
+const scannerOpen = ref(false)
+const scanMessage = ref('')
+const busy = computed(() => signingIn.value || keySigningIn.value || status.value === 'loading')
+const shownError = computed(() => scanMessage.value || error.value)
+
+async function submitStaffKey(value: string): Promise<void> {
+  if (busy.value) return
+  scanMessage.value = ''
+  scannerOpen.value = false
+  keySigningIn.value = true
+  try {
+    await authStore.signInWithStaffKey(value)
+  } finally {
+    keySigningIn.value = false
+  }
+}
+
+function handleScan(value: string): void {
+  if (status.value !== 'signedOut') return
+  if (!value.startsWith(STAFF_KEY_PREFIX)) {
+    if (scannerOpen.value) scanMessage.value = 'That is not a staff key QR'
+    return
+  }
+  void submitStaffKey(value)
+}
+
+useScannerGunInput(handleScan, () => status.value === 'signedOut' && !busy.value && !scannerOpen.value)
 
 function leave(): void {
   const redirect = route.query.redirect
@@ -90,7 +121,23 @@ watch(status, (value) => {
         <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">login</span>
         {{ busy ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบด้วย Google' }}
       </button>
-      <p v-if="error" role="alert" class="text-center font-body text-sm text-lime">{{ error }}</p>
+      <button
+        type="button"
+        class="flex w-full items-center justify-center gap-2 rounded-xl border border-on-primary/30 py-3 font-label text-sm font-semibold text-on-primary transition-all hover:bg-on-primary/10 active:scale-[0.98] disabled:opacity-60"
+        :disabled="busy"
+        @click="scanMessage = ''; scannerOpen = true"
+      >
+        <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">qr_code_scanner</span>
+        Sign in with staff QR
+      </button>
+      <p class="text-center font-body text-xs text-on-primary/70">Scan your staff QR with the camera or a scanner</p>
+      <p v-if="shownError" role="alert" class="text-center font-body text-sm text-lime">{{ shownError }}</p>
     </div>
+
+    <QrScannerOverlay :open="scannerOpen" title="Scan staff key" @close="scannerOpen = false" @scan="handleScan">
+      <template v-if="scanMessage" #result>
+        <p role="alert" class="text-center font-body text-sm text-lime">{{ scanMessage }}</p>
+      </template>
+    </QrScannerOverlay>
   </main>
 </template>

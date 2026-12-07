@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readScanCode, anyPageGarmentScan } from '@/shared/utils/scan-code'
+import { readScanCode, anyPageGarmentScan, acceptsStaffKeyScan } from '@/shared/utils/scan-code'
 import { laundryTagIdSchema, laundryTagPrintRequestSchema } from '@contracts/laundry-tag-prints/laundry-tag-print.schema'
 import { jobTicketRoutes } from '@/features/job-tickets/routes'
 import { orderRoutes } from '@/features/orders/routes'
@@ -11,6 +11,13 @@ for (const [prefix, kind] of [['MWG-', 'garment'], ['MWB-', 'bag'], ['MWO-', 'or
 }
 assert.deepEqual(readScanCode('  MWS-Ab12Cd34  '), { kind: 'staff', id: 'MWS-Ab12Cd34' })
 assert.deepEqual(readScanCode('mws-Ab12Cd34'), { kind: 'staff', id: 'mws-Ab12Cd34' })
+const key = 'MWK-Ab12Cd34'
+assert.deepEqual(readScanCode(`  ${key}  `), { kind: 'staffKey', id: key })
+assert.equal(readScanCode('mwk-Ab12Cd34').kind, 'staffKey')
+assert.equal(anyPageGarmentScan(key, true, {}), null)
+assert.equal(acceptsStaffKeyScan(key, 'login'), true)
+assert.equal(acceptsStaffKeyScan(key, 'department-work'), false)
+assert.equal(acceptsStaffKeyScan('MWG-Ab12Cd34', 'department-work'), true)
 assert.deepEqual(readScanCode(' https://host/b/old/b/Ab12Cd34 '), { kind: 'bag', id: 'Ab12Cd34' })
 assert.deepEqual(readScanCode(' Ab12Cd34 '), { kind: 'unknown', id: 'Ab12Cd34' })
 assert.deepEqual(readScanCode('   '), { kind: 'unknown', id: '' })

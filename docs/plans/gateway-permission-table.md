@@ -23,13 +23,21 @@ Status: planned 2026-12-07, not started. Codex advisor: PASS (8 rounds).
 
 ## API key sign-in for Staff accounts
 
-- Any Staff row can be issued an API key. The webapp stores only `sha256(key) → StaffId` in the Vercel
-  env `STAFF_API_KEYS` (JSON). A request with header `x-api-key` resolves to that Staff row and is then
+- Every Staff account has one service-account key (permanent until reset). The webapp stores only
+  `sha256(key)` per StaffId in a `Credentials` sheet tab (owner decision 2026-12-08), never the key.
+  The same key is used two ways: a person opens it as a QR on their own phone ("My QR" page, signed in)
+  and scans it at the login page, which signs that browser in as them; a program or AI sends it in
+  header `x-api-key`. Issuing (the "My QR" page's button, needs the person signed in with Google):
+  the backend generates a random 32-byte key, writes its SHA-256 into that StaffId's `Credentials`
+  row (replacing the old hash, so the old key stops working at once), and returns the key once. The
+  phone keeps it in browser storage and shows it as the QR. The server can never show a key again;
+  a lost key (cleared site data, new phone) is fixed by issuing a new one. Admin can issue for any row
+  (how an AI account gets its key: admin copies it into that program's `.env`). A request with header `x-api-key` resolves to that Staff row and is then
   treated exactly like a Google sign-in of the same row (role, departments, table, scoping): the
   gateway fills the same actor and `email` (from the row) that a Google session gets, so `/staff/me`
   and admin Staff operations work with either credential. A request carrying both credentials, or an
   invalid key, is rejected.
-  Unknown key, inactive row or missing row → 401/403. Issue or revoke = edit the env and redeploy.
+  Unknown key, inactive row or missing row → 401/403. Issue, reset or revoke = write the Credentials row; no redeploy.
 - Existing AI-specific code in the webapp is retired at step 3: `AI_SERVICE_KEY` / `x-service-key`, its
   route allowlist in `api-gateway.ts`, `staffId === 'AI'` special cases (appointments routes,
   job-ticket complete/reopen), and the `AI` Staff row's special meaning. Callers switch to Staff API
@@ -183,7 +191,7 @@ No Staff API key is usable on a build without enforcement.
      appointments, tickets and garments) prepared beforehand; nothing else is written;
    - window opens (MagicwashAI and Secretary traffic paused): a resumable script converts or creates
      each live Secretary row (IDs preserved), sets role and departments, and re-reads every row; the
-     device row and legacy `AI` row are deactivated; the final `STAFF_API_KEYS` is set in Production;
+     device row and legacy `AI` row are deactivated; final keys are issued into the Production `Credentials` tab;
    - the enforcing build is deployed to Production without domain assignment; after the Staff cache
      refreshes, real key identities are verified on that deployment URL with read-only calls, plus
      writes only on KLX;

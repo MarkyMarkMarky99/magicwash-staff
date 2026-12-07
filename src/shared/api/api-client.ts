@@ -52,6 +52,7 @@ interface GetListOptions<TQuery extends z.ZodTypeAny, TItem = unknown> {
 interface GetOptions<T> {
   onFresh?: (value: T) => void
   requireFresh?: boolean
+  deduplicate?: boolean
 }
 
 export async function apiGetList<TItem, TQuery extends z.ZodTypeAny = z.ZodTypeAny>(
@@ -71,6 +72,7 @@ export async function apiGetList<TItem, TQuery extends z.ZodTypeAny = z.ZodTypeA
 
 export async function apiGet<T>(path: string, options: GetOptions<T> = {}): Promise<T> {
   const unwrap = (body: { data: T }) => body.data
+  if (options.deduplicate === false) return requestFresh(path, unwrap)
   return options.requireFresh ? fetchFresh(path, unwrap) : read(path, unwrap, options.onFresh)
 }
 
@@ -104,6 +106,15 @@ async function read<TBody, TValue>(
 /** In-flight requests by URL, so parallel callers issue one network round trip. */
 const inFlight = new Map<string, Promise<unknown>>()
 
+async function requestFresh<TBody, TValue>(url: string, unwrap: (body: TBody) => TValue): Promise<TValue> {
+  const response = await authFetch(url)
+  if (!response.ok) throw await toApiError(response)
+
+  const value = unwrap((await response.json()) as TBody)
+  writeCache(url, value)
+  return value
+}
+
 async function fetchFresh<TBody, TValue>(
   url: string,
   unwrap: (body: TBody) => TValue,
@@ -111,16 +122,7 @@ async function fetchFresh<TBody, TValue>(
   const existing = inFlight.get(url)
   if (existing !== undefined) return existing as Promise<TValue>
 
-  const request = (async () => {
-    const response = await authFetch(url)
-    if (!response.ok) throw await toApiError(response)
-
-    const value = unwrap((await response.json()) as TBody)
-    writeCache(url, value)
-    return value
-  })()
-
-  const tracked = request.finally(() => inFlight.delete(url))
+  const tracked = requestFresh(url, unwrap).finally(() => inFlight.delete(url))
   inFlight.set(url, tracked)
   return tracked
 }

@@ -1,6 +1,7 @@
 import { GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
 import { currentOperatorId } from '@/shared/config/actor'
 import { auth } from '@/firebase'
+import { clearStaffSession, getStoredStaffSession } from './staff-session'
 
 let firstState: Promise<User | null> | null = null
 
@@ -36,20 +37,25 @@ export async function signInWithGoogleRedirect(): Promise<void> {
 
 /** Completes Google sign-in after returning from a redirect. */
 export async function completeRedirectSignIn(): Promise<void> {
-  await getRedirectResult(auth)
+  if (typeof window !== 'undefined') await getRedirectResult(auth)
 }
 
 export async function signOutUser(): Promise<void> {
   await signOut(auth)
 }
 
-/** `fetch` with the signed-in user's Firebase ID token attached as a Bearer token. */
+/** `fetch` with the active Firebase or Staff session attached as a Bearer token. */
 export async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
   await authReady()
-  const token = auth.currentUser ? await auth.currentUser.getIdToken() : null
+  const savedSession = getStoredStaffSession()
+  const token = auth.currentUser ? await auth.currentUser.getIdToken() : savedSession?.token
   const headers = new Headers(init.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const operatorId = currentOperatorId()
   if (operatorId) headers.set('X-Operator-Id', operatorId)
-  return fetch(input, { ...init, headers })
+  const response = await fetch(input, { ...init, headers })
+  if (response.status === 401 && savedSession && getStoredStaffSession()?.token === savedSession.token) {
+    clearStaffSession()
+  }
+  return response
 }

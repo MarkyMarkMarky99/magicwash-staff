@@ -2,9 +2,11 @@ import { useOperatorStore } from '@/data/operator/operator.store'
 import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { disablePushForSignOut, syncPush } from '@/data/team-agent/push-notifications'
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { User } from 'firebase/auth'
 import { getCurrentStaff, type StaffSession } from './auth.service'
+import { createStaffKeySession } from './staff-key.service'
+import { clearStaffSession, getStoredStaffSession, saveStaffSession } from '@/shared/api/staff-session'
 import { getMyStaff, type StaffDto } from '@/data/staff/staff.service'
 import { setSignedInStaffId } from '@/shared/config/actor'
 import { ApiError } from '@/shared/api/api-client'
@@ -15,6 +17,9 @@ import { completeRedirectSignIn, onUserChanged, signInWithGoogle, signInWithGoog
  * `pending`: Staff row exists but is not approved (no role or inactive); not signed in as staff.
  */
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn' | 'unregistered' | 'pending'
+
+type SignInMethod = 'google' | 'staffKey'
+const STAFF_KEY_ERROR = 'เข้าสู่ระบบด้วยคีย์พนักงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
 
 const CANCELLED_SIGN_IN_CODES = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request'])
 
@@ -34,9 +39,10 @@ export const useAuthStore = defineStore('auth', () => {
   const email = ref<string | null>(null)
   const error = ref<string | null>(null)
   const signingIn = ref(false)
+  const signInMethod = ref<SignInMethod | null>(null)
   const isAdmin = computed(() => status.value === 'signedIn' && staff.value?.role === 'admin')
   const role = computed(() => status.value === 'signedIn' ? staff.value?.role ?? null : null)
-  let started = false
+  let stopListening: (() => void) | undefined
   let sequence = 0
   let currentUser: User | null = null
   let pushSession: { key: string, controller: AbortController } | undefined
@@ -45,9 +51,63 @@ export const useAuthStore = defineStore('auth', () => {
     resolveReady = resolve
   })
 
+  onScopeDispose(() => {
+    sequence += 1
+    stopListening?.()
+    pushSession?.controller.abort()
+  })
+
   async function rejectUser(message: string): Promise<void> {
     error.value = message
     await signOutUser()
+  }
+
+  function markSignedOut(): void {
+    operatorStore.clear()
+    staff.value = null
+    pendingStaff.value = null
+    email.value = null
+    signInMethod.value = null
+    status.value = 'signedOut'
+    resolveReady()
+  }
+
+  function markSignedIn(session: StaffSession, method: SignInMethod): void {
+    staff.value = session
+    pendingStaff.value = null
+    if (method === 'staffKey') email.value = session.email || null
+    error.value = null
+    signInMethod.value = method
+    status.value = 'signedIn'
+    resolveReady()
+    const pushKey = session.role === 'admin' || isEmployeeRole(session.role)
+      ? `${session.staffId}:${session.role}` : undefined
+    if (pushKey !== pushSession?.key) {
+      pushSession?.controller.abort()
+      pushSession = undefined
+      if (pushKey) {
+        const controller = new AbortController()
+        pushSession = { key: pushKey, controller }
+        void syncPush(controller.signal)
+      }
+    }
+  }
+
+  async function checkStaffKeySession(id: number): Promise<void> {
+    staff.value = null
+    pendingStaff.value = null
+    email.value = null
+    signInMethod.value = null
+    status.value = 'loading'
+    const session = await getCurrentStaff()
+    if (id === sequence) markSignedIn(session, 'staffKey')
+  }
+
+  function rejectStaffKey(id: number): void {
+    if (id !== sequence) return
+    clearStaffSession()
+    error.value = STAFF_KEY_ERROR
+    markSignedOut()
   }
 
   async function applyUser(user: User | null): Promise<void> {
@@ -58,37 +118,23 @@ export const useAuthStore = defineStore('auth', () => {
     }
     currentUser = user
     if (user === null) {
-      operatorStore.clear()
-      staff.value = null
-      pendingStaff.value = null
-      email.value = null
-      status.value = 'signedOut'
-      resolveReady()
+      try {
+        if (getStoredStaffSession()) await checkStaffKeySession(id)
+        else markSignedOut()
+      } catch {
+        rejectStaffKey(id)
+      }
       return
     }
 
+    signInMethod.value = 'google'
     email.value = user.email
     staff.value = null
     status.value = 'loading'
     try {
       const session = await getCurrentStaff()
       if (id !== sequence) return
-      staff.value = session
-      pendingStaff.value = null
-      error.value = null
-      status.value = 'signedIn'
-      resolveReady()
-      const pushKey = session.role === 'admin' || isEmployeeRole(session.role)
-        ? `${session.staffId}:${session.role}` : undefined
-      if (pushKey !== pushSession?.key) {
-        pushSession?.controller.abort()
-        pushSession = undefined
-        if (pushKey) {
-          const controller = new AbortController()
-          pushSession = { key: pushKey, controller }
-          void syncPush(controller.signal)
-        }
-      }
+      markSignedIn(session, 'google')
     } catch (reason) {
       if (id !== sequence) return
       if (reason instanceof ApiError && reason.status === 403) {
@@ -140,9 +186,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Starts listening to Firebase and resolves once the first session check has settled. */
   function ready(): Promise<void> {
-    if (!started) {
-      started = true
-      onUserChanged((user) => void applyUser(user))
+    if (!stopListening) {
+      stopListening = onUserChanged((user) => void applyUser(user))
       completeRedirectSignIn().catch((reason) => {
         const message = signInError(reason)
         if (message !== null) error.value = message
@@ -174,11 +219,33 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function signInWithStaffKey(key: string): Promise<void> {
+    await ready()
+    if (signingIn.value || status.value !== 'signedOut') return
+    const id = ++sequence
+    signingIn.value = true
+    error.value = null
+    try {
+      const session = await createStaffKeySession(key)
+      if (id !== sequence) return
+      saveStaffSession(session)
+      await checkStaffKeySession(id)
+    } catch {
+      rejectStaffKey(id)
+    } finally {
+      signingIn.value = false
+    }
+  }
+
   async function signOut(): Promise<void> {
+    sequence += 1
     operatorStore.clear()
     error.value = null
     pushSession?.controller.abort()
     if (pushSession || role.value === 'admin' || isEmployeeRole(role.value)) await disablePushForSignOut()
+    pushSession = undefined
+    clearStaffSession()
+    if (signInMethod.value === 'staffKey') markSignedOut()
     await signOutUser()
   }
 
@@ -189,10 +256,12 @@ export const useAuthStore = defineStore('auth', () => {
     email,
     error,
     signingIn,
+    signInMethod,
     isAdmin,
     role,
     ready,
     signIn,
+    signInWithStaffKey,
     signOut,
     markPending,
     recheck,

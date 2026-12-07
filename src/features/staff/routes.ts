@@ -13,6 +13,12 @@ export const staffRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/StaffFormPage.vue'),
   },
   {
+    path: '/staff/me/qr',
+    name: 'staff-my-qr',
+    component: () => import('./pages/MyQrPage.vue'),
+    meta: { parent: 'staff-list' },
+  },
+  {
     path: '/staff/:staffId',
     name: STAFF_PROFILE_ROUTE_NAME,
     component: () => import('./pages/StaffProfilePage.vue'),

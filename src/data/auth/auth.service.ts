@@ -5,5 +5,6 @@ import { apiGet } from '@/shared/api/api-client'
 export type StaffSession = z.infer<typeof authMeResponseSchema>
 
 export function getCurrentStaff(): Promise<StaffSession> {
-  return apiGet<StaffSession>('/api/auth/me')
+  // A new sign-in must validate its own credential even if a previous check is in flight.
+  return apiGet<StaffSession>('/api/auth/me', { deduplicate: false })
 }

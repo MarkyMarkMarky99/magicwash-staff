@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { authenticateStaffIdentity, type StaffAuthenticator, type StaffIdentityAuthenticator } from '../auth/staff-auth.js'
+import { authenticateStaffIdentity, rejectMixedStaffCredentials, usesStaffKey, type StaffAuthenticator, type StaffIdentityAuthenticator } from '../auth/staff-auth.js'
 import { findStaffById } from '../auth/staff-list.js'
 import type { StaffMember } from '../auth/staff-list.js'
 import { API_ERROR_CODES } from '../../../contracts/shared/api.schema.js'
@@ -32,6 +32,7 @@ export class ApiGateway {
   }
 
   private dispatch = async (req: VercelRequest): Promise<ApiResult> => {
+    rejectMixedStaffCredentials(req.headers)
     const ownerId = secretaryOwnerId(req.headers)
     let segments: string[]
     try {
@@ -54,6 +55,9 @@ export class ApiGateway {
       throw ApiError.notFound('Route not found')
     }
 
+    const isAuthAction = moduleName === 'auth' && segments.length === 2 && req.method === 'POST'
+    const isKeySession = isAuthAction && segments[1] === 'key-session'
+    if (isAuthAction && segments[1] === 'staff-key' && usesStaffKey(req.headers)) throw ApiError.unauthorized()
     const loader = this.registry[moduleName]
     if (hasAiServiceKey && moduleName === 'laundry-items' && Object.keys(req.body ?? {}).some((field) => field !== 'itemId' && field !== 'updatedBy')) {
       throw ApiError.forbidden('AI service key may only update itemId (and optional updatedBy)')
@@ -71,7 +75,7 @@ export class ApiGateway {
     if (hasAiServiceKey && !secretaryStatus) {
       staff = await findStaffById('AI')
       if (!staff) throw ApiError.forbidden('AI is not an active staff member')
-    } else if (!secretary && moduleName !== 'staff' && !isPublicModule(moduleName) && !hasInvoicePrintKey(req, segments)) {
+    } else if (!secretary && moduleName !== 'staff' && !isKeySession && !isPublicModule(moduleName) && !hasInvoicePrintKey(req, segments)) {
       staff = await this.authenticate(req)
     }
     if (staff?.role === 'device' && moduleName !== 'auth' && moduleName !== 'staff') {
@@ -95,10 +99,12 @@ export class ApiGateway {
     const actionName = segments[2]
     const actions = routes.itemActions
     const action = actionName && actions && Object.hasOwn(actions, actionName) ? actions[actionName] : undefined
+    const namedItem = segments.length === 2 && routes.namedItems && Object.hasOwn(routes.namedItems, segments[1]!)
+      ? routes.namedItems[segments[1]!] : undefined
     const handler = action
       ? segments.length === 4 ? action.item : action.collection
       : segments.length === 3 && routes.nestedItem?.path === segments[1] ? routes.nestedItem.handler
-        : segments.length === 1 ? routes.collection : segments.length === 2 ? routes.item : undefined
+        : segments.length === 1 ? routes.collection : segments.length === 2 ? namedItem ?? routes.item : undefined
     if (!handler) {
       throw ApiError.notFound('Route not found')
     }
