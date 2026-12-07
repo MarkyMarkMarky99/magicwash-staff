@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { employeeRoles } from '../staff/staff-api.schema.js'
 import type { ModuleApiContract } from '../shared/module-api-contract.js'
 
 export const conversationIdSchema = z.string().regex(/^dm_[0-9a-f]{24}$/)
@@ -17,7 +18,7 @@ export const directChatTranslationUpdateSchema = z.object({
 export const directChatPeerSchema = z.object({ staffId: directChatStaffIdSchema, name: z.string() })
 export const directChatMessageSchema = z.object({
   seq: directChatSeqSchema, id: z.string(), kind: z.literal('staff'), at: z.string(),
-  speaker: directChatPeerSchema.extend({ role: z.enum(['admin', 'staff']) }),
+  speaker: directChatPeerSchema.extend({ role: z.enum(['admin', ...employeeRoles]) }),
   text: z.string(), clientId: z.string(),
   images: z.array(z.object({ id: z.string(), type: z.enum(['image/jpeg', 'image/png']), size: directChatSeqSchema })).optional(),
   translate: directChatTranslationSchema.optional(),

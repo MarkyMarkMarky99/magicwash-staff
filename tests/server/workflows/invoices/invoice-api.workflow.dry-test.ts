@@ -205,7 +205,7 @@ async function withMockFetch<T>(
 }
 
 function postRequest(body: unknown): ApiHandlerRequest {
-  return { method: 'POST', query: {}, body, headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const }, params: {} }
+  return { method: 'POST', query: {}, body, headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] }, params: {} }
 }
 
 function validPayload(): Record<string, unknown> {

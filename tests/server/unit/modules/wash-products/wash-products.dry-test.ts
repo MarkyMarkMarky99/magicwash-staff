@@ -21,7 +21,7 @@ Object.assign(getWashProductsRepository(), {
     ]
   },
 })
-const staff = { staffId: 'STAFF-me', name: 'Me', email: 'me@example.test', role: 'staff' as const }
+const staff = { staffId: 'STAFF-me', name: 'Me', email: 'me@example.test', role: 'staff' as const, departments: [] }
 const request = { method: 'GET', query: {}, headers: {}, params: {}, body: undefined, staff }
 assert.equal((await resolveRoute('wash-products')).collection, washProductsRoutes.collection)
 const response = await washProductsRoutes.collection.handleRequest(request)

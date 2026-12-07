@@ -91,7 +91,7 @@ function setup(failAt?: string, afterCommit = false, printerThrows = false) {
       weightReads.WorkRates += 1
       return [{ task_code: 'PCK-WEIGHT-KG', department: 'Packaging', active: true, minutes: 2 }]
     } }),
-    staffReader: async () => new Map([['staff@example.test', { staffId: 'staff-1', email: 'staff@example.test', name: 'Staff', role: 'staff' as const }]]),
+    staffReader: async () => new Map([['staff@example.test', { staffId: 'staff-1', email: 'staff@example.test', name: 'Staff', role: 'staff' as const, departments: [] }]]),
     workTransactionRepository: () => scoreRepository,
   })
   const printer = new BagTagPrintService({

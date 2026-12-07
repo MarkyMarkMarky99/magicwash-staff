@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onActivated, ref, watch } from 'vue'
+import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { storeToRefs } from 'pinia'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { bangkokToday } from '@shared/utils/bangkok-datetime'
@@ -134,7 +135,7 @@ const leaderboard = computed(() => {
 })
 
 const access = computed(() => assignmentAccess(role.value, staff.value?.staffId ?? null, props.staffId))
-const showAdminSettings = computed(() => isAdmin.value && member.value?.active === true && (member.value.role === 'admin' || member.value.role === 'staff'))
+const showAdminSettings = computed(() => isAdmin.value && member.value?.active === true && (member.value.role === 'admin' || isEmployeeRole(member.value.role)))
 const assignmentTarget = computed(() => (access.value.visible ? (access.value.staffId ?? 'self') : null))
 
 function formatMonth(date: string): string {

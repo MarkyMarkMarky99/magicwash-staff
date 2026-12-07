@@ -1,4 +1,5 @@
 import { useOperatorStore } from '@/data/operator/operator.store'
+import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { disablePushForSignOut, syncPush } from '@/data/team-agent/push-notifications'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
@@ -77,7 +78,7 @@ export const useAuthStore = defineStore('auth', () => {
       error.value = null
       status.value = 'signedIn'
       resolveReady()
-      const pushKey = session.role === 'admin' || session.role === 'staff'
+      const pushKey = session.role === 'admin' || isEmployeeRole(session.role)
         ? `${session.staffId}:${session.role}` : undefined
       if (pushKey !== pushSession?.key) {
         pushSession?.controller.abort()
@@ -177,7 +178,7 @@ export const useAuthStore = defineStore('auth', () => {
     operatorStore.clear()
     error.value = null
     pushSession?.controller.abort()
-    if (pushSession || role.value === 'admin' || role.value === 'staff') await disablePushForSignOut()
+    if (pushSession || role.value === 'admin' || isEmployeeRole(role.value)) await disablePushForSignOut()
     await signOutUser()
   }
 

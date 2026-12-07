@@ -332,8 +332,9 @@ the `staff` module verifies identity through
 header return 401. Token verification uses Firebase's public keys for `FIREBASE_PROJECT_ID` and requires
 a verified email, normalized by trimming and lowercasing. Missing or invalid tokens return 401.
 The restricted `Staff` tab in `STAFF_SPREADSHEET_ID` is read through the authenticated Sheets
-API, never GViz. The active allowlist includes `admin`, `staff`, and `device` roles and is cached
-for 60 seconds. Successful staff POST and PATCH invalidate that instance's cache; an older
+API, never GViz. The active allowlist includes `admin`, `staff`, `intake`, `customer_service`,
+`delivery`, and `device` roles and is cached for 60 seconds. Successful staff POST and PATCH
+invalidate that instance's cache; an older
 in-flight read cannot repopulate the cache after invalidation.
 
 `GET /api/auth/me` still requires an active allowlist entry (403 otherwise) and returns its
@@ -382,8 +383,10 @@ reads with `UNFORMATTED_VALUE`, coercing text cells with `String()`. StartDate n
 use whole days from the Google Sheets epoch (1899-12-30) with UTC arithmetic; valid
 `yyyy-MM-dd` strings are preserved, and other values become empty strings. Read rows are
 mapped directly without strict response-schema parsing so a bad cell cannot break all staff
-reads and patches. Request bodies remain schema-validated. The login reader reads A:I. Staff writes use `RAW` for every cell so phone numbers retain leading zeroes;
-Active is a native boolean. Registration appends a full-width row with an unprefixed
+reads and patches. Request bodies remain schema-validated. The login reader reads A:J and carries
+departments on authenticated staff members. Missing or blank Departments cells yield an empty list.
+Staff writes use `RAW` for every cell so phone numbers retain leading zeroes. Active is a native
+boolean. Registration appends a full-width row with an unprefixed
 `generateShortId()`, blank Role/Position/StartDate, and Active false. PATCH writes only the
 provided columns. Rows with empty Email are absent from the employee roster and directory; legacy owner rows with empty StaffId
 remain visible but cannot be addressed by an empty ID. Duplicate email lookup is
@@ -397,10 +400,12 @@ The secretary has its own Staff row with the exact StaffId `AI-<owner StaffId>`,
 role `assistant`, Active true, and a unique non-login Email. The Vercel gateway compares
 `x-secretary-key` with the server-only `SECRETARY_PROXY_KEY` using a timing-safe comparison
 and resolves `x-assistant-id` against the Staff sheet on every request. An unset or blank key
-disables secretary access. The assistant and its admin or staff owner must both be active.
+disables secretary access. The assistant and its owner must both be active. The owner must have
+the `admin` role or an employee role.
 Both StaffIds must occur exactly once, counting rows with blank Email cells. The literal legacy `AI`
 row cannot own a secretary.
-The owner's current role and Departments determine permissions. Audit fields record the
+The owner's current role and Departments determine permissions. The assistant carries its own
+Departments, and `onBehalfOf` carries the owner's Departments. Audit fields record the
 secretary's own StaffId. Combining these headers with another authentication method, sending
 `x-assistant-id` with the legacy service key, or failing identity resolution returns 403.
 
@@ -409,19 +414,19 @@ the fields listed for that operation. The server adds the audit actor.
 
 | Request | Allowed inputs and owner permissions |
 | --- | --- |
-| GET `staff/directory`, `customers/:id`, `appointments/:id` | Either owner role |
-| GET `customers` | Either role, with `keyword`, `page`, `perPage` |
-| GET `appointments` | Either role, with `appointmentDate`, `customerId`, `page`, `perPage` |
-| GET `work-orders` | Either role, with `customerId`, `page`, `perPage`, `sortOrder` |
-| GET `job-tickets` | Either role, with `orderId` or `laundryItemId`, plus `page`, `perPage`, `sortBy`, `sortOrder` |
-| GET `job-tickets/department-work` | Either role, with `department` |
-| GET `attendance` | Either role, with only `week` (string date); returns active attendance for that Monday-Sunday week. |
-| POST `attendance/day-off` | Either role, with exactly `{ workDate }`; books `DAY_OFF` for `onBehalfOf.staffId`, with the assistant StaffId in `created_by`. |
-| POST `job-tickets/complete-order` or `job-tickets/reopen` | Admin or staff assigned to the requested department. Both take `orderId` and `department`. Reopen also requires `reason` and `ticketIds`. |
-| POST `job-tickets/complete-orders` | Admin or staff assigned to the requested department. Takes `department` and `orderIds` with 1 to 200 unique order IDs. |
+| GET `staff/directory`, `customers/:id`, `appointments/:id` | Any eligible owner |
+| GET `customers` | Any eligible owner, with `keyword`, `page`, `perPage` |
+| GET `appointments` | Any eligible owner, with `appointmentDate`, `customerId`, `page`, `perPage` |
+| GET `work-orders` | Any eligible owner, with `customerId`, `page`, `perPage`, `sortOrder` |
+| GET `job-tickets` | Any eligible owner, with `orderId` or `laundryItemId`, plus `page`, `perPage`, `sortBy`, `sortOrder` |
+| GET `job-tickets/department-work` | Any eligible owner, with `department` |
+| GET `attendance` | Any eligible owner, with only `week` (string date); returns active attendance for that Monday-Sunday week. |
+| POST `attendance/day-off` | Any eligible owner, with exactly `{ workDate }`; books `DAY_OFF` for `onBehalfOf.staffId`, with the assistant StaffId in `created_by`. |
+| POST `job-tickets/complete-order` or `job-tickets/reopen` | Admin or employee assigned to the requested department. Both take `orderId` and `department`. Reopen also requires `reason` and `ticketIds`. |
+| POST `job-tickets/complete-orders` | Admin or employee assigned to the requested department. Takes `department` and `orderIds` with 1 to 200 unique order IDs. |
 | POST `appointments` | Admin. Required fields are `customerId`, `customerName`, `customerCode`, `phone`, `address`, `location`, `appointmentType`, `appointmentDate`, and `timeSlot`. Optional fields are `notes`, `vehicle`, `pickupOrderId`, `deliveryOrderId`, and `deliveryOrderIds`. |
-| PATCH `appointments/:id` | Admin can reschedule with `appointmentDate`, `timeSlot`, and `status` set to `PENDING`, cancel with `status` set to `CANCELLED`, or replace links with only a `deliveryOrderIds` array. Either owner role can complete with `status` set to `COMPLETED`. |
-| PATCH `work-orders/:id` | Either owner role, with only `status` set to `COMPLETED`. |
+| PATCH `appointments/:id` | Admin can reschedule with `appointmentDate`, `timeSlot`, and `status` set to `PENDING`, cancel with `status` set to `CANCELLED`, or replace links with only a `deliveryOrderIds` array. Any eligible owner can complete with `status` set to `COMPLETED`. |
+| PATCH `work-orders/:id` | Any eligible owner, with only `status` set to `COMPLETED`. |
 
 Appointment completion cascades to the stored delivery orders. Ordinary web requests
 log downstream failures and return the appointment. AI and secretary requests return 500
@@ -432,7 +437,7 @@ A reopen VOID records the secretary as creator and credits the original EARN sub
 
 Secretary day-off booking uses the same rules as self-booking: tomorrow through today+14 inclusive
 in Bangkok, one active row per owner/date, one `DAY_OFF` per date, and one `DAY_OFF` per owner
-per Monday-Sunday week. The owner must have role staff or admin. An assistant without
+per Monday-Sunday week. The owner must be an admin or have an employee role. An assistant without
 `onBehalfOf` cannot book. Attendance admin create (`POST attendance`), PATCH and DELETE stay
 forbidden through the proxy, including for admin owners. The existing Attendance columns are unchanged.
 
@@ -561,6 +566,6 @@ MagicwashAI's main container reads `GET /api/staff/:staffId/secretary-status` th
 catch-all. It sends its `WEBAPP_SERVICE_KEY` as `x-service-key`; Vercel compares it with
 `AI_SERVICE_KEY`. This route requires the service key and has no Staff actor. It reads Staff live
 using the same eligibility check as Secretary identity resolution and sets `Cache-Control: no-store`.
-Success data is `{ enabled: true, role: 'staff' | 'admin' }` or `{ enabled: false, reason }`, where
+Success data is `{ enabled: true, role }` for an admin or employee role, or `{ enabled: false, reason }`, where
 `reason` is `owner-missing`, `owner-inactive`, `assistant-missing`, `assistant-inactive`,
 `duplicate-rows`, or `wrong-role`. A sheet read failure returns 5xx so MagicwashAI can retry.

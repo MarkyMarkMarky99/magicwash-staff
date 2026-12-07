@@ -178,7 +178,7 @@ test('Customer PATCH requires admin before any sheet access', async () => {
       const result = await routes.item!.handleRequest({
         method: 'PATCH', query: {}, headers: {}, params: { id: 'e6741c92' },
         body: { customerName: 'Changed' },
-        staff: role ? { staffId: 'operator', name: 'Operator', email: 'operator@example.com', role } : undefined,
+        staff: role ? { staffId: 'operator', name: 'Operator', email: 'operator@example.com', role, departments: [] } : undefined,
       })
       assert.equal(result.status, 403)
       assert.equal(calls.length, 0)
@@ -197,7 +197,7 @@ test('Customer PATCH rejects metadata, ids, non-form fields, and empty patches',
       const result = await routes.item!.handleRequest({
         method: 'PATCH', query: {}, headers: {}, params: { id: 'e6741c92' },
         body: { customerName: 'Changed', [field]: 'invalid' },
-        staff: { staffId: 'admin-id', name: 'Admin', email: 'admin@example.com', role: 'admin' },
+        staff: { staffId: 'admin-id', name: 'Admin', email: 'admin@example.com', role: 'admin', departments: [] },
       })
       assert.equal(result.status, 422, field)
       assert.equal(calls.length, 0)
@@ -223,7 +223,7 @@ test('Customer PATCH accepts known customer types and rejects unknown types with
     const result = await routes.item!.handleRequest({
       method: 'PATCH', query: {}, headers: {}, params: { id: 'e6741c92' },
       body: { customerType: 'Unknown' },
-      staff: { staffId: 'admin-id', name: 'Admin', email: 'admin@example.com', role: 'admin' },
+      staff: { staffId: 'admin-id', name: 'Admin', email: 'admin@example.com', role: 'admin', departments: [] },
     })
     assert.equal(result.status, 422)
     assert.equal(calls.length, 0)
@@ -259,7 +259,7 @@ test('Admin PATCH writes only supplied fields and server audit columns through S
       const result = await routes.item!.handleRequest({
         method: 'PATCH', query: {}, headers: {}, params: { id: 'e6741c92' },
         body: { customerName: 'Changed', address: null, customerType: 'Member', updatedBy: 'spoofed-actor' },
-        staff: { staffId: 'admin-id', name: 'Admin', email: 'admin@example.com', role: 'admin' },
+        staff: { staffId: 'admin-id', name: 'Admin', email: 'admin@example.com', role: 'admin', departments: [] },
       })
       assert.equal(result.status, 200, JSON.stringify(result.body))
       const writes = calls.filter((call) => call.init?.method === 'POST')
@@ -309,7 +309,7 @@ for (const scenario of [
         const result = await routes.item!.handleRequest({
           method: 'PATCH', query: {}, headers: {}, params: { id: 'e6741c92' },
           body: { phone: '0812345678' },
-          staff: { staffId: 'admin-id', name: 'Admin', email: 'admin@example.com', role: 'admin' },
+          staff: { staffId: 'admin-id', name: 'Admin', email: 'admin@example.com', role: 'admin', departments: [] },
         })
         assert.equal(result.status, scenario.status, JSON.stringify(result.body))
         assert.equal(writes.length, scenario.status === 409 ? 0 : 1)

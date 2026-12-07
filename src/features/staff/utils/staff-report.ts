@@ -1,4 +1,5 @@
 import type { ReportBar, ReportBreakdownRow, ReportRing, ReportStat } from '@/shared/components/reports/report-types'
+import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { percentOf, weekdayLabel } from '@/shared/utils/report-format'
 import type { DaySummary } from './staff-performance'
 
@@ -72,6 +73,6 @@ export interface AssignmentAccess {
  */
 export function assignmentAccess(role: string | null, viewerId: string | null, profileId: string): AssignmentAccess {
   if (role === 'admin') return { visible: true, staffId: profileId }
-  if (role === 'staff' && viewerId !== null && viewerId === profileId) return { visible: true, staffId: null }
+  if (isEmployeeRole(role) && viewerId !== null && viewerId === profileId) return { visible: true, staffId: null }
   return { visible: false, staffId: null }
 }

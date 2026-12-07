@@ -1,12 +1,15 @@
 import { SheetsApiClient, type SheetsApiValues } from '../repositories/sheets-api.client.js'
 import type { z } from 'zod'
-import { staffReadRoleSchema } from '../../../contracts/staff/staff-api.schema.js'
+import { staffReadRoleSchema, type employeeRoles } from '../../../contracts/staff/staff-api.schema.js'
 import type { jobTicketDepartmentSchema } from '../../../contracts/job-tickets/job-ticket-api.schema.js'
+import { parseStaffDepartments } from './staff-departments.js'
+
+type JobTicketDepartment = z.infer<typeof jobTicketDepartmentSchema>
 
 export interface SecretaryOwner {
   staffId: string
-  role: 'admin' | 'staff'
-  departments: readonly z.infer<typeof jobTicketDepartmentSchema>[]
+  role: 'admin' | (typeof employeeRoles)[number]
+  departments: readonly JobTicketDepartment[]
 }
 
 export interface StaffMember {
@@ -14,6 +17,7 @@ export interface StaffMember {
   email: string
   name: string
   role: z.infer<typeof staffReadRoleSchema>
+  departments: readonly JobTicketDepartment[]
   onBehalfOf?: SecretaryOwner
 }
 
@@ -34,6 +38,7 @@ export function parseStaffList(rows: SheetsApiValues): Map<string, StaffMember> 
   const columns = ['Email', 'Name', 'Role', 'Active', 'StaffId'].map((name) => header.indexOf(name))
   if (columns.some((index) => index < 0)) throw new Error('Staff sheet is missing required columns')
   const [emailColumn, nameColumn, roleColumn, activeColumn, staffIdColumn] = columns as [number, number, number, number, number]
+  const departmentsColumn = header.indexOf('Departments')
   const members = new Map<string, StaffMember>()
   for (const row of data) {
     const staffId = String(row[staffIdColumn] ?? '').trim()
@@ -43,7 +48,8 @@ export function parseStaffList(rows: SheetsApiValues): Map<string, StaffMember> 
     const active = row[activeColumn]
     if (!email || !role.success) continue
     if (active !== true && !(typeof active === 'string' && active.trim().toLowerCase() === 'true')) continue
-    members.set(email.toLowerCase(), { staffId, email, name, role: role.data })
+    const departments = parseStaffDepartments(row[departmentsColumn])
+    members.set(email.toLowerCase(), { staffId, email, name, role: role.data, departments })
   }
   return members
 }
@@ -52,7 +58,7 @@ async function loadStaffList(): Promise<Map<string, StaffMember>> {
   const spreadsheetId = process.env.STAFF_SPREADSHEET_ID
   if (!spreadsheetId?.trim()) throw new Error('STAFF_SPREADSHEET_ID is not set')
   const client = new SheetsApiClient({ spreadsheetId, sheetName: 'Staff' })
-  const members = parseStaffList(await client.readRange('A:I', { valueRenderOption: 'UNFORMATTED_VALUE' }))
+  const members = parseStaffList(await client.readRange('A:J', { valueRenderOption: 'UNFORMATTED_VALUE' }))
   // Authentication, card resolution and work eligibility share this active map.
   for (const [email, member] of members) {
     if (member.role === 'assistant') members.delete(email)

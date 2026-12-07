@@ -56,7 +56,7 @@ function createService(appendError?: Error, workRateError?: Error, scoreError?: 
     now: () => new Date('2026-10-06T03:00:00Z'),
     staffReader: async () => {
       if (staffError) throw staffError
-      return new Map([['tagger@example.test', { staffId: 'tagger-1', email: 'tagger@example.test', name: 'Tagger', role: 'staff' as const }]])
+      return new Map([['tagger@example.test', { staffId: 'tagger-1', email: 'tagger@example.test', name: 'Tagger', role: 'staff' as const, departments: [] }]])
     },
     workTransactionRepository: () => ({ async batchAppend(rows) {
       assert.equal(appendCalls.length, 1)

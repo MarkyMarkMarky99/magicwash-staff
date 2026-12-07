@@ -12,7 +12,7 @@ const savedEnv = { ...process.env }
 const originalReadRange = SheetsApiClient.prototype.readRange
 const header = ['Email', 'Name', 'Role', 'Active', 'StaffId', 'Phone', 'Address', 'Position', 'StartDate', 'Departments']
 const owner = ['owner@example.test', 'Owner', 'admin', true, 'Owner1', '', '', '', '', 'Washing, Ironing']
-const assistant = ['assistant@example.invalid', 'Secretary', 'assistant', true, 'AI-Owner1']
+const assistant = ['assistant@example.invalid', 'Secretary', 'assistant', true, 'AI-Owner1', '', '', '', '', 'Logistics']
 const ai = ['ai@example.test', 'AI', 'staff', true, 'AI']
 let rows: SheetsApiValues = [owner, assistant, ai]
 let failRead = false
@@ -65,8 +65,8 @@ try {
     if (failRead) throw new Error('Sheet unavailable')
     if (range === '1:1') return [header]
     if (range === 'A2:J') return rows
-    assert.equal(range, 'A:I')
-    return [header.slice(0, 9), ...rows.map(row => row.slice(0, 9))]
+    assert.equal(range, 'A:J')
+    return [header, ...rows]
   }
 
   for (const configured of [undefined, '', '   ']) {
@@ -104,7 +104,7 @@ try {
   failRead = false
 
   const expectedActor = { staffId: 'AI-Owner1', role: 'assistant', name: 'Secretary', email: 'assistant@example.invalid',
-    onBehalfOf: { staffId: 'Owner1', role: 'admin', departments: ['Washing', 'Ironing'] } }
+    departments: ['Logistics'], onBehalfOf: { staffId: 'Owner1', role: 'admin', departments: ['Washing', 'Ironing'] } }
   for (const [path, query] of [
     ['/api/staff/directory', {}], ['/api/customers', { keyword: 'name', page: '1', perPage: '10' }],
     ['/api/customers/C1', {}], ['/api/appointments', { appointmentDate: '2026-11-25', page: '1', perPage: '1000' }], ['/api/appointments', { customerId: 'C1', perPage: '1000' }],

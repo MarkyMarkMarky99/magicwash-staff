@@ -67,7 +67,7 @@ const service = createLaundryItemPhotoService(() => ({
 const routes = createCrudRoutes(service, laundryItemPhotoApiContract, { create: ['createdBy'], update: ['updatedBy'] })
 const request = (method: string, body: unknown = {}, id = row.id): ApiHandlerRequest => ({
   method, body, query: {}, params: { id }, headers: {},
-  staff: { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff' },
+  staff: { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff', departments: [] },
 })
 
 const filters = {laundryItemId: 'aB01zZ89', orderId: 'order-1', photoType: 'BEFORE'}

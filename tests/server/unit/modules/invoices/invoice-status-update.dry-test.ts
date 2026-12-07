@@ -171,7 +171,7 @@ async function main(): Promise<void> {
         method: 'PATCH',
         query: {},
         body: { status: 'VOID' },
-        headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const },
+        headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] },
         params: { id: 'INV-0001' },
       })
       assert.equal(result.status, 200)

@@ -20,7 +20,7 @@ const routes = createLaundryItemRoutes(service, {
 const body = { customerId: 'customer-1', garments: [{ tag: 'new00001', imageUrl: 'https://example.test/photo.jpg', itemId: null }], createdBy: 'spoofed' }
 const request = (method: string, id = 'register'): ApiHandlerRequest => ({
   method, body, params: { id }, query: {}, headers: {},
-  staff: { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff' },
+  staff: { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff', departments: [] },
 })
 const registered = await routes.item!.handleRequest(request('POST'))
 assert.equal(registered.status, 201)

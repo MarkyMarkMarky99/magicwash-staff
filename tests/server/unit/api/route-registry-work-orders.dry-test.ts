@@ -38,7 +38,7 @@ try {
     method: 'DELETE',
     query: {},
     body: undefined,
-    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const },
+    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] },
     params: {},
   })
   assert.equal(collectionDelete.status, 405)
@@ -48,7 +48,7 @@ try {
     method: 'DELETE',
     query: {},
     body: undefined,
-    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const },
+    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] },
     params: { id: 'order-1' },
   })
   assert.equal(itemDelete.status, 405)
@@ -58,7 +58,7 @@ try {
     method: 'PATCH',
     query: {},
     body: undefined,
-    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const },
+    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] },
     params: { id: 'order-1' },
   })
   assert.equal(itemPatch.status, 422)
@@ -75,7 +75,7 @@ try {
     const secretaryPatch = await resolved.item.handleRequest({
       method: 'PATCH', query: {}, headers: {}, params: { id: 'order-1' }, body: { status: 'COMPLETED' },
       staff: { staffId: 'AI-worker', role: 'assistant', name: 'Secretary', email: 'secretary@example.invalid',
-        onBehalfOf: { staffId: 'worker', role: 'staff', departments: [] } },
+        onBehalfOf: { staffId: 'worker', role: 'staff', departments: [] }, departments: [] },
     })
     assert.equal(secretaryPatch.status, 200)
   } finally {

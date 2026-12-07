@@ -4,7 +4,20 @@ import { ApiGateway } from '../../../../server/shared/http/api-gateway.js'
 import { ApiError } from '../../../../server/shared/http/api-error.js'
 import { StaffService } from '../../../../server/modules/staff/staff.service.js'
 import { SheetsApiClient, type SheetsApiValue } from '../../../../server/shared/repositories/sheets-api.client.js'
-import { registerStaffBodySchema, staffSchema, updateStaffBodySchema } from '../../../../contracts/staff/staff-api.schema.js'
+import { employeeRoles, isEmployeeRole, registerStaffBodySchema, staffReadRoleSchema, staffRoleSchema, staffSchema, staffSecretaryStatusSchema, updateStaffBodySchema } from '../../../../contracts/staff/staff-api.schema.js'
+
+assert.deepEqual(employeeRoles, ['staff', 'intake', 'customer_service', 'delivery'])
+for (const role of employeeRoles) {
+  assert.equal(isEmployeeRole(role), true)
+  assert.equal(staffRoleSchema.parse(role), role)
+  assert.equal(updateStaffBodySchema.parse({ role }).role, role)
+  assert.equal(staffSecretaryStatusSchema.parse({ enabled: true, role }).role, role)
+}
+for (const role of ['admin', 'device', 'assistant', 'visitor', 'STAFF', null, undefined, 0, ['staff']]) {
+  assert.equal(isEmployeeRole(role), false)
+}
+assert.equal(staffRoleSchema.safeParse('assistant').success, false)
+assert.equal(staffReadRoleSchema.parse('assistant'), 'assistant')
 
 const previousSpreadsheetId = process.env.STAFF_SPREADSHEET_ID
 process.env.STAFF_SPREADSHEET_ID = 'test-staff'
@@ -63,7 +76,7 @@ const gateway = new ApiGateway({ staff: async () => routes }, async () => {
   const email = token.slice('Bearer '.length).trim().toLowerCase()
   const listed = rows.find((row) => String(row[0]).toLowerCase() === email && row[3] === true)
   const role = listed?.[2]
-  return { email, staff: role === 'admin' || role === 'staff' || role === 'device' ? { staffId: String(listed![4] ?? '').trim(), email, name: String(listed![1]), role } : undefined }
+  return { email, staff: role === 'admin' || role === 'staff' || role === 'device' ? { staffId: String(listed![4] ?? '').trim(), email, name: String(listed![1]), role, departments: [] } : undefined }
 })
 const call = (method: string, path: string, email?: string, body?: unknown) => gateway.handleRequest({
   method, url: path, query: {}, headers: email ? { authorization: `Bearer ${email}` } : {}, body,
@@ -185,7 +198,7 @@ for (const email of ['admin@example.com', 'worker@example.com', 'device@example.
 }
 const legacyDirectory = await routes.item!.handleRequest({
   method: 'GET', query: {}, headers: {}, params: { id: 'directory' }, body: undefined,
-  staff: { staffId: 'AI', role: 'staff', email: 'ai@example.com', name: 'AI' },
+  staff: { staffId: 'AI', role: 'staff', email: 'ai@example.com', name: 'AI', departments: [] },
 })
 assert.deepEqual(data(legacyDirectory), expectedDirectory.filter((row) => row.role !== 'assistant'))
 assert.equal((await call('GET', '/api/staff/directory', 'new@example.com')).status, 401)

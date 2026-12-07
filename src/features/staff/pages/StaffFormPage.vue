@@ -50,7 +50,9 @@ const isSelf = computed(() =>
   && row.value.email.toLowerCase() === googleEmail.value.toLowerCase(),
 )
 const roleOptions = computed(() =>
-  STAFF_ROLE_OPTIONS.map((option) => ({ ...option, disabled: isSelf.value })),
+  STAFF_ROLE_OPTIONS
+    .filter((option) => option.value !== 'device' || row.value?.role === 'device')
+    .map((option) => ({ ...option, disabled: isSelf.value })),
 )
 
 const changes = computed(() => (original.value ? updateStaffPayload(form, original.value) : {}))

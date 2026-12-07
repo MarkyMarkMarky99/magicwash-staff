@@ -30,7 +30,7 @@ let loads = 0
 const routes = createStaffRoutes(service)
 const gateway = new ApiGateway({ staff: async () => { loads++; return routes } }, async () => {
   throw new Error('Unexpected staff authentication')
-}, async () => ({ email: 'admin@example.com', staff: { staffId: 'admin', name: 'Admin', email: 'admin@example.com', role: 'admin' } }))
+}, async () => ({ email: 'admin@example.com', staff: { staffId: 'admin', name: 'Admin', email: 'admin@example.com', role: 'admin', departments: [] } }))
 
 const serviceHeaders = { 'x-service-key': 'main-key' }
 const path = '/api/staff/O1/secretary-status'

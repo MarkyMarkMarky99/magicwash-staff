@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isEmployeeRole } from '../../../contracts/staff/staff-api.schema.js'
 import {
   attendanceApiContract, attendanceDayOffSchema, attendanceResponseSchema,
 } from '../../../contracts/attendance/attendance-api.schema.js'
@@ -59,7 +60,7 @@ export class AttendanceService {
 
   async bookDayOff(payload: unknown, actor: StaffMember) {
     const owner = actor.onBehalfOf ?? actor
-    if (owner.role !== 'staff' && owner.role !== 'admin') throw ApiError.forbidden()
+    if (owner.role !== 'admin' && !isEmployeeRole(owner.role)) throw ApiError.forbidden()
     const { workDate } = parseInput(attendanceDayOffSchema, payload)
     const today = bangkokToday(this.now())
     if (workDate <= today || workDate > addDays(today, 14)) {

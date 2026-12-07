@@ -11,7 +11,7 @@ import { SheetsApiClient } from '../../../../server/shared/repositories/sheets-a
 import { invalidateStaffListCache, type StaffMember } from '../../../../server/shared/auth/staff-list.js'
 import { routeRegistry } from '../../../../server/api/route-registry.js'
 
-const admin: StaffMember = { staffId: 'admin', role: 'admin', name: 'Admin', email: 'admin@test' }
+const admin: StaffMember = { staffId: 'admin', role: 'admin', name: 'Admin', email: 'admin@test', departments: [] }
 const staff: StaffMember = { ...admin, staffId: 'staff', role: 'staff' }
 const device: StaffMember = { ...admin, staffId: 'device', role: 'device' }
 const secretary: StaffMember = {

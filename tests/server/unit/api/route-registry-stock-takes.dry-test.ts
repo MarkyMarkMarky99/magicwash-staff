@@ -4,7 +4,7 @@ import { resolveRoute } from '../../../../server/api/route-registry.js'
 import type { ApiHandlerRequest } from '../../../../server/shared/http/api-handler.js'
 import { getStockTakesRepository } from '../../../../server/sheets/StockTakes/StockTakes.repository.js'
 
-const staff = { staffId: 'staff', role: 'staff', email: 'staff@example.test', name: 'Staff' } as const
+const staff = { staffId: 'staff', role: 'staff', email: 'staff@example.test', name: 'Staff', departments: [] } as const
 const admin = { ...staff, role: 'admin' } as const
 
 function request(method: string, action?: string, actor: ApiHandlerRequest['staff'] = staff, body: unknown = { sessionId: 'ST-1' }): ApiHandlerRequest {

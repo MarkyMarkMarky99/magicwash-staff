@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, watch } from 'vue'
+import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { useDirectChatStore } from '@/data/direct-chat/direct-chat.store'
 import { useStaffStore } from '@/data/staff/staff.store'
 import { useTeamAgentStore } from '@/data/team-agent/team-agent.store'
@@ -30,7 +31,7 @@ export function useAgentsUnread(role: () => StaffSession['role'] | null, viewerS
   watch([visibleIds, viewerStaffId, role], ([ids, viewer, viewerRole]) => {
     stop()
     TEAM_AGENT_IDS.forEach(id => stores[id].bindViewer(viewer))
-    const canChat = !!viewer && (viewerRole === 'admin' || viewerRole === 'staff')
+    const canChat = !!viewer && (viewerRole === 'admin' || isEmployeeRole(viewerRole))
     const refreshAll = () => {
       ids.forEach(id => void stores[id].refresh())
       if (canChat) void directChat.refreshInbox()

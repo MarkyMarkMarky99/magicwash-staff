@@ -32,7 +32,7 @@ Object.assign(getWashProgramsRepository(), { read: async () => {
     row('BAD_STATUS', 1, 'rinse', { status: 'garbage' }),
   ]
 } })
-const staff = { staffId: 'STAFF-me', name: 'Me', email: 'me@example.test', role: 'staff' as const }
+const staff = { staffId: 'STAFF-me', name: 'Me', email: 'me@example.test', role: 'staff' as const, departments: [] }
 const request = { method: 'GET', query: {}, headers: {}, params: {}, body: undefined, staff }
 assert.match(String(routeRegistry['wash-programs']), /import/)
 assert.equal((await resolveRoute('wash-programs')).collection, washProgramsRoutes.collection)

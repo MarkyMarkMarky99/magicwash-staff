@@ -1,11 +1,12 @@
 import { z } from 'zod'
+import { staffRoleSchema } from '../staff/staff-api.schema.js'
 import type { ModuleApiContract } from '../shared/module-api-contract.js'
 
 export const authMeResponseSchema = z.object({
   staffId: z.string(),
   email: z.string(),
   name: z.string(),
-  role: z.enum(['admin', 'staff', 'device']),
+  role: staffRoleSchema,
 })
 
 export const authCardResponseSchema = z.object({ staffId: z.string(), name: z.string() })

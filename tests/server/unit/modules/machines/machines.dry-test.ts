@@ -23,7 +23,7 @@ Object.assign(getMachinesRepository(), {
     ]
   },
 })
-const staff = { staffId: 'STAFF-me', name: 'Me', email: 'me@example.test', role: 'staff' as const }
+const staff = { staffId: 'STAFF-me', name: 'Me', email: 'me@example.test', role: 'staff' as const, departments: [] }
 const request = { method: 'GET', query: {}, headers: {}, params: {}, body: undefined, staff }
 assert.equal((await resolveRoute('machines')).collection, machinesRoutes.collection)
 const response = await machinesRoutes.collection.handleRequest(request)

@@ -34,7 +34,7 @@ function request(id: string): ApiHandlerRequest {
   return {
     method: 'POST', query: {}, body: {
       laundryItemId: 'tag-1', department: 'Washing', scannedBy: 'staff-1',
-    }, headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const }, params: { id },
+    }, headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] }, params: { id },
   }
 }
 
@@ -81,9 +81,9 @@ try {
   const completeRequest = { ...request('complete-order'), body: { orderId: '123', department: 'Packaging', scannedBy: 'forged' } }
   assert.equal((await jobTicketRoutes.item!.handleRequest(completeRequest)).status, 403)
   assert.equal((await jobTicketRoutes.item!.handleRequest({ ...completeRequest,
-    staff: { staffId: 'staff-id', role: 'staff', email: 'staff@example.com', name: 'Staff' } })).status, 403)
+    staff: { staffId: 'staff-id', role: 'staff', email: 'staff@example.com', name: 'Staff', departments: [] } })).status, 403)
   assert.equal(completeCalls, 0, 'non-admins never reach the write service')
-  const adminRequest = { ...completeRequest, staff: { staffId: 'admin-id', role: 'admin' as const, email: 'admin@example.com', name: 'Admin' } }
+  const adminRequest = { ...completeRequest, staff: { staffId: 'admin-id', role: 'admin' as const, email: 'admin@example.com', name: 'Admin', departments: [] } }
   assert.equal((await jobTicketRoutes.item!.handleRequest(adminRequest)).status, 200)
   assert.equal(completeCalls, 1)
   for (const [certainty, status] of [['rejected', 502], ['unknown', 500]] as const) {
@@ -124,7 +124,7 @@ try {
     const body = endpoint === 'complete-orders' ? { orderIds: ['o1', 'o2'], department: 'Washing' }
       : { orderId: 'o1', department: 'Washing', ticketIds: ['t1'], reason: 'redo' }
     const aiRequest = { ...request(endpoint), body,
-      staff: { staffId: 'AI', role: 'staff' as const, name: 'AI', email: 'ai@test' } }
+      staff: { staffId: 'AI', role: 'staff' as const, name: 'AI', email: 'ai@test', departments: [] } }
     const result = await jobTicketRoutes.item!.handleRequest(aiRequest)
     assert.equal(result.status, 200)
     assert.equal((result.body as { kind: string }).kind, 'completed')

@@ -14,7 +14,7 @@ rows are unchanged. Below them (and the admin Assignments row) a "People" sectio
 "Photo" when it has images and no text, a short relative time (`formatRelativeTime`: "Just now", "5m",
 "3h", "2d", then a Bangkok date) and the server unread badge. The inbox refreshes each time the page is
 shown. The "New chat" button opens `NewChatPicker.vue` (a `PickerOverlay`, local open state) listing
-`useStaffStore().items` that are active, role `admin` or `staff`, not the viewer, and not `AI` or
+`useStaffStore().items` that are active with the `admin` role or an employee role, not the viewer, and not `AI` or
 `AI-*`. The picker loads the staff store when it is not loaded or last failed and shows Retry on error.
 Picking calls `startConversation(peerStaffId)` and pushes `direct-chat`. A muted line under the section
 says messages to people are translated by AI and OpenAI receives the message and recent context. An

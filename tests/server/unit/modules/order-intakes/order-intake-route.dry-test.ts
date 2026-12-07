@@ -12,7 +12,7 @@ let allowed = true
 const routes = createOrderIntakeRoutes(service, async write => write())
 const gateway = new ApiGateway({ 'order-intakes': async () => routes }, async () => {
   if (!allowed) throw ApiError.unauthorized()
-  return { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff' }
+  return { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff', departments: [] }
 })
 
 const request = (method: string, path = '', body?: unknown) => gateway.handleRequest({

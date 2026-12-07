@@ -118,8 +118,8 @@ const route = (actor: 'AI' | 'secretary' | 'driver' = 'AI') => routes.item.handl
   method: 'PATCH', params: { id }, query: {}, headers: {}, body: { status: 'COMPLETED', updatedBy: 'spoofed' },
   staff: actor === 'secretary'
     ? { staffId: 'AI-driver', role: 'assistant', email: 'secretary@example.invalid', name: 'Secretary',
-      onBehalfOf: { staffId: 'driver', role: 'staff', departments: [] } }
-    : { staffId: actor, role: 'staff', email: 'driver@example.invalid', name: actor },
+      onBehalfOf: { staffId: 'driver', role: 'staff', departments: [] }, departments: [] }
+    : { staffId: actor, role: 'staff', email: 'driver@example.invalid', name: actor, departments: [] },
 })
 try {
   console.error = (...args) => logs.push(args)

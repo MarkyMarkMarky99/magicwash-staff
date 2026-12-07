@@ -23,10 +23,10 @@ const service = new AppointmentService({
   generateAppointmentId: () => 'APPT-test',
 })
 const routes = createAppointmentRoutes(service, () => instant)
-const ai = { staffId: 'AI', name: 'Assistant', email: 'ai@example.com', role: 'staff' as const }
+const ai = { staffId: 'AI', name: 'Assistant', email: 'ai@example.com', role: 'staff' as const, departments: [] }
 const human = { ...ai, staffId: 'worker' }
 const secretary: StaffMember = { staffId: 'AI-worker', name: 'Secretary', email: 'secretary@example.invalid',
-  role: 'assistant', onBehalfOf: { staffId: 'worker', role: 'admin', departments: [] } }
+  role: 'assistant', onBehalfOf: { staffId: 'worker', role: 'admin', departments: [] }, departments: [] }
 function request(method: string, body: unknown, staff: StaffMember = ai): ApiHandlerRequest {
   return { method, body, staff, query: {}, headers: {}, params: { id: 'APPT-test' } }
 }

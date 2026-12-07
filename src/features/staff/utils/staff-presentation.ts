@@ -9,8 +9,11 @@ export type StaffDepartment = z.infer<typeof jobTicketDepartmentSchema>
 export type StaffStanding = 'pending' | 'active' | 'inactive'
 
 const ROLE_LABELS: Record<StaffRole, string> = {
-  admin: 'ผู้ดูแล',
-  staff: 'พนักงาน',
+  admin: 'Admin',
+  staff: 'Staff',
+  intake: 'Intake',
+  customer_service: 'Customer Service',
+  delivery: 'Delivery',
   device: 'อุปกรณ์ร้าน',
 }
 

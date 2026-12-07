@@ -35,7 +35,7 @@ try {
     method: 'DELETE',
     query: {},
     body: undefined,
-    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const },
+    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] },
     params: {},
   })
   assert.equal(collectionDelete.status, 405)
@@ -45,7 +45,7 @@ try {
     method: 'DELETE',
     query: {},
     body: undefined,
-    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const },
+    headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] },
     params: { id: 'image-1' },
   })
   assert.equal(itemDelete.status, 405)

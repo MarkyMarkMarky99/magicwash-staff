@@ -56,7 +56,7 @@ const service = createLaundryItemService(() => ({
 const routes = createCrudRoutes(service, laundryItemApiContract, { create: ['createdBy'], update: ['updatedBy'] })
 const request = (method: string, body: unknown = {}, id = row.id): ApiHandlerRequest => ({
   method, body, query: {}, params: { id }, headers: {},
-  staff: { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff' },
+  staff: { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff', departments: [] },
 })
 
 const first = await service.list({ customerId: 'customer-1', perPage: 1 })

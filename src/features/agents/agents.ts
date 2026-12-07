@@ -1,4 +1,5 @@
 import type { StaffSession } from '@/data/auth/auth.service'
+import { employeeRoles } from '@contracts/staff/staff-api.schema'
 import { AGENT_DISPLAY_NAMES } from '@/shared/utils/agent-display-names'
 import type { AgentId } from './agent-chat.types'
 
@@ -61,7 +62,7 @@ export const AGENTS: AgentInfo[] = [
     description: 'Shared team chat for pickup and delivery appointments; closes orders once staff confirm delivery',
     greeting: 'สวัสดีค่ะ หนูดูแลนัดหมายรับ–ส่งผ้าให้ทั้งทีม ส่งผ้าให้ลูกค้าแล้วบอกหนูได้เลย หนูปิดออเดอร์ให้ค่ะ',
     suggestions: [],
-    roles: ['admin', 'staff'],
+    roles: ['admin', ...employeeRoles],
   },
   {
     id: 'billing',
@@ -79,7 +80,7 @@ export const AGENTS: AgentInfo[] = [
     description: 'Shared team chat for the Washing department: open and slow work, closing and reopening tickets',
     greeting: 'สวัสดีค่ะ หนูดูแลงานแผนกซักผ้าให้ทั้งทีม ถามงานค้าง งานช้า หรือสั่งปิดงานได้เลยค่ะ',
     suggestions: [],
-    roles: ['admin', 'staff'],
+    roles: ['admin', ...employeeRoles],
   },
   {
     id: 'ironing',
@@ -88,7 +89,7 @@ export const AGENTS: AgentInfo[] = [
     description: 'Shared team chat for the Ironing department: open and slow work, closing and reopening tickets',
     greeting: 'สวัสดีค่ะ หนูดูแลงานแผนกรีดผ้าให้ทั้งทีม ถามงานค้าง งานช้า หรือสั่งปิดงานได้เลยค่ะ',
     suggestions: [],
-    roles: ['admin', 'staff'],
+    roles: ['admin', ...employeeRoles],
   },
   {
     id: 'personal',
@@ -97,7 +98,7 @@ export const AGENTS: AgentInfo[] = [
     description: 'Your own assistant: your tickets, score, reminders and work your manager assigns',
     greeting: 'สวัสดีค่ะ หนูเป็นผู้ช่วยส่วนตัวของคุณ ถามงานค้าง คะแนนงาน ให้ช่วยเตือน หรือรับงานที่หัวหน้ามอบหมายได้เลยค่ะ',
     suggestions: [],
-    roles: ['admin', 'staff'],
+    roles: ['admin', ...employeeRoles],
     retired: true,
   },
   {
@@ -107,7 +108,7 @@ export const AGENTS: AgentInfo[] = [
     description: 'Your own secretary: hands department and appointment work to helpers and checks the result',
     greeting: 'สวัสดีค่ะ หนูเป็นเลขาส่วนตัวของคุณ ถามงานแผนก นัดหมาย หรือสั่งปิดงานได้เลยค่ะ',
     suggestions: [],
-    roles: ['admin', 'staff'],
+    roles: ['admin', ...employeeRoles],
   },
 ]
 

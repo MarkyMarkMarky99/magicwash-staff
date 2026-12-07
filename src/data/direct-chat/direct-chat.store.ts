@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useAuthStore } from '@/data/auth/auth.store'
 import { prepareChatImage } from '@/utils/prepare-chat-image'
@@ -288,7 +289,7 @@ export const useDirectChatStore = defineStore('direct-chat', () => {
   const state = createDirectChatState()
   const auth = useAuthStore()
   watch([() => auth.status, () => auth.staff, () => auth.role], () => {
-    const allowed = !!auth.staff && auth.status === 'signedIn' && (auth.role === 'admin' || auth.role === 'staff')
+    const allowed = !!auth.staff && auth.status === 'signedIn' && (auth.role === 'admin' || isEmployeeRole(auth.role))
     state.bindSession(allowed ? auth.staff!.staffId : null, auth.staff)
   }, { immediate: true, flush: 'sync' })
   let timer: ReturnType<typeof setInterval> | undefined

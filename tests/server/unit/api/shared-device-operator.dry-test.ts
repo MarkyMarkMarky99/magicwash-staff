@@ -14,17 +14,17 @@ const originalRead = SheetsApiClient.prototype.readRange
 const originalSpreadsheet = process.env.STAFF_SPREADSHEET_ID
 process.env.STAFF_SPREADSHEET_ID = 'staff-test'
 const values: SheetsApiValue[][] = [
-  ['Email', 'Name', 'Role', 'Active', 'StaffId', 'Phone', 'Address', 'Position', 'StartDate'],
+  ['Email', 'Name', 'Role', 'Active', 'StaffId', 'Phone', 'Address', 'Position', 'StartDate', 'Departments'],
   ['device@test', 'Shop', 'device', true, 'device', '', '', '', ''],
-  ['staff@test', 'Worker', 'staff', true, 'worker', '', '', '', ''],
+  ['staff@test', 'Worker', 'staff', true, 'worker', '', '', '', '', 'Washing, Ironing'],
   ['admin@test', 'Admin', 'admin', true, 'admin', '', '', '', ''],
   ['inactive@test', 'Inactive', 'staff', false, 'inactive', '', '', '', ''],
 ]
 SheetsApiClient.prototype.readRange = async range => {
-  assert.equal(range, 'A:I')
+  assert.equal(range, 'A:J')
   return values
 }
-const device = { staffId: 'device', name: 'Shop', email: 'device@test', role: 'device' as const }
+const device = { staffId: 'device', name: 'Shop', email: 'device@test', role: 'device' as const, departments: [] }
 const echo = new ApiHandler({ GET: req => ({ status: 200, body: req.staff }), POST: req => ({ status: 200, body: req.staff }) })
 const gateway = new ApiGateway({
   jobs: async () => ({ collection: echo }),
@@ -48,6 +48,7 @@ try {
   const resolved = await call('POST', '/api/jobs', 'worker')
   assert.equal(resolved.status, 200)
   assert.equal((resolved.body as { staffId: string }).staffId, 'worker')
+  assert.deepEqual((resolved.body as { departments: string[] }).departments, ['Washing', 'Ironing'])
   assert.equal((resolved.body as { cardCode?: string }).cardCode, undefined)
   assert.equal(((await call('POST', '/api/jobs', 'admin')).body as { role: string }).role, 'staff')
   for (const invalid of ['missing', 'inactive', '', ['worker', 'admin']]) {

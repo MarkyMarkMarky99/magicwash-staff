@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onActivated, onDeactivated, ref } from 'vue'
+import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { useStaffStore } from '@/data/staff/staff.store'
@@ -30,7 +31,7 @@ const starting = ref(false)
 const startError = ref<string | null>(null)
 const eligiblePeople = computed(() => staffStore.items.filter(item =>
   item.active
-  && (item.role === 'admin' || item.role === 'staff')
+  && (item.role === 'admin' || isEmployeeRole(item.role))
   && item.staffId !== staff.value?.staffId
   && !/^AI(-|$)/i.test(item.staffId)))
 const peopleLoadError = computed(() => staffStore.error ? 'Could not load people' : null)
@@ -40,7 +41,7 @@ const permission = ref<NotificationPermission>(supported ? Notification.permissi
 const subscribed = ref<boolean>()
 const enabling = ref(false)
 const enableFailed = ref(false)
-const showPushRow = computed(() => (role.value === 'admin' || role.value === 'staff')
+const showPushRow = computed(() => (role.value === 'admin' || isEmployeeRole(role.value))
   && (homeScreenRequired || supported)
   && (homeScreenRequired || permission.value !== 'granted' || subscribed.value === false || enabling.value))
 

@@ -9,8 +9,8 @@ const members = parseStaffList([
   ['staff', 'FALSE', 'Inactive Two', 'inactive2@example.com'],
   ['visitor', true, 'Unknown', 'unknown@example.com'],
 ])
-assert.deepEqual(members.get('alice@example.com'), { staffId: 'alice-id', email: 'Alice@Example.com', name: 'Alice', role: 'admin' })
-assert.deepEqual(members.get('bob@example.com'), { staffId: '123', email: 'bob@example.com', name: 'Bob', role: 'staff' })
+assert.deepEqual(members.get('alice@example.com'), { staffId: 'alice-id', email: 'Alice@Example.com', name: 'Alice', role: 'admin', departments: [] })
+assert.deepEqual(members.get('bob@example.com'), { staffId: '123', email: 'bob@example.com', name: 'Bob', role: 'staff', departments: [] })
 assert.equal(members.has('inactive@example.com'), false)
 assert.equal(members.has('inactive2@example.com'), false)
 assert.equal(members.has('unknown@example.com'), false)
@@ -22,8 +22,10 @@ assert.equal(parseStaffList([['Email', 'Name', 'Role', 'Active', 'StaffId'], ['a
 console.log('staff list dry test passed')
 
 const cards = parseStaffList([
-  ['Email', 'Name', 'Role', 'Active', 'StaffId'],
-  ['device@test', 'Shop', 'device', true, 'device'],
-  ['worker@test', 'Worker', 'staff', true, 'worker'],
+  ['Email', 'Name', 'Role', 'Active', 'StaffId', 'Phone', 'Address', 'Position', 'StartDate', 'Departments'],
+  ['device@test', 'Shop', 'device', true, 'device', '', '', '', '', ''],
+  ['worker@test', 'Worker', 'staff', true, 'worker', '', '', '', '', ' Ironing, Washing, Unknown, Washing '],
 ])
 assert.equal(cards.get('device@test')?.role, 'device')
+assert.deepEqual(cards.get('device@test')?.departments, [])
+assert.deepEqual(cards.get('worker@test')?.departments, ['Washing', 'Ironing'])

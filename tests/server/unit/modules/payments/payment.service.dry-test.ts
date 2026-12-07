@@ -60,7 +60,7 @@ assert.equal(appended[2]?.payment_id, generated.paymentId)
 const routes = createPaymentRoutes(service)
 const created = await routes.collection.handleRequest({
   method: 'POST', query: {}, body: { invoiceNumber: 'INV-3', amount: 10, method: 'CASH' },
-  headers: {}, params: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' },
+  headers: {}, params: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff', departments: [] },
 })
 assert.equal(created.status, 201)
 assert.equal((created.body as { data: { status: string } }).data.status, 'VERIFIED')
@@ -71,7 +71,7 @@ assert.deepEqual(Object.keys((created.body as { data: object }).data), [
 assert.equal((await resolveRoute('payments')).collection, paymentRoutes.collection)
 assert.notEqual(paymentRoutes.item, undefined)
 const methodNotAllowed = await paymentRoutes.collection.handleRequest({
-  method: 'PATCH', query: {}, body: {}, headers: {}, params: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' },
+  method: 'PATCH', query: {}, body: {}, headers: {}, params: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff', departments: [] },
 })
 assert.equal(methodNotAllowed.status, 405)
 assert.equal(methodNotAllowed.headers?.Allow, 'GET, POST')

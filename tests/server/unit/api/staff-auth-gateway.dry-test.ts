@@ -9,7 +9,7 @@ import { authenticateStaff } from '../../../../server/shared/auth/staff-auth.js'
 import { invalidateStaffListCache } from '../../../../server/shared/auth/staff-list.js'
 import { SheetsApiClient } from '../../../../server/shared/repositories/sheets-api.client.js'
 
-const staff = { staffId: 'staff-id', email: 'worker@example.com', name: 'Worker', role: 'staff' as const }
+const staff = { staffId: 'staff-id', email: 'worker@example.com', name: 'Worker', role: 'staff' as const, departments: [] }
 const request = (path: string, authorization?: string) => ({
   method: 'GET', url: path, query: {}, headers: authorization ? { authorization } : {},
 }) as VercelRequest
@@ -169,8 +169,8 @@ const originalReadRange = SheetsApiClient.prototype.readRange
 let aiActive = true
 let aiPresent = true
 SheetsApiClient.prototype.readRange = async () => [
-  ['Email', 'Name', 'Role', 'Active', 'StaffId'],
-  ...(aiPresent ? [['ai@example.com', 'Appointment assistant', 'staff', aiActive, 'AI']] : []),
+  ['Email', 'Name', 'Role', 'Active', 'StaffId', 'Departments'],
+  ...(aiPresent ? [['ai@example.com', 'Appointment assistant', 'staff', aiActive, 'AI', 'Ironing, Washing']] : []),
 ]
 process.env.STAFF_SPREADSHEET_ID = 'dry-test-staff'
 process.env.FIREBASE_PROJECT_ID = 'magicwashlaundry-a50ca'
@@ -185,7 +185,7 @@ try {
     return req
   }
   const callsBeforeAi = authCalls
-  const aiStaff = { staffId: 'AI', name: 'Appointment assistant', email: 'ai@example.com', role: 'staff' }
+  const aiStaff = { staffId: 'AI', name: 'Appointment assistant', email: 'ai@example.com', role: 'staff', departments: ['Washing', 'Ironing'] }
   for (const body of [{ itemId: 'shirt' }, { itemId: 'shirt', updatedBy: 'spoofed' }]) {
     const req = serviceRequest()
     req.body = body

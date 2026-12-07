@@ -2,7 +2,13 @@ import { z } from 'zod'
 import { jobTicketDepartmentSchema } from '../job-tickets/job-ticket-api.schema.js'
 import type { ModuleApiContract } from '../shared/module-api-contract.js'
 
-export const staffRoleSchema = z.enum(['admin', 'staff', 'device'])
+export const employeeRoles = ['staff', 'intake', 'customer_service', 'delivery'] as const
+
+export function isEmployeeRole(role: unknown): role is (typeof employeeRoles)[number] {
+  return employeeRoles.some((employeeRole) => employeeRole === role)
+}
+
+export const staffRoleSchema = z.enum(['admin', ...employeeRoles, 'device'])
 export const staffReadRoleSchema = z.enum([...staffRoleSchema.options, 'assistant'])
 
 const startDateSchema = z.union([z.string().date(), z.literal('')])
@@ -72,7 +78,7 @@ export const staffSecretaryApiContract = {
 
 export const staffSecretaryStatusSchema = z.object({
   enabled: z.boolean(),
-  role: z.enum(['staff', 'admin']).optional(),
+  role: z.enum(['admin', ...employeeRoles]).optional(),
   reason: z.enum([
     'owner-missing', 'owner-inactive', 'assistant-missing', 'assistant-inactive', 'duplicate-rows', 'wrong-role',
   ]).optional(),

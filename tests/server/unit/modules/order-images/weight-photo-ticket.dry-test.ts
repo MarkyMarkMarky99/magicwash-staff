@@ -59,7 +59,7 @@ function fixture(options: { active?: boolean; rate?: boolean; department?: 'Pack
       } }),
       staffReader: async () => {
         if (options.staffError) throw options.staffError
-        return options.active === false ? new Map() : new Map([['photo@example.test', { staffId: 'photographer-1', email: 'photo@example.test', name: 'Photo', role: 'staff' as const }]])
+        return options.active === false ? new Map() : new Map([['photo@example.test', { staffId: 'photographer-1', email: 'photo@example.test', name: 'Photo', role: 'staff' as const, departments: [] }]])
       },
       workTransactionRepository: () => ({ async batchAppend(rows) {
         events.push('earn')

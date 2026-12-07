@@ -76,7 +76,7 @@ Object.assign(getWashProductsRepository(), {
     ]
   },
 })
-const staff = { staffId: 'STAFF-operator', email: 'operator@example.com', name: 'Operator', role: 'staff' as const }
+const staff = { staffId: 'STAFF-operator', email: 'operator@example.com', name: 'Operator', role: 'staff' as const, departments: [] }
 function request(method: string, body?: unknown, id?: string): ApiHandlerRequest {
   return { method, query: {}, body, headers: {}, params: id ? { id } : {}, staff }
 }

@@ -17,7 +17,7 @@ function jsonResponse(body: unknown): Response {
 }
 
 function request(method: string, body: unknown, params: Record<string, string> = {}): ApiHandlerRequest {
-  return { method, query: {}, body, headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const }, params }
+  return { method, query: {}, body, headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] }, params }
 }
 
 const originalFetch = globalThis.fetch

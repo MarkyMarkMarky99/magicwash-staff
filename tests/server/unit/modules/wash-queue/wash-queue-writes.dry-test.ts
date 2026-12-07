@@ -71,7 +71,7 @@ Object.assign(getMachinesRepository(), {
     { id: 'DRY08-02', status: 'RETIRED' },
   ],
 })
-const staff = { staffId: 'STAFF-me', name: 'Me', email: 'me@example.test', role: 'staff' as const }
+const staff = { staffId: 'STAFF-me', name: 'Me', email: 'me@example.test', role: 'staff' as const, departments: [] }
 const result = await washQueueRoutes.collection.handleRequest({
   method: 'POST', query: {}, headers: {}, params: {}, staff,
   body: { photoUrl: 'https://example.test/basket.jpg', weightBeforeKg: 12.3, machineId: 'WSH15-01', tagCode: 'C001', washOptions: options, instruction: 'Ignored' },

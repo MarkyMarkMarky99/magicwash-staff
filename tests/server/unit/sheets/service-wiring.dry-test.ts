@@ -634,6 +634,8 @@ test('invoice service wiring assembles the three source sheets', async () => {
       const detail = await service.getById('INV-2026-0001')
       assert.deepEqual(detail.items, [
         {
+          sourceItemId: null,
+          sku: null,
           description: 'Shirt',
           unit: 'piece',
           quantity: 1,
@@ -834,7 +836,7 @@ test('customer-package write wiring preserves field maps, shared singletons, and
   })
 
   const request = (method: string, body: unknown = undefined, params: Record<string, string> = {}) => ({
-    method, query: {}, body, headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const }, params,
+    method, query: {}, body, headers: {}, staff: { staffId: 'session-staff', email: 'staff@test', name: 'Staff', role: 'staff' as const, departments: [] }, params,
   })
 
   const purchaseMethods = customerPackagePurchaseService as unknown as {
@@ -1014,7 +1016,7 @@ test('Stock-take active route reads the physical sheet through authenticated Val
     const { stockTakeRoutes } = await import('../../../../server/modules/stock-takes/stock-take.module.js')
     const result = await stockTakeRoutes.collection.handleRequest({
       method: 'GET', query: {}, body: null, headers: {}, params: {},
-      staff: { staffId: 'staff', role: 'staff', email: 'staff@example.test', name: 'Staff' },
+      staff: { staffId: 'staff', role: 'staff', email: 'staff@example.test', name: 'Staff', departments: [] },
     })
     assert.equal(result.status, 200)
     assert.deepEqual((result.body as { data: unknown }).data, {

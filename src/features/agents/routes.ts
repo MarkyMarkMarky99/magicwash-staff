@@ -1,4 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router'
+import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { useAuthStore } from '@/data/auth/auth.store'
 import { SECRETARY_AGENT_TARGET_ROUTE_NAME } from '@/shared/navigation/form-routes'
 import { TEAM_AGENT_IDS } from './agent-chat.types'
@@ -19,7 +20,7 @@ export const agentRoutes: RouteRecordRaw[] = [
     beforeEnter: async () => {
       const auth = useAuthStore()
       await auth.ready()
-      return auth.role === 'admin' || auth.role === 'staff' ? true : { name: 'agent-list', replace: true }
+      return auth.role === 'admin' || isEmployeeRole(auth.role) ? true : { name: 'agent-list', replace: true }
     },
   },
   {

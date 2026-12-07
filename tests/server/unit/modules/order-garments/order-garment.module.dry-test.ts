@@ -53,7 +53,7 @@ const service = createOrderGarmentService(() => ({
 const routes = createCrudRoutes(service, orderGarmentApiContract, { create: ['createdBy'], update: ['updatedBy'] })
 const request = (method: string, body: unknown = {}, id = row.id): ApiHandlerRequest => ({
   method, body, query: {}, params: { id }, headers: {},
-  staff: { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff' },
+  staff: { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff', departments: [] },
 })
 
 const filters = {orderId: 'order-1', laundryItemId: 'aB01zZ89'}

@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { jobTicketDepartmentSchema } from '../../../contracts/job-tickets/job-ticket-api.schema.js'
 import {
+  isEmployeeRole,
   registerStaffBodySchema,
   secretaryOwnerIdSchema,
   secretaryStaffIdSchema,
@@ -12,6 +12,7 @@ import {
   updateStaffBodySchema,
   updateStaffSecretaryBodySchema,
 } from '../../../contracts/staff/staff-api.schema.js'
+import { parseStaffDepartments } from '../../shared/auth/staff-departments.js'
 import { invalidateStaffListCache, type SecretaryOwner, type StaffMember } from '../../shared/auth/staff-list.js'
 import { ApiError } from '../../shared/http/api-error.js'
 import { parseOrThrow } from '../../shared/http/validate.js'
@@ -76,6 +77,7 @@ export class StaffService {
     const { assistant: { staff: assistant }, owner: { staff: owner }, ownerRole } = result
     return {
       staffId: assistant.staffId, email: assistant.email, name: assistant.name, role: 'assistant',
+      departments: assistant.departments,
       onBehalfOf: { staffId: owner.staffId, role: ownerRole, departments: owner.departments },
     }
   }
@@ -92,7 +94,7 @@ export class StaffService {
   async planSecretaryEnablement(): Promise<SecretaryEnablementPlan[]> {
     const { rows } = await this.load(true)
     const staffIds = new Set(rows.flatMap(({ staff }) =>
-      staff.active && (staff.role === 'admin' || staff.role === 'staff') && staff.staffId.toUpperCase() !== 'AI'
+      staff.active && (staff.role === 'admin' || isEmployeeRole(staff.role)) && staff.staffId.toUpperCase() !== 'AI'
         ? [staff.staffId] : [],
     ))
     return Array.from(staffIds, (staffId): SecretaryEnablementPlan => {
@@ -202,7 +204,7 @@ export class StaffService {
     const owner = owners[0]!
     const ownerRole = owner.staff.role
     const ownerError = 'Secretary owner must be an active human admin or staff member'
-    if (id.toUpperCase() === 'AI' || (ownerRole !== 'admin' && ownerRole !== 'staff')) {
+    if (id.toUpperCase() === 'AI' || (ownerRole !== 'admin' && !isEmployeeRole(ownerRole))) {
       return { reason: 'wrong-role', message: ownerError }
     }
     if (!owner.staff.active) return { reason: 'owner-inactive', message: ownerError }
@@ -236,8 +238,6 @@ export class StaffService {
       if (!includeBlankEmail && !values.email!.trim()) continue
       const role = staffReadRoleSchema.safeParse(values.role!.trim().toLowerCase())
       const active = cells[header.indexByName.Active]
-      const departmentsCell = departmentsIndex === undefined ? '' : String(cells[departmentsIndex] ?? '')
-      const departments = departmentsCell.split(',').map((value) => value.trim())
       const staff: Staff = {
         staffId: values.staffId!,
         email: values.email!,
@@ -246,9 +246,7 @@ export class StaffService {
         address: values.address!,
         position: values.position!,
         startDate: normalizeStartDate(cells[header.indexByName.StartDate]),
-        departments: jobTicketDepartmentSchema.options.filter((department) =>
-          departments.includes(department),
-        ),
+        departments: parseStaffDepartments(cells[departmentsIndex]),
         role: role.success ? role.data : null,
         active: active === true || (typeof active === 'string' && active.trim().toLowerCase() === 'true'),
       }
