@@ -20,6 +20,7 @@ import { MAX_DRAFT_IMAGES, type DraftImage, type TeamAgentId } from '../agent-ch
 import { downscaleScreenshot } from '../utils/downscale-screenshot'
 
 const POLL_MS = 15000
+const BUSY_POLL_MS = 1500
 
 const props = defineProps<{ agentId: TeamAgentId; staffId?: string }>()
 
@@ -36,7 +37,7 @@ const readOnly = props.agentId === 'secretary' && target !== undefined
 const store = useTeamAgentStore(props.agentId, target)
 store.bindViewer(staff.value?.staffId ?? null)
 const {
-  visibleEvents, images, pending, busy, loading, olderLoading, hasOlder, error, sendError, sending,
+  visibleEvents, images, pending, busy, progress, loading, olderLoading, hasOlder, error, sendError, sending,
   reminders, notes, panelLoading, panelError, cancellingId,
 } = storeToRefs(store)
 
@@ -58,23 +59,44 @@ const draftImages = ref<DraftImage[]>([])
 const preparing = ref(false)
 let draftCounter = 0
 const panelOpen = ref(false)
-let timer: ReturnType<typeof setInterval> | null = null
+let timer: ReturnType<typeof setTimeout> | null = null
+let polling = false
 
-function poll(): void {
-  void store.refresh()
+function schedule(): void {
+  if (timer !== null) clearTimeout(timer)
+  timer = setTimeout(() => void poll(), busy.value ? BUSY_POLL_MS : POLL_MS)
+}
+
+async function poll(): Promise<void> {
+  if (polling) return
+  polling = true
+  try {
+    await store.refresh()
+  } finally {
+    polling = false
+    if (timer !== null) schedule()
+  }
+}
+
+watch(busy, () => {
+  if (timer !== null && !polling) schedule()
+})
+
+function onFocus(): void {
+  void poll()
 }
 
 function start(): void {
   if (target !== undefined && !staffStore.loaded) void staffStore.load()
   void store.openChat()
-  timer = setInterval(poll, POLL_MS)
-  window.addEventListener('focus', poll)
+  schedule()
+  window.addEventListener('focus', onFocus)
 }
 
 function stop(): void {
-  if (timer !== null) clearInterval(timer)
+  if (timer !== null) clearTimeout(timer)
   timer = null
-  window.removeEventListener('focus', poll)
+  window.removeEventListener('focus', onFocus)
   store.closeChat()
 }
 
@@ -160,6 +182,7 @@ function openPanel(): void {
       :image-states="images"
       :pending="pending"
       :busy="busy"
+      :progress="progress"
       :loading="loading"
       :has-older="hasOlder"
       :older-loading="olderLoading"

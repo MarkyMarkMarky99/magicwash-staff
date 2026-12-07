@@ -100,6 +100,7 @@ function defineTeamAgentStore(agentId: TeamAgentId, target: string | undefined) 
   return defineStore(storeId(agentId, target), () => {
     const events = ref<TeamAgentEvent[]>([])
     const busy = ref(false)
+    const progress = ref<{ activity: string | null; text: string } | null>(null)
     const loaded = ref(false)
     const loading = ref(false)
     const olderLoading = ref(false)
@@ -293,6 +294,7 @@ function defineTeamAgentStore(agentId: TeamAgentId, target: string | undefined) 
         const history = await fetchHistory(agentId, target, baseline ? { limit: 1 } : { after: cursor ?? undefined, limit: POLL_LIMIT })
         if (run !== generation) return
         busy.value = history.busy
+        progress.value = history.busy ? history.progress ?? null : null
         error.value = null
         const readChanged = await reconcileReadId(history.readId, run, version)
         if (run !== generation) return
@@ -342,6 +344,7 @@ function defineTeamAgentStore(agentId: TeamAgentId, target: string | undefined) 
         hasOlder.value = history.events.length >= CHAT_HISTORY_LIMIT
         if (viewing) loadEventImages(history.events)
         busy.value = history.busy
+        progress.value = history.busy ? history.progress ?? null : null
         loaded.value = true
         error.value = null
         latestId = history.events.at(-1)?.id ?? latestId
@@ -456,6 +459,7 @@ function defineTeamAgentStore(agentId: TeamAgentId, target: string | undefined) 
       generation += 1
       events.value = []
       busy.value = false
+      progress.value = null
       loaded.value = false
       loading.value = false
       olderLoading.value = false
@@ -491,6 +495,7 @@ function defineTeamAgentStore(agentId: TeamAgentId, target: string | undefined) 
       visibleEvents,
       images,
       busy,
+      progress,
       loaded,
       loading,
       olderLoading,

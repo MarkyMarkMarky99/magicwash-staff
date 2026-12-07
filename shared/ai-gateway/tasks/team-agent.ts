@@ -59,7 +59,13 @@ const assignmentSchema = z.object({
 
 const acceptedSchema = z.object({ accepted: z.literal(true), turnId: z.coerce.string(), eventId: z.coerce.string() })
 const readSchema = z.object({ readId: z.string().nullable() })
-const historySchema = z.object({ events: z.array(eventSchema), busy: z.boolean(), readId: readSchema.shape.readId.optional() })
+const progressSchema = z.object({ activity: z.string().nullable(), text: z.string() })
+const historySchema = z.object({
+  events: z.array(eventSchema),
+  busy: z.boolean(),
+  readId: readSchema.shape.readId.optional(),
+  progress: progressSchema.nullish().catch(null),
+})
 const remindersSchema = z.object({ reminders: z.array(reminderSchema) })
 const cancelledReminderSchema = z.object({ reminder: reminderSchema })
 const assignmentsSchema = z.object({ assignments: z.array(assignmentSchema) })
