@@ -82,7 +82,7 @@
   - Packaging by-day, unified scan queue and due-date sync: owner to test on prod (first live due-date edit, gun scan, phone).
   - PackageListPage has no pull-to-refresh: its store has no awaitable force reload.
   - Browser-verify the ring head following the arc when a ticket status changes (tap or Start).
-  - Item type on ticket cards + By item type chips (2026-12-07): add JobTickets `item_id` column right after deploy, curl prod, browser-check; backfill of old tickets undecided.
+  - Item type on ticket cards + By item type chips (live 2026-12-07, `item_id` column added): browser-check on a newly approved order; backfill of old tickets undecided.
   - Deferred backend: job-ticket cancel timestamps.
   - Tablet layout for the department page (2–3 order columns) deferred by user; needs an opt-in wide route flag in `App.vue`.
   - Not started: batch-append LaundryPhotos on camera close (`.user/memory/laundry-photos-batch-append.md`); decide whether to remove the old BEF album add-photo path.
