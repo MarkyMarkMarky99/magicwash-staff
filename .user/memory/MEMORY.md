@@ -4,7 +4,6 @@
 ## Branches in flight
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
-- **`feat/secretary-live-progress`** — Secretary chat live progress row (needs MagicwashAI pilot 3a411b4, already live); awaiting owner OK to merge and push.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
 
 ## Pending work
@@ -18,6 +17,7 @@
   - Need 3–5 more real slips (other branches, harder handwriting) for `scripts/eval-read-slip.js`.
   - Price groups KLINIQ, KLINIQUE, MAISON, MAISON_GAYSORN, SOULTEL live (2026-10-21) on the shared default slip prompt; only blank forms tested, need filled slips (esp. KLINIQ, whose LAUNDRY COUNT sits beside SPA COUNT).
 - **Agent chat (`/agents`)** — pending items in `.user/memory/agent-chat.md`; prod chats need MagicwashAI running on this PC.
+  - Secretary live progress row (1.5 s poll while busy) shipped 2026-12-07; not yet seen in a real chat.
   - Secretary (plan `docs/plans/personal-secretary.md`): batch `close-orders` untested on real tickets; every staff member has one (personal retired 2026-12-06); assign, via-secretary DM and notice push not yet tried in real chats; all share one Codex login.
   - Chats DMs (plan `docs/plans/direct-chat.md`): translation is now on demand (Translate button, one Sol batch), not yet tried by staff on a phone; DM push live (sender name), not checked on a phone; empty divider under Secretary switch when off.
   - Billing assistant น้องออกบิล (plan `docs/plans/billing-assistant.md`): live, AI composes lines freely; card photo thumbnails not yet checked with real photos on a phone; MagicwashAI commits unpushed (live in local Docker).
