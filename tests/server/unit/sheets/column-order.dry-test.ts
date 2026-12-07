@@ -317,6 +317,7 @@ const tests: ColumnOrderTest[] = [
       special_instructions: 'K', notes: 'L', status: 'M', started_at: 'N', completed_at: 'O',
       scanned_by: 'P', photo_evidence_url: 'Q', created_at: 'R', created_by: 'S',
       updated_at: 'T', updated_by: 'U', deleted_at: 'V', deleted_by: 'W', work_minutes: 'X', started_by: 'Y',
+      item_id: 'Z',
     },
     primaryKeyColumn: 'A',
   },

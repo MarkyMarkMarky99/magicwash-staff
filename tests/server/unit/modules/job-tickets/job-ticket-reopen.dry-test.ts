@@ -12,7 +12,7 @@ type Ticket = z.infer<typeof jobTicketsRowSchema>
 type Transaction = z.infer<typeof workTransactionsRowSchema>
 const ticket = (id: string, patch: Partial<Ticket> = {}): Partial<Ticket> => ({ id, order_id: 'o1',
   department: 'Washing', step_no: 1, laundry_item_id: 'tag1', scope: 'ITEM', status: 'Completed',
-  started_at: 'start', started_by: 'A', completed_at: 'end', scanned_by: 'A', notes: 'original', ...patch })
+  started_at: 'start', started_by: 'A', completed_at: 'end', scanned_by: 'A', notes: 'original', item_id: null, ...patch })
 const earn = (id: string, ticketId = 't1', actor = 'A'): Partial<Transaction> => ({ id,
   job_ticket_id: ticketId, type: 'EARN', minutes: 7, created_by: actor })
 function setup(tickets = [ticket('t1')], transactions: Partial<Transaction>[] = []) {

@@ -2,10 +2,10 @@
 - Branch: `main`; `main` customer-package invoice deployment still needs verification.
 
 ## Branches in flight
-- **`feature/packaging-by-day`** — pre-rebase local copy, shipped to main; delete once the local checkout moves to `origin/main`.
-- **`feat/live-order-helper`** — stale read-only helper awaiting revival and live parity checks; see `.user/memory/feat-live-order-helper.md`.
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
+- **`feat/job-ticket-item-type`** — backend item_id committed; deploy held until staff stop scanning; see `.user/memory/feat-job-ticket-item-type.md`.
+- **`feat/job-ticket-type-filter`** — UI-only branch off item-type: catalog name on cards + itemType filter chips, in progress; see `.user/memory/feat-job-ticket-item-type.md`.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
 
 ## Pending work

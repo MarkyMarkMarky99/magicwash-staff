@@ -86,7 +86,7 @@ function createService(appendError?: Error, workRateError?: Error, scoreError?: 
     }),
     orderItemRepository: () => ({
       async read() {
-        return [{ id: 'line-1', order_id: 'order-1', service_type: 'WSIR', special_instructions: 'Delicate' }]
+        return [{ id: 'line-1', order_id: 'order-1', item_id: ' catalog-item-1 ', service_type: 'WSIR', special_instructions: 'Delicate' }]
       },
     }),
     jobTicketRepository: () => ({
@@ -112,6 +112,9 @@ assert.deepEqual(response.ticketProvisioning, {
 assert.equal(successful.appendCalls.length, 1)
 assert.deepEqual(successful.workRateCalls, { getters: 1, reads: 1 })
 assert.deepEqual(successful.appendCalls[0]?.map((row) => row.work_minutes), [3, 5, null, 12, null])
+assert.deepEqual(successful.appendCalls[0]?.map((row) => row.item_id), [
+  'catalog-item-1', 'catalog-item-1', 'catalog-item-1', null, null,
+])
 assert.deepEqual(successful.appendCalls[0]?.map((row) => [row.laundry_item_id, row.department]), [
   ['tag-1', 'Tagging'], ['tag-1', 'Ironing'], ['tag-1', 'Packaging'], ['tag-2', 'Washing'], ['tag-2', 'Packaging'],
 ])
@@ -135,11 +138,12 @@ const freshResult = await freshlySaved.service.update('order-1', { status: 'APPR
     photos: [
       { item_id: '00001234', orderitem_id: 'fresh-line', created_by: 'tagger-1', image_url: 'https://example.test/new.jpg' },
     ],
-    lines: [{ id: 'fresh-line', order_id: 'order-1', service_type: 'IRON', special_instructions: 'Delicate' }],
+    lines: [{ id: 'fresh-line', order_id: 'order-1', item_id: '  ', service_type: 'IRON', special_instructions: 'Delicate' }],
   },
 })
 assert.equal(freshResult.status, 'APPROVED')
 assert.equal(freshResult.ticketProvisioning.ticketsCreated, 3)
+assert.deepEqual(freshlySaved.appendCalls[0]?.map(row => row.item_id), [null, null, null])
 assert.deepEqual(freshlySaved.appendCalls[0]?.map(row => [row.laundry_item_id, row.department, row.photo_evidence_url]), [
   ['00001234', 'Tagging', 'https://example.test/new.jpg'],
   ['00001234', 'Ironing', 'https://example.test/new.jpg'],
@@ -271,6 +275,9 @@ assert.deepEqual(deletedGarments.appendCalls, successful.appendCalls)
 const intakeGarments = createService(undefined, undefined, undefined, undefined, standardRates(), 'live')
 const intakeResponse = await intakeGarments.service.update('order-1', { status: 'APPROVED', updatedBy: 'staff-2' })
 assert.equal(intakeResponse.ticketProvisioning.ticketsCreated, 6)
+assert.deepEqual(intakeGarments.appendCalls[0]?.map(row => row.item_id), [
+  'catalog-item-1', 'catalog-item-1', 'catalog-item-1', 'catalog-item-1', null, null,
+])
 assert.deepEqual(intakeGarments.appendCalls[0]?.map(row => [row.laundry_item_id, row.department, row.photo_evidence_url]), [
   ['TAG00001', 'Tagging', 'https://example.test/registered.jpg'],
   ['TAG00001', 'Washing', 'https://example.test/registered.jpg'],

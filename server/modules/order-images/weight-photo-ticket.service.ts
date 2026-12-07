@@ -57,6 +57,7 @@ export class WeightPhotoTicketService {
       id,
       order_id: image.orderId,
       laundry_item_id: '',
+      item_id: null,
       scope: 'ORDER',
       task_code: 'PCK-WEIGHT-KG',
       department: 'Packaging',

@@ -45,12 +45,13 @@ const row = {
   orderName: 'Order one', dueDate: '2026-09-30', specialInstructions: null, notes: null,
   status: 'Pending', startedAt: null, startedBy: null, completedAt: null, scannedBy: null,
   photoEvidenceUrl: null, createdAt: '2026-09-23 10:00:00', createdBy: 'staff-1',
-  updatedAt: null, updatedBy: null, deletedAt: null, deletedBy: null, workMinutes: null,
+  updatedAt: null, updatedBy: null, deletedAt: null, deletedBy: null, workMinutes: null, itemId: 'catalog-item-1',
 }
 assert.deepEqual(jobTicketResponseSchema.parse(row), row)
 assert.equal(jobTicketApiContract.response.detail, jobTicketResponseSchema)
 assert.equal(jobTicketApiContract.response.update, jobTicketResponseSchema)
 assert.deepEqual(jobTicketResponseSchema.parse({ ...row, taskCode: null }).taskCode, null)
+assert.equal(jobTicketResponseSchema.parse({ ...row, itemId: null }).itemId, null)
 assert.equal('serviceType' in jobTicketResponseSchema.parse(row), false)
 assert.deepEqual(jobTicketStartOrderRequestSchema.parse({ orderId: ' order-1 ', department: 'Washing', scannedBy: ' staff-1 ' }), {
   orderId: 'order-1', department: 'Washing', scannedBy: 'staff-1',

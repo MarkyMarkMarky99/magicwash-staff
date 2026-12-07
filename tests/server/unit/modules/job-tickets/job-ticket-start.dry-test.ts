@@ -8,7 +8,7 @@ type JobTicketRow = z.infer<typeof jobTicketsRowSchema>
 
 function ticket(overrides: Partial<JobTicketRow> = {}): Partial<JobTicketRow> {
   return {
-    id: 'ticket-1', order_id: 'order-1', laundry_item_id: 'tag-1',
+    id: 'ticket-1', order_id: 'order-1', laundry_item_id: 'tag-1', item_id: null,
     department: 'Washing', step_no: 2, status: 'Pending', started_at: null,
     deleted_at: null, ...overrides,
   }
