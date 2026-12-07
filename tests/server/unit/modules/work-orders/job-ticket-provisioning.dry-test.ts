@@ -39,7 +39,7 @@ const idPrefixes: Record<string, string> = { Washing: 'WSH', DryCleaning: 'DRC',
 
 const step = (department: JobTicketDepartment, taskCode: string) => ({ department, taskCode })
 const garmentOf = (laundryItemId: string, serviceType: string, taggedBy: string | null = null) => ({
-  laundryItemId, taggedBy, serviceType, specialInstructions: null, photoEvidenceUrl: null,
+  laundryItemId, itemId: null, taggedBy, serviceType, specialInstructions: null, photoEvidenceUrl: null,
 })
 const idsOf = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id)
 
@@ -66,6 +66,7 @@ for (const [serviceType, steps] of Object.entries(expectedRoutes)) {
   const result = buildJobTickets(order, [{
     taggedBy: null,
     laundryItemId: `tag-${serviceType}`,
+    itemId: 'catalog-item-1',
     serviceType,
     specialInstructions: 'Delicate',
     photoEvidenceUrl: 'https://example.test/before.jpg',
@@ -74,6 +75,7 @@ for (const [serviceType, steps] of Object.entries(expectedRoutes)) {
   assert.deepEqual(result.rows.map((row) => row.step_no), steps.map((_value, index) => index + 1))
   assert.deepEqual(idsOf(result.rows), result.rows.map((row) => `${idPrefixes[row.department]}-order-1-tag-${serviceType}-${row.task_code}`))
   assert.ok(result.rows.every((row) => row.scope === 'ITEM' && row.status === 'Pending'))
+  assert.ok(result.rows.every((row) => row.item_id === 'catalog-item-1'))
   assert.ok(result.rows.every((row) => !('service_type' in row)))
   assert.ok(result.rows.every((row) => row.photo_evidence_url === 'https://example.test/before.jpg'))
   assert.deepEqual(result.rows.map((row) => row.work_minutes),
@@ -112,6 +114,7 @@ assert.deepEqual(idsOf(buildJobTickets(order, multiGarment, [
 
 const idempotent = buildJobTickets(order, [{
   laundryItemId: 'tag-1',
+  itemId: null,
   taggedBy: null,
   serviceType: 'WSIR',
   specialInstructions: null,
@@ -154,15 +157,15 @@ const collidingId = buildJobTickets(order, [garmentOf('tag-1', 'WASH')], [
 assert.deepEqual(collidingId.rows.map((row) => row.task_code), ['PCK-STANDARD'])
 
 const duplicatePhotos = buildJobTickets(order, [
-  { taggedBy: null, laundryItemId: 'tag-2', serviceType: 'WASH', specialInstructions: null, photoEvidenceUrl: '' },
-  { taggedBy: null, laundryItemId: 'tag-2', serviceType: 'WASH', specialInstructions: null, photoEvidenceUrl: 'https://example.test/first.jpg' },
-  { taggedBy: null, laundryItemId: 'tag-2', serviceType: 'WASH', specialInstructions: null, photoEvidenceUrl: 'https://example.test/later.jpg' },
+  { ...garmentOf('tag-2', 'WASH'), photoEvidenceUrl: '' },
+  { ...garmentOf('tag-2', 'WASH'), photoEvidenceUrl: 'https://example.test/first.jpg' },
+  { ...garmentOf('tag-2', 'WASH'), photoEvidenceUrl: 'https://example.test/later.jpg' },
 ], [], rates)
 assert.equal(duplicatePhotos.rows.length, 2)
 assert.ok(duplicatePhotos.rows.every((row) => row.photo_evidence_url === 'https://example.test/first.jpg'))
 
 const emptyPhoto = buildJobTickets(order, [
-  { taggedBy: null, laundryItemId: 'tag-empty', serviceType: 'WASH', specialInstructions: null, photoEvidenceUrl: '  ' },
+  { ...garmentOf('tag-empty', 'WASH'), photoEvidenceUrl: '  ' },
 ], [], rates)
 assert.ok(emptyPhoto.rows.every((row) => row.photo_evidence_url === null))
 
@@ -177,11 +180,11 @@ assert.deepEqual(unroutable.unroutableGarments, [
 ])
 
 const taggedGarments = [
-  { laundryItemId: 'tag-new', taggedBy: null, serviceType: 'WASH', specialInstructions: null, photoEvidenceUrl: 'https://example.test/first.jpg' },
-  { laundryItemId: 'tag-new', taggedBy: 'tagger-1', serviceType: 'IRON', specialInstructions: 'Careful', photoEvidenceUrl: null },
-  { laundryItemId: 'tag-new', taggedBy: 'tagger-2', serviceType: 'DRCL', specialInstructions: 'Later', photoEvidenceUrl: null },
-  { laundryItemId: 'tag-unsupported', taggedBy: 'tagger-1', serviceType: 'FOLD', specialInstructions: null, photoEvidenceUrl: null },
-  { laundryItemId: '  ', taggedBy: 'tagger-1', serviceType: 'WASH', specialInstructions: null, photoEvidenceUrl: null },
+  { ...garmentOf('tag-new', 'WASH'), photoEvidenceUrl: 'https://example.test/first.jpg' },
+  { ...garmentOf('tag-new', 'IRON', 'tagger-1'), itemId: 'catalog-item-1', specialInstructions: 'Careful' },
+  { ...garmentOf('tag-new', 'DRCL', 'tagger-2'), specialInstructions: 'Later' },
+  garmentOf('tag-unsupported', 'FOLD', 'tagger-1'),
+  garmentOf('  ', 'WASH', 'tagger-1'),
 ]
 const taggingRates = ratesOf(['TAG-PHOTO', 'Tagging', 3])
 const tagging = buildJobTickets(order, taggedGarments, [], taggingRates).rows.filter(row => row.department === 'Tagging')
@@ -191,7 +194,7 @@ assert.deepEqual(tagging[0], {
   order_name: 'Order one', due_date: '2026-09-30', special_instructions: 'Careful', notes: 'Rush',
   status: 'Completed', started_at: order.completedAt, completed_at: order.completedAt,
   started_by: 'tagger-1', scanned_by: 'tagger-1', updated_by: 'tagger-1', photo_evidence_url: 'https://example.test/first.jpg',
-  created_by: 'staff-1', work_minutes: 3,
+  created_by: 'staff-1', work_minutes: 3, item_id: 'catalog-item-1',
 })
 assert.equal(tagging.length, 2)
 assert.equal(tagging[1]?.task_code, 'TAG-PHOTO')

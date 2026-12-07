@@ -22,6 +22,7 @@ const packed: Scan = { tag, department: null, status: 'Packed', bagId: 'bag' }
 function route(service: keyof typeof serviceRoutes, orderId = 'a', laundryItemId = tag): Ticket[] {
   return serviceRoutes[service].map((step, index) => ({
     id: orderId + '-' + laundryItemId + '-' + index, order_id: orderId, scope: 'ITEM', laundry_item_id: laundryItemId,
+    item_id: null,
     department: step.department, task_code: step.taskCode, step_no: index + 1, status: 'Pending',
   }))
 }
@@ -154,7 +155,7 @@ test('plans every provisioned route, includes unchanged steps, and blocks cancel
 })
 
 test('packing verification and dispatch exceptions preserve Packaging when evidence is incomplete', () => {
-  const log: Ticket = { id: 'LOG-a-bag-LOG-BAG', order_id: 'a', scope: 'ORDER', task_code: 'LOG-BAG', status: 'Pending' }
+  const log: Ticket = { id: 'LOG-a-bag-LOG-BAG', order_id: 'a', scope: 'ORDER', task_code: 'LOG-BAG', status: 'Pending', item_id: null }
   const bag = { order_id: 'a', laundry_item_id: tag, bag_id: 'bag' }
   const image = { id: 'bag', order_id: 'a', image_path: 'path' }
   const inputs: Array<[Partial<Inventory>, Scan, string | null]> = [

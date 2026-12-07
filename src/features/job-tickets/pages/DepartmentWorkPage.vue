@@ -4,6 +4,7 @@ import type { ComponentPublicInstance } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import type { LocationQueryRaw } from 'vue-router'
 import GenericTabs from '@/shared/components/GenericTabs.vue'
+import ScrollRegion from '@/shared/components/ScrollRegion.vue'
 import ListContainer from '@/shared/components/ListContainer.vue'
 import QrScannerOverlay from '@/shared/components/QrScannerOverlay.vue'
 import SquareImageCard from '@/shared/components/SquareImageCard.vue'
@@ -22,22 +23,25 @@ import { useAuthStore } from '@/data/auth/auth.store'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import { useCustomerStore } from '@/data/customers/customer.store'
+import { useItemsStore } from '@/data/items/items.store'
 import { currentActor } from '@/shared/config/actor'
 import { usesDepartmentRouteSync } from '@shared/job-tickets/department-work'
 import { ApiError } from '@/shared/api/api-client'
 import { feedback, primeFeedbackAudio } from '@/shared/utils/scan-feedback'
 import { formatSheetDate, getSheetDateCalendar, todaySheetDate } from '@/shared/utils/sheet-date'
-import { AUTO_SUBMIT_IDLE_MS, advanceSummary, autoSubmitDecision, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, nextAdvanceBatch, packedDate, presentGunScan, readDay, readSavedScanQueue, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, scanGarmentCount, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, stepDayMonth, taskLabel, ticketSelectLabel, toggleTicketSelection } from '../department-work'
+import { AUTO_SUBMIT_IDLE_MS, advanceSummary, autoSubmitDecision, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, nextAdvanceBatch, packedDate, presentGunScan, readDay, readSavedScanQueue, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, scanGarmentCount, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, stepDayMonth, ticketSelectLabel, toggleTicketSelection } from '../department-work'
 import type { AdvanceStatus, Department, Grouper, OrderInfo, ScanQueueEntry, TicketStatus } from '../department-work'
 import { presentStartOrderResult, type ScanDisplay } from '../scan-result'
 import { useScanNotice } from '../composables/useScanNotice'
 import { useScannerGunInput } from '@/shared/composables/useScannerGunInput'
 import { failureMessage, failureNotice } from '../stock-take-pause'
+import { ALL_TYPES, buildTypeChips, filterByType, indexItems, readTypeFilter, ticketItemLabel } from '../ticket-item-type'
 
 const route = useRoute()
 const router = useRouter()
 const ticketStore = useJobTicketStore()
 const customerStore = useCustomerStore()
+const itemsStore = useItemsStore()
 const authStore = useAuthStore()
 const completeOrderId = ref<string | null>(null)
 const department = computed(() => readDepartment(route.params.department))
@@ -105,7 +109,12 @@ const orderInfo = computed(() => {
   }
   return info
 })
-const baseTickets = computed(() => sortDepartmentTickets(dayDate.value ? filterTicketsForDay(departmentTickets.value, activeFilter.value, dayDate.value) : filterTickets(departmentTickets.value, activeFilter.value, department.value?.code), orderInfo.value))
+const statusTickets = computed(() => sortDepartmentTickets(dayDate.value ? filterTicketsForDay(departmentTickets.value, activeFilter.value, dayDate.value) : filterTickets(departmentTickets.value, activeFilter.value, department.value?.code), orderInfo.value))
+const catalog = computed(() => indexItems(itemsStore.items))
+const typeChips = computed(() => buildTypeChips(statusTickets.value, catalog.value))
+const showTypeChips = computed(() => grouper.value === 'item' && !isLogistics.value && itemsStore.items.length > 0 && typeChips.value.length > 1)
+const activeType = computed(() => showTypeChips.value ? readTypeFilter(route.query.type, typeChips.value) : ALL_TYPES)
+const baseTickets = computed(() => filterByType(statusTickets.value, activeType.value, catalog.value))
 const scanOrder = computed(() => scannedTicketIds.value.filter(id => selectedTicketIds.value.has(id)))
 const visibleTickets = computed(() => sortScannedFirst(baseTickets.value, scanOrder.value))
 const visibleOrders = computed(() => sortOrdersByScan(groupDepartmentOrders(baseTickets.value, orderInfo.value), scanOrder.value))
@@ -117,6 +126,10 @@ function syncDay(forceReload: boolean): Promise<boolean> | undefined {
   const code = department.value?.code
   if (code && dayDate.value) return pageActive.value ? ticketStore.loadDay(code, dayDate.value, forceReload) : undefined
   ticketStore.clearDay()
+}
+
+function ensureItems(code: Department | undefined): void {
+  if (code && code !== 'Logistics' && !itemsStore.items.length && !itemsStore.loading) void itemsStore.load()
 }
 
 async function reload(forceReload = true): Promise<void> {
@@ -134,6 +147,7 @@ watch(() => department.value?.code, code => {
   dismissPageNotice()
   clearTapStates()
   if (code) void reload(false)
+  ensureItems(code)
 }, { immediate: true })
 
 watch(dayDate, () => { if (department.value) void syncDay(false) })
@@ -172,6 +186,13 @@ function openOrder(orderId: string): void {
     return
   }
   expandedOrderId.value = expandedOrderId.value === orderId ? null : orderId
+}
+
+function changeType(value: string): void {
+  const query: LocationQueryRaw = { ...route.query }
+  if (value === ALL_TYPES) delete query.type
+  else query.type = value
+  void router.replace({ query })
 }
 
 function changeGrouper(value: Grouper): void {
@@ -559,6 +580,7 @@ let firstActivation = true
 onActivated(() => {
   pageActive.value = true
   const code = department.value?.code
+  ensureItems(code)
   if (code && code !== loadedDepartment) void reload(false)
   else if (code) {
     ticketStore.activateDepartment(code)
@@ -600,6 +622,11 @@ onBeforeRouteLeave(to => {
         <DateTabs :year="dayCalendar.year" :month="dayCalendar.month - 1" :selected-date="dayDate" @date-select="changeDay" @prev-month="changeDay(stepDayMonth(dayDate, -1))" @next-month="changeDay(stepDayMonth(dayDate, 1))" />
       </div>
       <GenericTabs :tabs="tabs" :active-key="activeFilter" @select="changeFilter" />
+      <ScrollRegion v-if="showTypeChips" axis="x" sizing="auto" class="flex items-center gap-2 border-b border-outline-variant/20 bg-surface px-4 py-2" role="group" aria-label="Item type">
+        <button v-for="chip in typeChips" :key="chip.key" type="button" class="flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 font-label text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-lime" :class="chip.key === activeType ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant'" :aria-pressed="chip.key === activeType" @click="changeType(chip.key)">
+          {{ chip.label }}<span class="text-[10px] font-bold opacity-70">{{ chip.count }}</span>
+        </button>
+      </ScrollRegion>
     </template>
 
     <div v-if="department && ticketStore.truncated" role="alert" class="flex-none border-b border-warning bg-warning-container px-4 py-2 font-body text-sm text-on-warning-container">
@@ -637,7 +664,7 @@ onBeforeRouteLeave(to => {
           <SquareImageCard :image-url="ticket.photoEvidenceUrl">
             <template #badge><TicketStatusIcon :status="ticket.status" :state="tapStates.get(ticket.id)" /></template>
           </SquareImageCard>
-          <TicketTaskChip :task-code="taskLabel(ticket)" />
+          <TicketTaskChip :label="ticketItemLabel(ticket, catalog)" />
           <span v-if="selectedTicketIds.has(ticket.id)" class="material-symbols-outlined absolute bottom-2 right-2 rounded-full bg-lime p-1 text-primary" aria-hidden="true">check</span>
         </button>
       </TransitionGroup>
@@ -674,7 +701,7 @@ onBeforeRouteLeave(to => {
               <SquareImageCard :image-url="ticket.photoEvidenceUrl">
                 <template #badge><TicketStatusIcon :status="ticket.status" :state="tapStates.get(ticket.id)" /></template>
               </SquareImageCard>
-              <TicketTaskChip :task-code="taskLabel(ticket)" />
+              <TicketTaskChip :label="ticketItemLabel(ticket, catalog)" />
               <span v-if="selectedTicketIds.has(ticket.id)" class="material-symbols-outlined absolute bottom-2 right-2 rounded-full bg-lime p-1 text-primary" aria-hidden="true">check</span>
             </button>
           </TransitionGroup>

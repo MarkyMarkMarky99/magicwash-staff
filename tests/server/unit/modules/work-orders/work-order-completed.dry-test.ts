@@ -56,9 +56,9 @@ const repository = new RecordingRepository()
 repository.readRows = [orderRow()]
 const timestamp = '2026-10-08 12:34:56'
 const openRows = [
-  { id: 'pending-null', status: 'Pending' as const, deleted_at: null, started_at: null, scanned_by: 'old-worker', work_minutes: 12, department: 'Logistics' as const, scope: 'ORDER' as const },
-  { id: 'pending-empty', status: 'Pending' as const, deleted_at: '', started_at: '', work_minutes: 8, department: 'Packaging' as const, scope: 'ORDER' as const },
-  { id: 'in-progress', status: 'In Progress' as const, started_at: '2026-10-07 09:00:00', started_by: 'starter', work_minutes: 15, scanned_by: 'ironer', department: 'Ironing' as const, scope: 'ITEM' as const },
+  { id: 'pending-null', status: 'Pending' as const, deleted_at: null, started_at: null, scanned_by: 'old-worker', work_minutes: 12, department: 'Logistics' as const, scope: 'ORDER' as const, item_id: null },
+  { id: 'pending-empty', status: 'Pending' as const, deleted_at: '', started_at: '', work_minutes: 8, department: 'Packaging' as const, scope: 'ORDER' as const, item_id: null },
+  { id: 'in-progress', status: 'In Progress' as const, started_at: '2026-10-07 09:00:00', started_by: 'starter', work_minutes: 15, scanned_by: 'ironer', department: 'Ironing' as const, scope: 'ITEM' as const, item_id: null },
   { id: 'completed', status: 'Completed' as const },
   { id: 'cancelled', status: 'Cancelled' as const },
   { id: 'deleted', status: 'Pending' as const, deleted_at: '2026-10-07 09:00:00' },

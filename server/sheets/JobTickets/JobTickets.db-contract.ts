@@ -39,6 +39,7 @@ export const jobTicketsRowSchema = z
     deleted_by: z.string().nullable(),
     work_minutes: z.number().nullable(),
     started_by: z.string().nullable(),
+    item_id: z.string().nullable(),
   })
   .strict()
 

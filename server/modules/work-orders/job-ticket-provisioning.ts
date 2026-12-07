@@ -24,6 +24,7 @@ export interface JobTicketProvisioningOrder {
 
 export interface JobTicketProvisioningGarment {
   laundryItemId: string
+  itemId: string | null
   taggedBy: string | null
   serviceType: string | null
   specialInstructions: string | null
@@ -41,6 +42,7 @@ export interface ProvisionedJobTicketRow {
   id: string
   order_id: string
   laundry_item_id: string
+  item_id: string | null
   scope: 'ITEM'
   task_code: string
   department: JobTicketDepartment
@@ -179,6 +181,7 @@ export function buildJobTickets(
         id: taggingId,
         order_id: order.orderId,
         laundry_item_id: garment.laundryItemId,
+        item_id: garment.itemId,
         scope: 'ITEM',
         task_code: taggingStep.taskCode,
         department: taggingStep.department,
@@ -218,6 +221,7 @@ export function buildJobTickets(
         id,
         order_id: order.orderId,
         laundry_item_id: garment.laundryItemId,
+        item_id: garment.itemId,
         scope: 'ITEM',
         task_code: step.taskCode,
         department: step.department,

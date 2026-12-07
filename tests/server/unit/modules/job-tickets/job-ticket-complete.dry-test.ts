@@ -9,7 +9,7 @@ import { WriteRejectedError } from '../../../../../server/shared/repositories/sh
 type Row = Partial<z.infer<typeof jobTicketsRowSchema>>
 const timestamp = '2026-10-09 12:34:56'
 const row = (id: string, values: Row = {}): Row => ({ id, order_id: '123', scope: 'ITEM',
-  department: 'Packaging', step_no: 3, status: 'Pending', laundry_item_id: id, work_minutes: 5, ...values })
+  department: 'Packaging', step_no: 3, status: 'Pending', laundry_item_id: id, item_id: null, work_minutes: 5, ...values })
 function setup(rows: Row[], failure?: Error) {
   const reads: unknown[] = []
   const updates: ReadonlyArray<SheetRowUpdate<z.infer<typeof jobTicketsRowSchema>>>[] = []

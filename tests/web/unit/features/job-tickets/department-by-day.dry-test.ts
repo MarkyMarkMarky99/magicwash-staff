@@ -5,6 +5,7 @@ import { parse } from '@vue/compiler-sfc'
 import { transpileModule, ScriptTarget } from 'typescript'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import * as departmentWork from '@/features/job-tickets/department-work'
+import * as ticketItemType from '@/features/job-tickets/ticket-item-type'
 import { useScanNotice } from '@/features/job-tickets/composables/useScanNotice'
 import { formatSheetDate, getSheetDateCalendar, todaySheetDate } from '@/shared/utils/sheet-date'
 
@@ -43,7 +44,7 @@ function harness(query: Record<string, string>, department = 'packaging') {
   const dependencies = {
     ...departmentWork, computed, nextTick, ref, watch, formatSheetDate, getSheetDateCalendar, todaySheetDate,
     useScannerGunInput: () => {}, useScanNotice,
-    useAuthStore: () => ({ isAdmin: false }), useCustomerStore: () => ({ customers: [] }),
+    useAuthStore: () => ({ isAdmin: false }), useItemsStore: () => ({ items: [], loading: false, load: async () => {} }), ...ticketItemType, useCustomerStore: () => ({ customers: [] }),
     useJobTicketStore: () => store,
     useRoute: () => route, useRouter: () => ({ push: async () => {}, replace: async (to: unknown) => { replaced.push(to) }, back: () => {} }),
     onActivated: () => {}, onDeactivated: () => {}, onBeforeUnmount: () => {}, onBeforeRouteLeave: () => {}, onBeforeRouteUpdate: () => {},

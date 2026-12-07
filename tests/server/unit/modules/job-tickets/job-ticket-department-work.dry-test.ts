@@ -7,8 +7,8 @@ import { deriveGVizColumns, GVizQueryBuilder } from '../../../../../server/share
 
 type JobTicketDbRow = z.infer<typeof jobTicketsRowSchema>
 const today = '2026-10-17'
-const pending: Partial<JobTicketDbRow> = { id: 'pending', order_id: 'open', status: 'Pending', deleted_at: null }
-const older: Partial<JobTicketDbRow> = { id: 'older', order_id: 'open', status: 'Completed', completed_at: '2026-10-16 10:00:00', deleted_at: '' }
+const pending: Partial<JobTicketDbRow> = { id: 'pending', order_id: 'open', status: 'Pending', deleted_at: null, item_id: null }
+const older: Partial<JobTicketDbRow> = { id: 'older', order_id: 'open', status: 'Completed', completed_at: '2026-10-16 10:00:00', deleted_at: '', item_id: null }
 assert.deepEqual(selectDepartmentWork([older, pending], today), [older, pending])
 assert.deepEqual(selectDepartmentWork([older], today), [])
 assert.deepEqual(selectDepartmentWork([{ ...pending, status: 'In Progress' }, older], today), [{ ...pending, status: 'In Progress' }, older])
@@ -37,7 +37,7 @@ assert.equal(selectDepartmentWork(regression, today).length, 74)
 
 let reads = 0
 let builders = 0
-const source = { ...pending, department: 'Washing' as const, laundry_item_id: '09305753', work_minutes: 4, unexpected: 'hidden' }
+const source = { ...pending, department: 'Washing' as const, laundry_item_id: '09305753', item_id: 'catalog-item-1', work_minutes: 4, unexpected: 'hidden' }
 const columns = deriveGVizColumns(jobTicketsRowSchema)
 const service = new JobTicketDepartmentWorkService({
   repository: () => ({
@@ -61,6 +61,8 @@ assert.deepEqual(response.map(row => row.id), ['pending', 'older'])
 assert.deepEqual(Object.keys(response[0]), Object.keys(jobTicketResponseSchema.shape))
 assert.equal(response[0].orderId, 'open')
 assert.equal(response[0].laundryItemId, '09305753')
+assert.equal(response[0].itemId, 'catalog-item-1')
+assert.equal(response[1].itemId, null)
 assert.equal(response[0].workMinutes, 4)
 assert.ok(!('unexpected' in response[0]))
 await assert.rejects(service.list({ department: 'washing' }), { status: 422 })

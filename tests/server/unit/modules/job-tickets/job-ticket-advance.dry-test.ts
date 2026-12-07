@@ -7,7 +7,7 @@ import { WriteRejectedError, WriteTransportError } from '../../../../../server/s
 
 type Row = Partial<z.infer<typeof jobTicketsRowSchema>>
 const row = (values: Row = {}): Row => ({
-  id: 'one', order_id: '1', laundry_item_id: 'tag-1', department: 'Logistics',
+  id: 'one', order_id: '1', laundry_item_id: 'tag-1', item_id: null, department: 'Logistics',
   step_no: 2, status: 'Pending', started_at: null, completed_at: null, deleted_at: null, work_minutes: 12, ...values,
 })
 function setup(rows: Row[], error?: Error, scoreError?: Error) {

@@ -61,6 +61,7 @@ export const jobTicketResponseSchema = z.object({
   deletedAt: z.string().nullable(),
   deletedBy: z.string().nullable(),
   workMinutes: z.number().nullable(),
+  itemId: z.string().nullable(),
 })
 
 export const jobTicketStartOrderRequestSchema = z.object({

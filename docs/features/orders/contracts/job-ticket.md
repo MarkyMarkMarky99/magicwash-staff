@@ -32,10 +32,15 @@ The response carries no task display name; clients show `taskCode` itself.
 
 `started_by` (`startedBy`) records who started the ticket. It is written once together with a
 missing `started_at`, including direct completion, and never replaces an existing starter. It is
-null on tickets started before this column existed. The column is last, after `work_minutes`.
+null on tickets started before this column existed. The column follows `work_minutes`.
 `scanned_by` (`scannedBy`) records who completed the ticket and is written only in a patch setting
 status to Completed. Rows written before 2026-10-23 may instead hold whoever last moved the ticket.
 Starting work leaves `scanned_by` unchanged; `updated_by` keeps its existing behavior.
+
+`item_id` (`itemId`) references `Items.id` in the catalog. When creating a Tagging or route-step
+ticket, approval copies the trimmed `OrderItemForms.item_id` from the garment's linked order item.
+ORDER tickets and garments with a missing link or blank catalog item ID have a null value.
+The column is last, after `started_by`.
 
 New ticket ids are deterministic: `XXX-<orderId>-<laundryItemId>-<taskCode>`. Department prefixes are
 `TAG`, `WSH`, `DRC`, `IRN`, `PCK`, and `LOG` for Tagging, Washing, DryCleaning, Ironing, Packaging, and

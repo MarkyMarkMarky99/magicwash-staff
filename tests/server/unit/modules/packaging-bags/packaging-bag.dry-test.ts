@@ -28,7 +28,7 @@ function setup(failAt?: string, afterCommit = false, printerThrows = false) {
   const items: Partial<z.infer<typeof bagItemsRowSchema>>[] = []
   const scores: Partial<z.infer<typeof workTransactionsRowSchema>>[] = []
   const tickets: Ticket[] = ['tag-1', 'tag-2', 'tag-3'].map(tag => ({
-    id: `PCK-${tag}`, order_id: 'order-1', laundry_item_id: tag, scope: 'ITEM', department: 'Packaging',
+    id: `PCK-${tag}`, order_id: 'order-1', laundry_item_id: tag, item_id: null, scope: 'ITEM', department: 'Packaging',
     customer_id: 'customer-1', order_name: 'Order one', due_date: '2026-10-10', notes: 'Care', step_no: 3, status: 'Pending', work_minutes: 5, deleted_at: null,
   }))
   const reads = { JobTickets: 0, BagItems: 0, OrderImages: 0, OrderForm: 0, WorkTransactions: 0, Customers: 0 }
@@ -234,6 +234,7 @@ try {
     assert.equal(ticket.scanned_by, 'staff-1')
   }
   const weightTickets = lean.tickets.filter(ticket => ticket.task_code === 'PCK-WEIGHT-KG')
+  assert.deepEqual(lean.tickets.filter(ticket => ticket.scope === 'ORDER').map(ticket => ticket.item_id), [null, null, null, null])
   assert.deepEqual(weightTickets.map(ticket => [ticket.id, ticket.status, ticket.scope, ticket.step_no, ticket.department, ticket.scanned_by, ticket.work_minutes, ticket.photo_evidence_url]), [
     ['PCK-order-1-aabbccdd-PCK-WEIGHT-KG', 'Completed', 'ORDER', 0, 'Packaging', 'staff-1', 5, 'https://storage.example/a.jpg'],
     ['PCK-order-1-deadbeef-PCK-WEIGHT-KG', 'Completed', 'ORDER', 0, 'Packaging', 'staff-1', 2.4, 'https://storage.example/b.jpg'],

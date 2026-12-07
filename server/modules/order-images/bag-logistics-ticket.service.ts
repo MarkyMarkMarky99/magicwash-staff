@@ -36,6 +36,7 @@ export function buildBagLogisticsTicket(
     id: `LOG-${image.orderId}-${image.orderImageId}-LOG-BAG`,
     order_id: image.orderId,
     laundry_item_id: '',
+    item_id: null,
     scope: 'ORDER',
     task_code: 'LOG-BAG',
     department: 'Logistics',

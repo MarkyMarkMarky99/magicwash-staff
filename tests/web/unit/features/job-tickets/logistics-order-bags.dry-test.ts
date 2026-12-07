@@ -191,6 +191,7 @@ const departmentSource = readFileSync(new URL('../../../../../src/features/job-t
 const departmentScript = parse(departmentSource).descriptor.scriptSetup!.content.replace(/^import .*$/gm, '')
 const departmentCode = transpileModule(departmentScript, { compilerOptions: { target: ScriptTarget.ES2022 } }).outputText
 const departmentWork = await import('@/features/job-tickets/department-work')
+const ticketItemType = await import('@/features/job-tickets/ticket-item-type')
 const departmentRoute = reactive({ params: { department: 'logistics' }, query: { status: 'PENDING', group: 'item', scan: '1' } })
 const destinations: any[] = []
 const ticketStore = { tickets: local.page.tickets.value, loading: false, error: null, loadDepartment: async () => {}, activateDepartment: () => {}, releaseDepartment: () => {}, clearDay: () => {}, loadDay: async () => true }
@@ -198,7 +199,7 @@ const departmentDependencies = { ...departmentWork, computed, ref, watch,
   useScannerGunInput: () => {}, useScanNotice,
   useAuthStore: () => ({ isAdmin: false }),
   useRoute: () => departmentRoute, useRouter: () => ({ push: async (to: any) => { destinations.push(to) } }),
-  useJobTicketStore: () => ticketStore, useCustomerStore: () => ({ customers: [] }),
+  useJobTicketStore: () => ticketStore, useCustomerStore: () => ({ customers: [] }), ...ticketItemType, useItemsStore: () => ({ items: [], loading: false, load: async () => {} }),
   onActivated: () => {}, onDeactivated: () => {}, onBeforeRouteLeave: () => {}, onBeforeRouteUpdate: () => {}, onBeforeUnmount: () => {},
   localStorage: { getItem: () => null, removeItem: () => {}, setItem: () => {} },
 }

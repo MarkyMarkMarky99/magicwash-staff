@@ -29,4 +29,5 @@ export const jobTicketFieldMap = {
   deleted_by: 'deletedBy',
   work_minutes: 'workMinutes',
   started_by: 'startedBy',
+  item_id: 'itemId',
 } as const satisfies Record<keyof JobTicketDbRow & string, string>

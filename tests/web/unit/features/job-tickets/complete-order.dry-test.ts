@@ -9,6 +9,7 @@ import { ApiError } from '@/shared/api/api-client'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import * as departmentWork from '@/features/job-tickets/department-work'
+import * as ticketItemType from '@/features/job-tickets/ticket-item-type'
 import { useScanNotice } from '@/features/job-tickets/composables/useScanNotice'
 
 const source = readFileSync(new URL('../../../../../src/features/job-tickets/pages/DepartmentWorkPage.vue', import.meta.url), 'utf8')
@@ -53,7 +54,7 @@ function harness(savedQueue?: unknown) {
   const dependencies = {
     ...departmentWork, usesDepartmentRouteSync, ApiError, computed, nextTick, ref, watch,
     useScannerGunInput: (onScan: (value: string) => void) => { scanGun = onScan }, useScanNotice,
-    useAuthStore: () => auth, useCustomerStore: () => ({ customers: [] }),
+    useAuthStore: () => auth, useItemsStore: () => ({ items: [], loading: false, load: async () => {} }), ...ticketItemType, useCustomerStore: () => ({ customers: [] }),
     useJobTicketStore: () => ({
       get tickets() { return tickets.value },
       loadDepartment: async (...args: unknown[]) => { refreshes.push(args); return true },

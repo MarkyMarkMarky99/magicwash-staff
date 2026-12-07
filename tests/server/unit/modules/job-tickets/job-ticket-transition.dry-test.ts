@@ -7,7 +7,7 @@ import { JobTicketTransitionService, type WorkTransactionAppender } from '../../
 type Row = Partial<z.infer<typeof jobTicketsRowSchema>>
 const timestamp = '2026-10-09 12:34:56'
 const row = (id: string, values: Row = {}): Row => ({ id, order_id: '123', laundry_item_id: id,
-  department: 'Packaging', step_no: 3, status: 'Pending', work_minutes: 5, ...values })
+  department: 'Packaging', step_no: 3, status: 'Pending', item_id: null, work_minutes: 5, ...values })
 function setup(rows: Row[]) {
   const rawReads: string[] = []
   const reads: unknown[] = []
