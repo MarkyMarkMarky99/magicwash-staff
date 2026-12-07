@@ -21,6 +21,7 @@ const props = defineProps<{
   pending: PendingTeamAgentMessage[]
   imageStates: Record<string, TeamAgentImageState>
   busy: boolean
+  progress?: { activity: string | null; text: string } | null
   loading: boolean
   hasOlder: boolean
   olderLoading: boolean
@@ -110,7 +111,7 @@ watch(() => props.olderLoading, async (loadingOlder) => {
   heightBeforeOlder = null
 }, { flush: 'post' })
 
-watch(() => [props.events.length, props.pending.length, props.busy, props.loading], async () => {
+watch(() => [props.events.length, props.pending.length, props.busy, props.loading, props.progress?.text.length ?? 0, props.progress?.activity ?? ''], async () => {
   const prepending = heightBeforeOlder !== null
   await nextTick()
   const el = region.value?.el
@@ -181,11 +182,19 @@ watch(() => [props.events.length, props.pending.length, props.busy, props.loadin
         </div>
       </div>
 
-      <div v-if="busy" class="flex items-center gap-2 px-1 font-body text-xs font-semibold text-on-surface-variant" role="status">
-        <span class="inline-flex gap-1" aria-hidden="true">
-          <i v-for="n in 3" :key="n" class="h-[6px] w-[6px] animate-bounce rounded-full bg-on-surface-variant motion-reduce:animate-none" :style="{ animationDelay: `${(n - 1) * 0.18}s` }" />
-        </span>
-        Working…
+      <div v-if="busy" class="flex min-w-0 flex-col gap-1.5" role="status">
+        <div v-if="progress?.text && agent" class="flex items-end gap-2">
+          <span class="self-start"><AgentAvatar :agent-id="agent.id" :size="32" /></span>
+          <div class="flex min-w-0 max-w-[calc(100%-44px)] flex-col">
+            <p class="whitespace-pre-wrap break-words rounded-[6px_18px_18px_18px] bg-white px-3.5 py-2 font-body text-sm leading-relaxed shadow-[0_1px_0_color-mix(in_srgb,var(--color-on-surface)_6%,transparent)] [overflow-wrap:anywhere]">{{ progress.text }}</p>
+          </div>
+        </div>
+        <div class="flex min-w-0 items-center gap-2 px-1 font-body text-xs font-semibold text-on-surface-variant">
+          <span class="inline-flex flex-none gap-1" aria-hidden="true">
+            <i v-for="n in 3" :key="n" class="h-[6px] w-[6px] animate-bounce rounded-full bg-on-surface-variant motion-reduce:animate-none" :style="{ animationDelay: `${(n - 1) * 0.18}s` }" />
+          </span>
+          <span class="min-w-0 truncate">{{ progress?.activity || 'Working…' }}</span>
+        </div>
       </div>
     </template>
   </ScrollRegion>
