@@ -411,7 +411,7 @@ the fields listed for that operation. The server adds the audit actor.
 | --- | --- |
 | GET `staff/directory`, `customers/:id`, `appointments/:id` | Either owner role |
 | GET `customers` | Either role, with `keyword`, `page`, `perPage` |
-| GET `appointments` | Either role, with `appointmentDate`, `page`, `perPage` |
+| GET `appointments` | Either role, with `appointmentDate`, `customerId`, `page`, `perPage` |
 | GET `work-orders` | Either role, with `customerId`, `page`, `perPage`, `sortOrder` |
 | GET `job-tickets` | Either role, with `orderId` or `laundryItemId`, plus `page`, `perPage`, `sortBy`, `sortOrder` |
 | GET `job-tickets/department-work` | Either role, with `department` |

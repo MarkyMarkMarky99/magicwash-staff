@@ -40,7 +40,7 @@ const pagination = ['page', 'perPage']
 const collectionQueries: ReadonlyMap<string, readonly string[]> = new Map([
   ['attendance', ['week']],
   ['customers', [...pagination, 'keyword']],
-  ['appointments', [...pagination, 'appointmentDate']],
+  ['appointments', [...pagination, 'appointmentDate', 'customerId']],
   ['work-orders', [...pagination, 'customerId', 'sortOrder']],
   ['job-tickets', [...pagination, 'orderId', 'laundryItemId', 'sortBy', 'sortOrder']],
 ])
