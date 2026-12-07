@@ -5,7 +5,7 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/job-ticket-item-type`** — backend item_id committed; deploy held until staff stop scanning; see `.user/memory/feat-job-ticket-item-type.md`.
-- **`feat/job-ticket-type-filter`** — UI-only branch off item-type: catalog name on cards + itemType filter chips, in progress; see `.user/memory/feat-job-ticket-item-type.md`.
+- **`feat/job-ticket-type-filter`** — UI committed (catalog name on cards, itemType chips in By item only); not browser-tested; merge into item-type before deploy; see `.user/memory/feat-job-ticket-item-type.md`.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
 
 ## Pending work

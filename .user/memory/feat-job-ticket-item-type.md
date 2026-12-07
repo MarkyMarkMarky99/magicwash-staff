@@ -11,5 +11,5 @@ Goal: department job-ticket pages show garment type (catalog name) instead of th
 ## Next
 - Owner OK to deploy (held 2026-12-07: staff were scanning). Then: commit, merge to main, deploy.
 - Right after deploy: Sonnet adds header `item_id` as column Z of JobTickets via Sheets API; writes fail until then. curl prod `/api/job-tickets`.
-- Frontend on `feat/job-ticket-type-filter` (Sonnet, in progress; merge back before deploy): card shows `displayNameTh`; filter chips by catalog `itemType` (All + types present with counts + Unknown), works in By item and By order, `?type=` in route; no separate By type grouper (owner 2026-12-07).
+- Frontend on `feat/job-ticket-type-filter` committed: card shows `displayNameTh`; itemType chips (`?type=`) only in By item, By order and Start/Complete untouched (owner 2026-12-07). Not browser-tested; merge into item-type before deploy.
 - Open: backfill item_id on existing tickets? Not asked yet.
