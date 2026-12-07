@@ -107,7 +107,7 @@ try {
     onBehalfOf: { staffId: 'Owner1', role: 'admin', departments: ['Washing', 'Ironing'] } }
   for (const [path, query] of [
     ['/api/staff/directory', {}], ['/api/customers', { keyword: 'name', page: '1', perPage: '10' }],
-    ['/api/customers/C1', {}], ['/api/appointments', { appointmentDate: '2026-11-25', page: '1', perPage: '1000' }],
+    ['/api/customers/C1', {}], ['/api/appointments', { appointmentDate: '2026-11-25', page: '1', perPage: '1000' }], ['/api/appointments', { customerId: 'C1', perPage: '1000' }],
     ['/api/appointments/A1', {}], ['/api/work-orders', { customerId: 'C1', page: '1', perPage: '500', sortOrder: 'desc' }],
     ['/api/job-tickets', { orderId: 'O1', page: '1', perPage: '500', sortBy: 'stepNo', sortOrder: 'asc' }],
     ['/api/job-tickets', { laundryItemId: 'T1' }], ['/api/job-tickets/department-work', { department: 'Washing' }],
