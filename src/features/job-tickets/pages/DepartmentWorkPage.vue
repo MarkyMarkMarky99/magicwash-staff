@@ -659,13 +659,13 @@ onBeforeRouteLeave(to => {
         </div>
       </template>
 
-      <TransitionGroup v-if="grouper === 'item'" ref="itemList" tag="div" name="scan-move" class="grid grid-cols-2 gap-2 p-4 sm:grid-cols-3">
-        <button v-for="ticket in visibleTickets" :key="ticket.id" type="button" class="relative min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-lime" :class="selectedTicketIds.has(ticket.id) ? 'ring-4 ring-lime' : ''" :aria-pressed="selectedTicketIds.has(ticket.id)" :aria-label="ticketSelectLabel(ticket)" @click="toggleTicket(ticket)">
-          <SquareImageCard :image-url="ticket.photoEvidenceUrl">
+      <TransitionGroup v-if="grouper === 'item'" ref="itemList" tag="div" name="scan-move" class="grid grid-cols-3 gap-[2px]">
+        <button v-for="ticket in visibleTickets" :key="ticket.id" type="button" class="relative min-w-0 rounded-[3px] focus-visible:outline-2 focus-visible:outline-lime" :aria-pressed="selectedTicketIds.has(ticket.id)" :aria-label="ticketSelectLabel(ticket)" @click="toggleTicket(ticket)">
+          <SquareImageCard :image-url="ticket.photoEvidenceUrl" tile>
             <template #badge><TicketStatusIcon :status="ticket.status" :state="tapStates.get(ticket.id)" /></template>
           </SquareImageCard>
           <TicketTaskChip :label="ticketItemLabel(ticket, catalog)" />
-          <span v-if="selectedTicketIds.has(ticket.id)" class="material-symbols-outlined absolute bottom-2 right-2 rounded-full bg-lime p-1 text-primary" aria-hidden="true">check</span>
+          <span v-if="selectedTicketIds.has(ticket.id)" class="pointer-events-none absolute inset-0 rounded-[3px] ring-4 ring-inset ring-lime" aria-hidden="true" /><span v-if="selectedTicketIds.has(ticket.id)" class="material-symbols-outlined absolute right-1 top-1 rounded-full bg-lime p-1 text-[18px] text-primary" aria-hidden="true">check</span>
         </button>
       </TransitionGroup>
 
@@ -696,13 +696,13 @@ onBeforeRouteLeave(to => {
           </button>
           <button v-if="showStartOrder" type="button" class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/25 text-on-surface focus-visible:outline-2 focus-visible:outline-lime disabled:opacity-40" :aria-label="syncingOrderIds.has(order.orderId) ? 'Syncing' : 'Start all pending'" :disabled="syncingOrderIds.has(order.orderId) || inFlightOrderIds.has(order.orderId) || statusCount(allOrders.get(order.orderId)?.tickets ?? [], 'Pending') === 0" @click="startOrder(order.orderId)"><span v-if="syncingOrderIds.has(order.orderId)" class="material-symbols-outlined animate-spin text-[22px]" aria-hidden="true">sync</span><svg v-else viewBox="0 0 24 24" class="h-6 w-6" aria-hidden="true"><path d="M8.5 6v12l9.5-6z" fill="currentColor" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" /></svg></button>
           <button v-if="showCompleteOrder" type="button" class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/25 text-on-surface focus-visible:outline-2 focus-visible:outline-lime disabled:opacity-40" :aria-label="syncingOrderIds.has(order.orderId) ? 'Syncing' : 'Complete all open jobs'" :disabled="syncingOrderIds.has(order.orderId) || sending" @click.stop="completeOrderId = order.orderId"><span class="material-symbols-outlined text-[22px]" :class="syncingOrderIds.has(order.orderId) ? 'animate-spin' : ''" aria-hidden="true">{{ syncingOrderIds.has(order.orderId) ? 'sync' : 'check' }}</span></button>
-          <TransitionGroup v-if="!isLogistics && expandedOrderId === order.orderId" tag="div" name="scan-move" class="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-3">
-            <button v-for="ticket in order.tickets" :key="ticket.id" type="button" class="relative min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-lime" :class="selectedTicketIds.has(ticket.id) ? 'ring-4 ring-lime' : ''" :aria-pressed="selectedTicketIds.has(ticket.id)" :aria-label="ticketSelectLabel(ticket)" @click="toggleTicket(ticket)">
-              <SquareImageCard :image-url="ticket.photoEvidenceUrl">
+          <TransitionGroup v-if="!isLogistics && expandedOrderId === order.orderId" tag="div" name="scan-move" class="grid grid-cols-3 gap-[2px] pb-4">
+            <button v-for="ticket in order.tickets" :key="ticket.id" type="button" class="relative min-w-0 rounded-[3px] focus-visible:outline-2 focus-visible:outline-lime" :aria-pressed="selectedTicketIds.has(ticket.id)" :aria-label="ticketSelectLabel(ticket)" @click="toggleTicket(ticket)">
+              <SquareImageCard :image-url="ticket.photoEvidenceUrl" tile>
                 <template #badge><TicketStatusIcon :status="ticket.status" :state="tapStates.get(ticket.id)" /></template>
               </SquareImageCard>
               <TicketTaskChip :label="ticketItemLabel(ticket, catalog)" />
-              <span v-if="selectedTicketIds.has(ticket.id)" class="material-symbols-outlined absolute bottom-2 right-2 rounded-full bg-lime p-1 text-primary" aria-hidden="true">check</span>
+              <span v-if="selectedTicketIds.has(ticket.id)" class="pointer-events-none absolute inset-0 rounded-[3px] ring-4 ring-inset ring-lime" aria-hidden="true" /><span v-if="selectedTicketIds.has(ticket.id)" class="material-symbols-outlined absolute right-1 top-1 rounded-full bg-lime p-1 text-[18px] text-primary" aria-hidden="true">check</span>
             </button>
           </TransitionGroup>
         </div>
