@@ -4,5 +4,5 @@
 - Web dry tests: only main-baseline failures remain.
 - Open: owner decides Tuesday delivery rule (AI-only rule removed, none for anyone now).
 - Open: Chats/AI gateway accept only Firebase tokens, so they fail under QR sign-in.
-- Cutover needs: roles+departments set (step 2), keys issued for AI rows, `STAFF_SESSION_SECRET` in Vercel, MagicwashAI env keys.
+- Cutover needs: roles+departments set (step 2), keys issued for AI rows, MagicwashAI env keys.
 - Not browser-tested per role; not deployed.
