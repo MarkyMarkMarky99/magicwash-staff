@@ -57,7 +57,6 @@
   - Transfer phase 2 not built: server must write paired −N/+N rows and define partial-failure handling; Transfer Save is disabled.
   - Review raw service-code labels, browser-check the service picker, and decide deletion of the unverified live `CustomerPackageView` sheet.
   - Customer-package pager deferred; `okPaged` carries no total, invoices use `paginatedBody`.
-- 10 dry-test files failed regardless of wash-queue (2026-10-10): invoice workflows x2, order-item contract, data-boundaries, customer-package service, customer-scoped reloads, appointment store, customer history race, order store, form-route integrations.
 - **Customer detail and visual system**
   - Open browser/phone checks and decisions: see `.user/memory/customer-detail-visual-checks.md`.
   - Undecided: Book Delivery and package usage in the order sheet.
