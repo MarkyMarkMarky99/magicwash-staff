@@ -3,7 +3,7 @@
 - Pairs with MagicwashAI `feat/staff-keys` (per-account `x-api-key`, `SECRETARY_STAFF_KEYS`).
 - Web dry tests: only main-baseline failures remain.
 - Owner 2026-12-08: no Tuesday delivery rule for anyone (AI-only rule removed).
-- Open: Chats/AI gateway accept only Firebase tokens, so they fail under QR sign-in.
+- AI gateway gets the staff session token; MagicwashAI `feat/staff-keys` verifies it via prod `/api/auth/me` (works only after web deploy).
 - Step 2 done 2026-12-08 (admin/staff + departments); after deploy set MG (32c97f5f) to `intake`, Mehm (b04e08ea) to `delivery`.
 - Cutover needs: keys issued for AI rows, MagicwashAI env keys.
 - Not deployed.

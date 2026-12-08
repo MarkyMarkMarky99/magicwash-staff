@@ -1,4 +1,5 @@
 import { authReady } from '@/shared/api/firebase-auth'
+import { getStoredStaffSession } from '@/shared/api/staff-session'
 import { auth } from '@/firebase'
 
 export function aiGatewayBaseUrl(): string | null {
@@ -7,5 +8,6 @@ export function aiGatewayBaseUrl(): string | null {
 
 export async function aiGatewayToken(): Promise<string | null> {
   await authReady()
-  return auth.currentUser?.getIdToken() ?? null
+  if (auth.currentUser) return auth.currentUser.getIdToken()
+  return getStoredStaffSession()?.token ?? null
 }
