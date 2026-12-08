@@ -1,6 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '@/data/auth/auth.store'
 import { STAFF_REGISTER_ROUTE_NAME } from '@/shared/navigation/form-routes'
+import { routeAccess } from '@/shared/navigation/route-permission'
+import { useCan } from '@/data/auth/use-can'
 import { washQueueRoutes } from '@/features/wash-queue/routes'
 import { appointmentRoutes } from '@/features/appointments/routes'
 import { invoiceRoutes } from '@/features/invoices/routes'
@@ -87,8 +89,10 @@ router.beforeEach(async (to) => {
   if (to.name === 'login' || to.name === STAFF_REGISTER_ROUTE_NAME) return true
   const authStore = useAuthStore()
   await authStore.ready()
-  if (authStore.status === 'signedIn') return true
-  return { name: 'login', query: { redirect: to.fullPath } }
+  if (authStore.status !== 'signedIn') return { name: 'login', query: { redirect: to.fullPath } }
+  // Direct links face the same table as the menu; a denied page sends the role to one it can use.
+  const access = routeAccess(useCan(), to, (location) => router.resolve(location), authStore.staff)
+  return access === true ? true : { ...access, replace: true }
 })
 
 export default router

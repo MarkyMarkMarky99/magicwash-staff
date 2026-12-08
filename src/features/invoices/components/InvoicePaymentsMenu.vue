@@ -4,6 +4,7 @@ import DropdownPillTrigger from '@/shared/components/DropdownPillTrigger.vue'
 import BaseBadge from '@/shared/components/BaseBadge.vue'
 import { formatSheetDateTime } from '@/shared/utils/sheet-date'
 import type { InvoiceDetailDto } from '@/data/invoices/invoice-detail.service'
+import { useCan } from '@/data/auth/use-can'
 
 import type { BadgeTone } from '@/shared/components/BaseBadge.vue'
 
@@ -11,6 +12,8 @@ const props = defineProps<{
   payments: InvoiceDetailDto['payments']
   suspended?: boolean
 }>()
+
+const can = useCan()
 
 const emit = defineEmits<{
   proof: [url: string]
@@ -120,7 +123,7 @@ function statusLabel(status: InvoiceDetailDto['payments'][number]['status']) {
         </div>
 
         <button
-          v-if="payment.status === 'PENDING' && payment.paymentId"
+          v-if="payment.status === 'PENDING' && payment.paymentId && can('PATCH', `/payments/${payment.paymentId}`)"
           type="button"
           class="mx-3 mb-2 flex w-[calc(100%-1.5rem)] items-center justify-center gap-1.5 rounded-lg bg-warning-container py-1.5 font-label text-[11px] font-bold text-on-warning-container transition-colors hover:bg-warning-container/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-lime/60"
           @click="emit('review', payment.paymentId)"

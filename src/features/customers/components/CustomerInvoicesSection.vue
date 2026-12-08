@@ -10,17 +10,22 @@ import { invoiceStatusPresentation } from '../utils/customer-invoice-status-pres
 import { useCustomerInvoicesStore } from '@/data/invoices/customer-invoices.store'
 import { useCustomerOrderHistoryStore } from '../stores/customer-order-history.store'
 import { invoiceCreateRoute } from '@/shared/navigation/form-routes'
+import { useCan } from '@/data/auth/use-can'
 
 const props = defineProps<{ customerId: string }>()
 const router = useRouter()
+const can = useCan()
 const { invoices, loading, error } = storeToRefs(useCustomerInvoicesStore())
 const { orders } = storeToRefs(useCustomerOrderHistoryStore())
 const invoiceOrders = computed(() => orders.value.filter((order) =>
   order.customerId === props.customerId && Boolean(order.orderId?.trim()),
 ))
-const createItems = computed(() => invoiceOrders.value.length
-  ? invoiceOrders.value.map((order) => ({ key: order.orderId, label: order.orderId }))
-  : [{ key: 'none', label: 'No orders to invoice', disabled: true }])
+const createItems = computed(() => {
+  if (!can('POST', '/invoices')) return []
+  return invoiceOrders.value.length
+    ? invoiceOrders.value.map((order) => ({ key: order.orderId, label: order.orderId }))
+    : [{ key: 'none', label: 'No orders to invoice', disabled: true }]
+})
 
 function createInvoice(orderId: string) {
   if (!invoiceOrders.value.some((order) => order.orderId === orderId)) return

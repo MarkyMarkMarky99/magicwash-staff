@@ -10,7 +10,7 @@ computes everything in `src/features/staff/utils/staff-performance.ts`. Until th
 the results area shows a loading line or the error with Retry, never empty results. Minutes and job counts
 include correction rows: a VOID lowers both, an ADJUSTMENT changes minutes only. The name and
 details come from the prefetched staff list. Daily and weekly rankings exclude assistants using
-the credited StaffId. A secretary's reversal of a human award still counts against the original recipient.
+the credited StaffId.
 
 The member's departments show as small chips under the subtitle (same English labels as the task rows; nothing renders when there are none).
 
@@ -28,6 +28,11 @@ page only reads 14 days), then one of two views:
   selected), then "By task" (minutes by department, with jobs) or "No completed jobs this day."
 - **Week**: the 7-day total against the previous 7 days, minutes per day as bars (today in lime), and
   "All staff" ranking every member's 7-day total with this profile highlighted.
+
+## Secretary chat
+
+Admins can choose **Open assistant** from the Staff actions menu to view the employee's Secretary
+chat. See [Admin view of a staff member's Secretary](../agents/agent-chat.md#admin-view-of-a-staff-members-secretary).
 
 ## Open assignments
 
@@ -47,59 +52,9 @@ shows as itself. Department labels are English; tickets whose id prefix is unkno
 ## Preferred language
 
 Admins see a "Preferred language" card (`StaffPreferredLanguageSection.vue`) on the profile of every
-active admin or staff member, whether or not they have a secretary. It is a Thai / Burmese / English
+active admin or staff member. It is a Thai / Burmese / English
 choice (`FormOptionGrid`, compact) read and saved through `usePreferencesStore` (MagicwashAI
 `/preferences`; see [Direct chat](../agents/direct-chat.md#preferred-language-and-unread)). The language
-drives the translation each person reads in direct chats and the secretary's reply language. It reloads
+drives the translation each person reads in direct chats. It reloads
 on every visit; a failed read shows "Could not load the preferred language" with Retry, a failed save
 "Could not save the language".
-
-## Secretary section
-
-Admins see a "Secretary" card (`StaffSecretarySection.vue`) on the profile of an active admin or staff
-member. It has a "Personal secretary" switch (enables or disables the `AI-<StaffId>` row) and, while
-the secretary is active, a read-only Codex connected status. When MagicwashAI cannot be reached it shows
-"Secretary service unavailable" in place of the status; the switch still works. It has no language
-control. See [registration](registration.md#secretary-administration) for permissions, row lifecycle and
-errors.
-
-## Secretary data integration
-
-Use `useStaffStore()` from `src/data/staff/staff.store.ts`:
-
-- `readSecretary(staffId: string): Promise<StaffSecretary>`
-- `enableSecretary(staffId: string): Promise<StaffSecretary>`
-- `disableSecretary(staffId: string): Promise<StaffSecretary>`
-- `hasActiveSecretary(staffId: string | null | undefined): boolean`
-
-`StaffSecretary` is `{ staffId: string, assistantId: string, exists: boolean, active: boolean }`.
-Actions reject on errors and update directory eligibility on success. Use their returned state for
-profile state; await a write before allowing another write to the same owner. Late reads/actions
-cannot overwrite a newer action or repopulate a reset store.
-The underlying staff service exports `getStaffSecretary(staffId: string): Promise<StaffSecretary>`
-and `setStaffSecretaryActive(staffId: string, active: boolean): Promise<StaffSecretary>`.
-
-Use `useSecretarySettingsStore()` from `src/data/team-agent/secretary-settings.store.ts`:
-
-- `load(staffId: string): Promise<SecretarySettings>`
-- `update(staffId: string, body: UpdateSecretarySettingsInput): Promise<SecretarySettings>`
-- `reset(): void`
-
-State is `staffId`, `settings` (nullable), `loading`, `saving`, and `error` (nullable string).
-Errors are recorded and rethrown. Switching targets clears the old settings immediately; late
-results after another request or reset are ignored. Reset when leaving the management flow or
-changing the signed-in account; settings are memory-only and are not preloaded.
-`SecretarySettings` is `{ staffId: string, language: 'th' | 'my' | 'en', codexReady: boolean }`;
-`UpdateSecretarySettingsInput` is `{ language: 'th' | 'my' | 'en' }`.
-The underlying team-agent service exports `fetchSecretarySettings(staffId: string):
-Promise<SecretarySettings>` and `updateSecretarySettings(staffId: string,
-body: UpdateSecretarySettingsInput): Promise<SecretarySettings>`.
-Admin viewers may load any owner and update language; staff may load only their own settings.
-`codexReady` is read-only, owned by MagicwashAI, and never written to Staff.
-
-
-The data layer reads/saves `language` through main MagicwashAI `/preferences`; the compatibility
-secretary settings service reads `codexReady` from secretary settings as before and also returns the
-preferred language. The profile UI reads the language only through `usePreferencesStore`, including for an
-active admin/staff member without a secretary. See
-[Direct chat data API](../agents/direct-chat.md#preferred-language-and-unread).

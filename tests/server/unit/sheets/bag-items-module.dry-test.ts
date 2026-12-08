@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import type { z } from 'zod'
 import { bagItemApiContract } from '../../../../contracts/bag-items/bag-item-api.schema.js'
+import type { jobTicketsRowSchema } from '../../../../server/sheets/JobTickets/JobTickets.db-contract.js'
 import { bagItemsDbContract, bagItemsRowSchema } from '../../../../server/sheets/BagItems/BagItems.db-contract.js'
-import { createBagItemService } from '../../../../server/modules/bag-items/bag-item.module.js'
+import { bagItemRoutes, bagItemService, createBagItemService } from '../../../../server/modules/bag-items/bag-item.module.js'
 import type { ReadQueryDTO } from '../../../../server/shared/dtos/read-query.dto.js'
 import { createCrudRoutes } from '../../../../server/shared/http/crud-routes.js'
 import type { SheetRepositoryContract } from '../../../../server/shared/repositories/sheet-repository.contract.js'
+
+import { stubClearStockTake } from '../stock-take-freeze.fixture.js'
 
 type Row = z.infer<typeof bagItemsRowSchema>
 const existing: Row = {
@@ -21,14 +24,25 @@ const reads: Array<ReadQueryDTO<Partial<Row>> | undefined> = []
 const appends: Array<Partial<Row>> = []
 let getterCalls = 0
 const repository: Pick<SheetRepositoryContract<Row>, 'read' | 'append' | 'update'> = {
-  read: async (query) => { reads.push(query); return rows },
+  read: async (query) => {
+    reads.push(query)
+    return rows.filter(row => Object.entries(query?.where ?? {}).every(([key, value]) => row[key as keyof Row] === value))
+  },
   append: async (row) => {
     appends.push(row)
     return { ...row, created_at: '2026-10-08 11:00:00' } as Row
   },
   update: async () => { throw new Error('Unexpected update') },
 }
-const service = createBagItemService(() => { getterCalls++; return repository })
+let images = [{ id: 'bag-1', order_id: 'order-1', image_type: 'WEIGHT' }]
+let tickets: Partial<z.infer<typeof jobTicketsRowSchema>>[] = [
+  { order_id: 'order-1', laundry_item_id: 'tag-1', department: 'Packaging', scope: 'ITEM' },
+]
+const service = createBagItemService(
+  () => { getterCalls++; return repository },
+  () => ({ read: async () => images }),
+  () => ({ read: async () => tickets }),
+)
 const routes = createCrudRoutes(service, bagItemApiContract)
 assert.equal(getterCalls, 0, 'Constructing the module must stay lazy')
 
@@ -69,7 +83,8 @@ assert.deepEqual(appends[0], {
   bag_id: 'bag-1', order_id: 'order-1', laundry_item_id: 'tag-1', created_by: 'staff-1',
   id: created.bagItemId,
 })
-assert.deepEqual(reads.at(-1)?.where, { bag_id: 'bag-1', laundry_item_id: 'tag-1' })
+assert.deepEqual(reads.at(-2)?.where, { order_id: 'order-1', laundry_item_id: 'tag-1' })
+assert.deepEqual(reads.at(-1)?.where, { bag_id: 'bag-1' })
 assert.equal(reads.at(-1)?.pagination, undefined, 'Duplicate lookup must not be paginated')
 assert.deepEqual(created, {
   bagItemId: created.bagItemId, bagId: 'bag-1', orderId: 'order-1', laundryItemId: 'tag-1',
@@ -77,10 +92,23 @@ assert.deepEqual(created, {
 })
 
 rows = [existing]
-const duplicate = await service.create({ ...payload, orderId: 'different-order', createdBy: 'different-staff' })
+const duplicate = await service.create({ ...payload, createdBy: 'different-staff' })
+await assert.rejects(service.create({ ...payload, orderId: 'different-order' }), { status: 422 })
+const validTickets = tickets
+tickets = [{ ...validTickets[0], deleted_at: '2026-10-08' }]
+await assert.rejects(service.create(payload), { status: 422 })
+tickets = validTickets
+rows = [{ ...existing, bag_id: 'another-bag' }]
+await assert.rejects(service.create(payload), { status: 409 })
+rows = [{ ...existing, order_id: 'wrong-order' }]
+await assert.rejects(service.create(payload), { status: 409 })
+rows = [existing]
+images = [{ ...images[0]!, image_type: 'AFTER' }]
+await assert.rejects(service.create(payload), { status: 422 })
+images = [{ ...images[0]!, image_type: 'BAG' }]
 assert.deepEqual(duplicate, expectedDto, 'Duplicate must return the original row verbatim')
 assert.equal(appends.length, 1, 'Duplicate must not append')
-assert.deepEqual(reads.at(-1)?.where, { bag_id: 'bag-1', laundry_item_id: 'tag-1' })
+assert.deepEqual(reads.at(-1)?.where, { bag_id: 'bag-1' })
 const request = { query: {}, headers: {}, params: {}, body: payload }
 const response = await routes.collection.handleRequest({ ...request, method: 'POST' })
 assert.equal(response.status, 201)
@@ -91,6 +119,27 @@ assert.equal(listResponse.status, 200)
 assert.deepEqual((listResponse.body as { data: unknown }).data, [expectedDto])
 assert.equal((await routes.collection.handleRequest({ ...request, method: 'GET' })).status, 422)
 assert.equal(routes.item, undefined)
+
+stubClearStockTake()
+const originalCreate = bagItemService.create
+try {
+  let calls = 0
+  bagItemService.create = async body => {
+    calls++
+    assert.equal((body as { createdBy: string }).createdBy, 'session-staff')
+    return expectedDto
+  }
+  const staff = { staffId: 'session-staff', name: 'Packer', email: '', role: 'staff' as const, departments: [] }
+  const post = { ...request, method: 'POST' }
+  assert.equal((await bagItemRoutes.collection.handleRequest({ ...post, staff })).status, 403)
+  assert.equal((await bagItemRoutes.collection.handleRequest({ ...post, staff: { ...staff, departments: ['Washing'] } })).status, 403)
+  assert.equal(calls, 0)
+  assert.equal((await bagItemRoutes.collection.handleRequest({ ...post, staff: { ...staff, departments: ['Packaging'] } })).status, 201)
+  assert.equal((await bagItemRoutes.collection.handleRequest({ ...post, staff: { ...staff, role: 'admin' } })).status, 201)
+  assert.equal(calls, 2)
+} finally {
+  bagItemService.create = originalCreate
+}
 
 assert.deepEqual(bagItemsRowSchema.parse(existing), existing)
 for (const column of Object.keys(existing)) {

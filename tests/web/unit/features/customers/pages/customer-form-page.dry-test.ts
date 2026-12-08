@@ -13,7 +13,7 @@ const pinia = createPinia()
 setActivePinia(pinia)
 const auth = useAuthStore()
 auth.status = 'signedIn'
-auth.staff = { staffId: 'admin-id', email: 'admin@example.com', name: 'Admin', role: 'admin' }
+auth.staff = { staffId: 'admin-id', email: 'admin@example.com', name: 'Admin', role: 'admin', departments: [] }
 auth.ready = async () => undefined
 const routes = customerRoutes.map(route => ['customer-detail', 'customer-list'].includes(route.name)
   ? { ...route, component: { render: () => h('div', route.name) } } : route)
@@ -25,6 +25,8 @@ createApp({ render: () => h(RouterView) }).use(pinia).use(router).mount('#app')
 `
 
 const server = await createServer({
+  configLoader: 'runner',
+  cacheDir: 'dist/.vite/customer-form-dry-test',
   server: { host: '127.0.0.1', port: 0, strictPort: true },
   logLevel: 'error',
   plugins: [{

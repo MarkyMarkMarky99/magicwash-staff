@@ -1,5 +1,4 @@
 import { GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
-import { currentOperatorId } from '@/shared/config/actor'
 import { auth } from '@/firebase'
 import { clearStaffSession, getStoredStaffSession } from './staff-session'
 
@@ -51,8 +50,6 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : savedSession?.token
   const headers = new Headers(init.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
-  const operatorId = currentOperatorId()
-  if (operatorId) headers.set('X-Operator-Id', operatorId)
   const response = await fetch(input, { ...init, headers })
   if (response.status === 401 && savedSession && getStoredStaffSession()?.token === savedSession.token) {
     clearStaffSession()

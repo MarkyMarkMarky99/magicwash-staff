@@ -1,11 +1,13 @@
 <script setup>
-import { inject, onScopeDispose, ref } from 'vue'
+import { computed, inject, onScopeDispose, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { invalidate } from '@/shared/api/response-cache'
 import { onUserChanged } from '@/shared/api/firebase-auth'
 import { useNavDrawer } from '@/shared/composables/use-nav-drawer'
-import { staffSignedInKey } from '@/shared/staff-session'
+import { staffRouteScopeKey, staffSignedInKey } from '@/shared/staff-session'
 import { agentsUnreadKey } from '@/shared/agents-unread'
+import { canKey } from '@/shared/can-check'
+import { routeAllowed } from '@/shared/navigation/route-permission'
 
 defineProps({
   open: Boolean
@@ -17,8 +19,27 @@ const router = useRouter()
 const route = useRoute()
 const signedIn = ref(false)
 const staffSignedIn = inject(staffSignedInKey, ref(false))
+const staffScope = inject(staffRouteScopeKey, ref(null))
 const agentsUnread = inject(agentsUnreadKey, ref(0))
+const can = inject(canKey, () => false)
 onScopeDispose(onUserChanged((user) => { signedIn.value = user !== null }))
+
+/** A menu entry shows only when the signed-in role may open the page behind it. */
+function allowed(path) {
+  return routeAllowed(can, router.resolve(path), staffScope.value)
+}
+
+const departmentEntries = [
+  { path: '/wash-queue', label: 'Wash Queue', icon: 'local_laundry_service' },
+  { path: '/departments/washing', label: 'Washing', icon: 'local_laundry_service' },
+  { path: '/departments/drycleaning', label: 'Dry Cleaning', icon: 'dry_cleaning' },
+  { path: '/departments/ironing', label: 'Ironing', icon: 'iron' },
+  { path: '/departments/packaging', label: 'Packaging', icon: 'inventory_2' },
+  { path: '/departments/logistics', label: 'Logistics', icon: 'local_shipping' },
+  { path: '/stock-take', label: 'Stock-take', icon: 'inventory' },
+]
+
+const visibleDepartments = computed(() => departmentEntries.filter(({ path }) => allowed(path)))
 
 function navigate(path) {
   // Replace the pushed menu entry so Back returns to the page beneath it.
@@ -48,7 +69,7 @@ function logout() {
       </div>
 
       <ul class="flex flex-col py-2">
-        <li>
+        <li v-if="allowed('/')">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
             :class="route.path === '/' ? 'text-primary font-semibold' : ''"
@@ -58,7 +79,7 @@ function logout() {
             <span>Appointments</span>
           </button>
         </li>
-        <li>
+        <li v-if="allowed('/customers')">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
             :class="route.path === '/customers' ? 'text-primary font-semibold' : ''"
@@ -68,7 +89,7 @@ function logout() {
             <span>Customers</span>
           </button>
         </li>
-        <li>
+        <li v-if="allowed('/orders')">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
             :class="route.path.startsWith('/orders') ? 'text-primary font-semibold' : ''"
@@ -78,7 +99,7 @@ function logout() {
             <span>Orders</span>
           </button>
         </li>
-        <li>
+        <li v-if="allowed('/customer-packages')">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
             :class="route.path.startsWith('/customer-packages') ? 'text-primary font-semibold' : ''"
@@ -88,7 +109,7 @@ function logout() {
             <span>Customer packages</span>
           </button>
         </li>
-        <li>
+        <li v-if="allowed('/invoices')">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
             :class="route.path === '/invoices' ? 'text-primary font-semibold' : ''"
@@ -98,7 +119,7 @@ function logout() {
             <span>Invoices</span>
           </button>
         </li>
-        <li>
+        <li v-if="allowed('/price-list')">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
             :class="route.path === '/price-list' ? 'text-primary font-semibold' : ''"
@@ -108,7 +129,7 @@ function logout() {
             <span>รายการราคา</span>
           </button>
         </li>
-        <li>
+        <li v-if="allowed('/issue-reports')">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
             :class="route.path.startsWith('/issue-reports') ? 'text-primary font-semibold' : ''"
@@ -129,28 +150,31 @@ function logout() {
             <span v-if="agentsUnread > 0" class="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-error px-1.5 text-[11px] font-bold leading-none text-on-error" :aria-label="`${agentsUnread} unread`">{{ agentsUnread > 99 ? '99+' : agentsUnread }}</span>
           </button>
         </li>
-        <li v-if="staffSignedIn">
+        <li v-if="staffSignedIn && allowed('/staff')">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
-            :class="route.path.startsWith('/staff') ? 'text-primary font-semibold' : ''"
+            :class="route.path.startsWith('/staff') && route.path !== '/staff/me/qr' ? 'text-primary font-semibold' : ''"
             @click="navigate('/staff')"
           >
             <span class="material-symbols-outlined">badge</span>
             <span>พนักงาน</span>
           </button>
         </li>
+        <li v-if="staffSignedIn">
+          <button
+            class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
+            :class="route.path === '/staff/me/qr' ? 'text-primary font-semibold' : ''"
+            @click="navigate('/staff/me/qr')"
+          >
+            <span class="material-symbols-outlined">qr_code_2</span>
+            <span>My QR</span>
+          </button>
+        </li>
       </ul>
+      <template v-if="visibleDepartments.length">
       <div class="border-t border-outline-variant/20 px-5 pb-1 pt-3 font-label text-xs font-bold uppercase tracking-wider text-on-surface-variant">Departments</div>
       <ul class="flex flex-col pb-2">
-        <li v-for="entry in [
-          { path: '/wash-queue', label: 'Wash Queue', icon: 'local_laundry_service' },
-          { path: '/departments/washing', label: 'Washing', icon: 'local_laundry_service' },
-          { path: '/departments/drycleaning', label: 'Dry Cleaning', icon: 'dry_cleaning' },
-          { path: '/departments/ironing', label: 'Ironing', icon: 'iron' },
-          { path: '/departments/packaging', label: 'Packaging', icon: 'inventory_2' },
-          { path: '/departments/logistics', label: 'Logistics', icon: 'local_shipping' },
-          { path: '/stock-take', label: 'Stock-take', icon: 'inventory' },
-        ]" :key="entry.path">
+        <li v-for="entry in visibleDepartments" :key="entry.path">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
             :class="route.path === entry.path ? 'text-primary font-semibold' : ''"
@@ -161,6 +185,7 @@ function logout() {
           </button>
         </li>
       </ul>
+      </template>
       <ul class="mt-auto flex flex-col border-t border-outline-variant/20 py-2">
         <li>
           <button

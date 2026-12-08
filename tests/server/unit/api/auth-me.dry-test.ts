@@ -7,13 +7,14 @@ import { authenticateStaff } from '../../../../server/shared/auth/staff-auth.js'
 import { invalidateStaffListCache } from '../../../../server/shared/auth/staff-list.js'
 import { SheetsApiClient } from '../../../../server/shared/repositories/sheets-api.client.js'
 
-const staff = { staffId: 'staff-id', email: 'Admin@Example.com', name: 'Admin', role: 'admin' as const }
-const gateway = new ApiGateway({ auth: async () => authRoutes }, async () => ({ ...staff, departments: [] }))
+const staff = { staffId: 'staff-id', email: 'Admin@Example.com', name: 'Admin', role: 'admin' as const, departments: ['Packaging'] as const }
+const gateway = new ApiGateway({ auth: async () => authRoutes }, async () => staff)
 const request = (method: string, path: string) => ({ method, url: path, query: {}, headers: {} }) as VercelRequest
 const result = await gateway.handleRequest(request('GET', '/api/auth/me'))
 assert.equal(result.status, 200)
 assert.deepEqual((result.body as { data: unknown }).data, staff)
 assert.equal(await gateway.handleRequest(request('GET', '/api/auth/other')).then((value) => value.status), 404)
+assert.equal((await gateway.handleRequest(request('GET', '/api/auth/card'))).status, 404)
 const wrongMethod = await gateway.handleRequest(request('POST', '/api/auth/me'))
 assert.equal(wrongMethod.status, 405)
 assert.equal(wrongMethod.headers?.Allow, 'GET')
@@ -40,7 +41,8 @@ try {
   }
   SheetsApiClient.prototype.readRange = async (range) => {
     assert.equal(range, 'A:J')
-    return [['Email', 'Name', 'Role', 'Active', 'StaffId'], ...rows.map(row => [...row])]
+    return [['Email', 'Name', 'Role', 'Active', 'StaffId', 'Phone', 'Address', 'Position', 'StartDate', 'Departments'],
+      ...rows.map(row => [...row, '', '', '', '', 'Logistics, Washing'])]
   }
   for (const [email, name, role, , staffId] of rows) {
     const token = await new SignJWT({ email, email_verified: true })
@@ -53,7 +55,7 @@ try {
     req.headers.authorization = `Bearer ${token}`
     const signedIn = await signInGateway.handleRequest(req)
     assert.equal(signedIn.status, 200, role)
-    assert.deepEqual((signedIn.body as { data: unknown }).data, { staffId, email, name, role })
+    assert.deepEqual((signedIn.body as { data: unknown }).data, { staffId, email, name, role, departments: ['Washing', 'Logistics'] })
   }
 } finally {
   globalThis.fetch = originalFetch

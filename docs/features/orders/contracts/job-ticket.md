@@ -147,8 +147,7 @@ reason, and the nonnegative `scoreFailed` count. A write failure returns `write_
 
 Department closure accepts `{ orderId, department }`, with a trimmed nonempty order ID and
 Washing, DryCleaning, Ironing, Packaging, or Logistics. Admins can close tickets in any of those
-departments. The legacy `AI` actor can close only Washing and Ironing tickets. A secretary may
-close tickets for an admin owner or a staff owner assigned to the requested department. The scan
+departments. Other eligible Staff roles can close tickets in their assigned departments. The scan
 and update actor is always `req.staff.staffId`. The single-order service ignores request-body actors.
 
 One `where order_id` read selects non-deleted Pending and In Progress tickets belonging to that
@@ -186,13 +185,8 @@ for the whole batch. Rejected writes return HTTP 502 and uncertain writes return
 
 ## `POST /api/job-tickets/reopen`
 
-Admin or StaffId `AI` accepts `{ orderId, department, ticketIds, reason }`. AI may close or reopen
-only Washing and Ironing; admins retain all existing complete-order departments and may reopen
-any department. Actors come from the authenticated session, never the body. The service key also
-allows exactly GET department-work, GET the paginated job-ticket collection (including its existing
-orderId and laundryItemId filters), GET the work-order collection, and POST complete-order,
-complete-orders, and reopen.
-It grants no job-ticket detail reads or other job-ticket writes.
+Admins can reopen tickets in any department by sending `{ orderId, department, ticketIds, reason }`.
+The actor comes from the authenticated Staff session.
 
 Reopen requires a trimmed nonempty orderId, a JobTicket department, one or more nonempty ticket IDs
 (deduplicated after trimming), and a trimmed nonempty single-line reason. Unknown body

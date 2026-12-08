@@ -77,7 +77,7 @@ onActivated(() => {
           @update:model-value="choose"
         />
       </div>
-      <p class="text-[11px] leading-snug text-on-surface-variant">Chat messages and the secretary's replies use this language</p>
+      <p class="text-[11px] leading-snug text-on-surface-variant">Chat messages use this language</p>
       <InlineNotice v-if="saveError" tone="error" size="sm">{{ saveError }}</InlineNotice>
     </div>
   </ReportCard>

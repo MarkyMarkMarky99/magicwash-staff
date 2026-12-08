@@ -23,8 +23,8 @@ response = { conversationId: id, peer, messages: [message], highWater: 3, hasMor
 assert.equal((await chat.getDirectChatHistory(access, id, { before: 4, limit: 1 })).highWater, 3)
 assert.equal(calls.at(-1)?.path, `/direct/conversations/${id}/history?before=4&limit=1`)
 assert.equal((await chat.getDirectChatHistory(access, id, {})).messages[0].via, undefined)
-response = { conversationId: id, peer, messages: [{ ...message, via: 'secretary' }], highWater: 3, hasMore: false, readSeq: 0 }
-assert.equal((await chat.getDirectChatHistory(access, id, {})).messages[0].via, 'secretary')
+response = { conversationId: id, peer, messages: [{ ...message, speaker: { ...message.speaker, name: 'Stored historical sender' }, via: 'secretary' }], highWater: 3, hasMore: false, readSeq: 0 }
+assert.equal((await chat.getDirectChatHistory(access, id, {})).messages[0].speaker.name, 'Stored historical sender')
 response = { messages: [], translationUpdates: [{ seq: 3, kind: 'translation', refSeq: 1, lang: 'my', same: true }], nextAfter: 3, hasMore: false }
 assert.equal((await chat.getDirectChatAfter(access, id, 1)).translationUpdates[0].same, true)
 assert.equal(calls.at(-1)?.path, `/direct/conversations/${id}/history?after=1`)

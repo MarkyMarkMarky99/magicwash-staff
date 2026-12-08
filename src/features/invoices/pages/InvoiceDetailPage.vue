@@ -14,11 +14,13 @@ import {
 } from '@/data/invoices/invoice-detail.service'
 import type { InvoiceDetailDto } from '@/data/invoices/invoice-detail.service'
 import { useInvoicePrint } from '../composables/useInvoicePrint'
+import { useCan } from '@/data/auth/use-can'
 import { formatSheetDate } from '@/shared/utils/sheet-date'
 import { invoicePaymentCreateRoute, invoicePaymentReviewRoute } from '@/shared/navigation/form-routes'
 
 const props = defineProps<{ invoiceNumber: string }>()
 const router = useRouter()
+const can = useCan()
 
 const invoice = ref<InvoiceDetailDto | null>(null)
 const loading = ref(true)
@@ -30,7 +32,7 @@ let latestRequest = 0
 
 const canRecordPayment = computed(() => {
   const status = invoice.value?.status
-  return status !== undefined && status !== 'DRAFT' && status !== 'CANCELLED' && status !== 'VOID'
+  return status !== undefined && status !== 'DRAFT' && status !== 'CANCELLED' && status !== 'VOID' && can('POST', '/payments')
 })
 
 function formatMoney(value: number | null) {
@@ -266,6 +268,7 @@ function openPaymentReview(paymentId: string) {
           </p>
           <div class="flex w-full gap-2.5">
             <button
+              v-if="can('POST', '/invoice-prints')"
               type="button"
               class="flex h-[49px] min-w-0 flex-1 basis-0 items-center justify-center gap-2 rounded-[10px] bg-primary px-3 text-on-primary shadow-[0_4px_0_color-mix(in_srgb,var(--color-primary)_55%,black)] transition-all hover:bg-primary/90 active:translate-y-[2px] active:shadow-[0_2px_0_color-mix(in_srgb,var(--color-primary)_55%,black)] focus:outline-none focus-visible:ring-2 focus-visible:ring-lime/60 disabled:cursor-wait disabled:opacity-60"
               :disabled="printing"

@@ -1,7 +1,8 @@
-import { bodyWithSessionActor } from '../../shared/http/session-actor.js'
-import type { z } from 'zod'
+import { bodyWithSessionActor, requireStaffDepartment, requireStaffId } from '../../shared/http/session-actor.js'
+import { z } from 'zod'
 import {
   jobTicketApiContract,
+  jobTicketDepartmentSchema,
   jobTicketAdvanceResponseSchema,
   jobTicketStartOrderResponseSchema,
 } from '../../../contracts/job-tickets/job-ticket-api.schema.js'
@@ -12,7 +13,7 @@ import { BaseCrudService } from '../../shared/services/base-crud.service.js'
 import { createCrudRoutes } from '../../shared/http/crud-routes.js'
 import { withStockTakeFreezeGuard } from '../../shared/services/stock-take-freeze.js'
 import { ApiError } from '../../shared/http/api-error.js'
-import { ApiHandler } from '../../shared/http/api-handler.js'
+import { ApiHandler, type ApiHandlerRequest } from '../../shared/http/api-handler.js'
 import type { GatewayModuleRoutes } from '../../shared/http/gateway.types.js'
 import { ok, type ApiResult } from '../../shared/http/response.js'
 import { JobTicketAdvanceService } from './job-ticket-advance.service.js'
@@ -20,6 +21,7 @@ import { JobTicketCompleteService, type JobTicketCompleteOrderResponse, type Job
 import { JobTicketReopenService, type JobTicketReopenResponse } from './job-ticket-reopen.service.js'
 import { JobTicketStartService } from './job-ticket-start.service.js'
 import { JobTicketDepartmentWorkService } from './job-ticket-department-work.service.js'
+import { parseOrThrow } from '../../shared/http/validate.js'
 import { jobTicketFieldMap } from './job-ticket.field-map.js'
 
 export { jobTicketFieldMap } from './job-ticket.field-map.js'
@@ -67,7 +69,24 @@ export const jobTicketAdvanceService = new JobTicketAdvanceService()
 
 export const jobTicketDepartmentWorkService = new JobTicketDepartmentWorkService()
 
-const crudRoutes = createCrudRoutes(jobTicketService, jobTicketApiContract, { update: ['updatedBy'] }, { update: withStockTakeFreezeGuard })
+const crudRoutes = createCrudRoutes(jobTicketService, jobTicketApiContract, { update: ['updatedBy'] }, {
+  update: (write, req) => withStockTakeFreezeGuard(async () => {
+    if (req.staff?.role !== 'admin') {
+      const ticket = await jobTicketService.getById(req.params.id!)
+      requireStaffDepartment(req.staff, ticket.department)
+    }
+    return write()
+  }),
+})
+
+const departmentInput = z.object({ department: jobTicketDepartmentSchema })
+
+function requireRequestedDepartment(req: ApiHandlerRequest): void {
+  if (!req.staff) throw ApiError.unauthorized()
+  if (req.staff.role === 'admin') return
+  const { department } = parseOrThrow(departmentInput, req.body)
+  requireStaffDepartment(req.staff, department)
+}
 
 export const jobTicketRoutes: GatewayModuleRoutes = {
   collection: crudRoutes.collection,
@@ -79,27 +98,27 @@ export const jobTicketRoutes: GatewayModuleRoutes = {
     PATCH: async (req) => crudRoutes.item!.handleRequest(req),
     POST: async (req): Promise<ApiResult<JobTicketStartOrderResponse | JobTicketAdvanceResponse | JobTicketCompleteOrderResponse | JobTicketCompleteOrdersResponse | JobTicketReopenResponse>> => {
       if (req.params.id === 'reopen') {
-        if (!req.staff || (req.staff.role !== 'admin' && req.staff.staffId !== 'AI' && !req.staff.onBehalfOf)) throw ApiError.forbidden()
+        if (req.staff?.role !== 'admin') throw ApiError.forbidden()
         const actor = req.staff.staffId
-        const owner = req.staff.onBehalfOf
-        const response = await withStockTakeFreezeGuard(() => jobTicketReopenService.reopen(req.body, actor, owner))
+        const response = await withStockTakeFreezeGuard(() => jobTicketReopenService.reopen(req.body, actor))
         return { status: response.kind === 'completed' ? 200 : response.certainty === 'rejected' ? 502 : 500, body: response }
       }
       if (req.params.id === 'complete-order' || req.params.id === 'complete-orders') {
-        if (!req.staff || (req.staff.role !== 'admin' && req.staff.staffId !== 'AI' && !req.staff.onBehalfOf)) throw ApiError.forbidden()
-        const actor = req.staff.staffId
-        const owner = req.staff.onBehalfOf
+        const actor = requireStaffId(req)
+        requireRequestedDepartment(req)
         const response = req.params.id === 'complete-order'
-          ? await withStockTakeFreezeGuard(() => jobTicketCompleteService.completeOrder(req.body, actor, owner))
-          : await withStockTakeFreezeGuard(() => jobTicketCompleteService.completeOrders(req.body, actor, owner))
+          ? await withStockTakeFreezeGuard(() => jobTicketCompleteService.completeOrder(req.body, actor))
+          : await withStockTakeFreezeGuard(() => jobTicketCompleteService.completeOrders(req.body, actor))
         return { status: response.kind === 'completed' ? 200 : response.certainty === 'rejected' ? 502 : 500, body: response }
       }
       if (req.params.id === 'start-order') {
+        requireRequestedDepartment(req)
         const payload = bodyWithSessionActor(req, 'scannedBy')
         const response = await withStockTakeFreezeGuard(() => jobTicketStartService.startOrder(payload))
         return { status: response.kind === 'completed' ? 200 : response.certainty === 'rejected' ? 502 : 500, body: response }
       }
       if (req.params.id === 'advance') {
+        requireRequestedDepartment(req)
         const payload = bodyWithSessionActor(req, 'scannedBy')
         const response = await withStockTakeFreezeGuard(() => jobTicketAdvanceService.advance(payload))
         return { status: response.kind === 'completed' ? 200 : response.certainty === 'rejected' ? 502 : 500, body: response }

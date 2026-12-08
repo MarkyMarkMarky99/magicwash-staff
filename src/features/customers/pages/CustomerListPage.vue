@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { useCan } from '@/data/auth/use-can'
 import { customerTypeSchema } from '@contracts/customers/customer-api.schema'
 import { matchesCustomerKeyword } from '@shared/utils/customer-search'
 import ListPageLayout from '@/shared/layouts/ListPageLayout.vue'
@@ -14,6 +15,7 @@ import { useCustomerFilterRoute } from '../composables/useCustomerFilterRoute'
 
 const customerStore = useCustomerStore()
 const router = useRouter()
+const can = useCan()
 const { customers, loading, error, truncated } = storeToRefs(customerStore)
 
 const { filter, updateFilter } = useCustomerFilterRoute()
@@ -79,6 +81,7 @@ async function refreshList(): Promise<void> {
     >
       <template #actions>
         <button
+          v-if="can('POST', '/customers')"
           type="button"
           class="-my-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 active:bg-primary/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
           aria-label="Add customer"

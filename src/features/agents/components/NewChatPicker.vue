@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import PickerOverlay from '@/shared/layouts/PickerOverlay.vue'
 import InlineNotice from '@/shared/components/InlineNotice.vue'
-import type { StaffDto } from '@/data/staff/staff.service'
+import type { StaffDirectoryEntry } from '@/data/staff/staff.service'
 
 const props = defineProps<{
   open: boolean
-  people: StaffDto[]
+  people: Array<Pick<StaffDirectoryEntry, 'staffId' | 'name'> & { position?: string }>
   loading: boolean
   error: string | null
   startError: string | null

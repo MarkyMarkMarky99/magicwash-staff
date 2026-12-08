@@ -7,12 +7,14 @@ import ScrollRegion from '@/shared/components/ScrollRegion.vue'
 import { invalidate } from '@/shared/api/response-cache'
 import ListContainer from '@/shared/components/ListContainer.vue'
 import { useAppointmentStore } from '@/data/appointments/appointment.store'
+import { useCan } from '@/data/auth/use-can'
 import { appointmentDateFromString, toAppointmentDate } from '../utils/appointment-date'
 import AppointmentCard from '../components/AppointmentCard.vue'
 import AppointmentTypeSwitch from '../components/AppointmentTypeSwitch.vue'
 import DateTabs from '@/shared/components/DateTabs.vue'
 
 const router = useRouter()
+const can = useCan()
 const store = useAppointmentStore()
 const { dailyItems, error, loading, selectedDate } = storeToRefs(store)
 const initialDate = appointmentDateFromString(selectedDate.value)
@@ -64,6 +66,7 @@ function openReschedule(appointmentId: string) {
 }
 
 function openCustomer(customerId: string) {
+  if (!can('GET', `/customers/${customerId}`)) return
   router.push({ name: 'customer-detail', params: { customerId } })
 }
 

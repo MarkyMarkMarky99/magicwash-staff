@@ -4,20 +4,18 @@ import { ApiGateway } from '../../../../server/shared/http/api-gateway.js'
 import { ApiError } from '../../../../server/shared/http/api-error.js'
 import { StaffService } from '../../../../server/modules/staff/staff.service.js'
 import { SheetsApiClient, type SheetsApiValue } from '../../../../server/shared/repositories/sheets-api.client.js'
-import { employeeRoles, isEmployeeRole, registerStaffBodySchema, staffReadRoleSchema, staffRoleSchema, staffSchema, staffSecretaryStatusSchema, updateStaffBodySchema } from '../../../../contracts/staff/staff-api.schema.js'
+import { employeeRoles, isEmployeeRole, registerStaffBodySchema, staffRoleSchema, staffSchema, updateStaffBodySchema } from '../../../../contracts/staff/staff-api.schema.js'
 
 assert.deepEqual(employeeRoles, ['staff', 'intake', 'customer_service', 'delivery'])
 for (const role of employeeRoles) {
   assert.equal(isEmployeeRole(role), true)
   assert.equal(staffRoleSchema.parse(role), role)
   assert.equal(updateStaffBodySchema.parse({ role }).role, role)
-  assert.equal(staffSecretaryStatusSchema.parse({ enabled: true, role }).role, role)
 }
 for (const role of ['admin', 'device', 'assistant', 'visitor', 'STAFF', null, undefined, 0, ['staff']]) {
   assert.equal(isEmployeeRole(role), false)
 }
-assert.equal(staffRoleSchema.safeParse('assistant').success, false)
-assert.equal(staffReadRoleSchema.parse('assistant'), 'assistant')
+for (const role of ['assistant', 'device']) assert.equal(staffRoleSchema.safeParse(role).success, false)
 
 const previousSpreadsheetId = process.env.STAFF_SPREADSHEET_ID
 process.env.STAFF_SPREADSHEET_ID = 'test-staff'
@@ -76,7 +74,7 @@ const gateway = new ApiGateway({ staff: async () => routes }, async () => {
   const email = token.slice('Bearer '.length).trim().toLowerCase()
   const listed = rows.find((row) => String(row[0]).toLowerCase() === email && row[3] === true)
   const role = listed?.[2]
-  return { email, staff: role === 'admin' || role === 'staff' || role === 'device' ? { staffId: String(listed![4] ?? '').trim(), email, name: String(listed![1]), role, departments: [] } : undefined }
+  return { email, staff: role === 'admin' || role === 'staff' ? { staffId: String(listed![4] ?? '').trim(), email, name: String(listed![1]), role, departments: [] } : undefined }
 })
 const call = (method: string, path: string, email?: string, body?: unknown) => gateway.handleRequest({
   method, url: path, query: {}, headers: email ? { authorization: `Bearer ${email}` } : {}, body,
@@ -158,15 +156,16 @@ assert.equal(staffSchema.parse(data(await call('GET', '/api/staff/me', 'worker@e
 for (const email of ['worker@example.com', 'new@example.com', 'inactive@example.com', 'unlisted@example.com']) {
   assert.equal((await call('GET', '/api/staff', email)).status, email === 'worker@example.com' ? 200 : 401)
   for (const [method, path] of [['GET', '/api/staff/worker-id'], ['PATCH', '/api/staff/worker-id']]) {
-    assert.equal((await call(method!, path!, email, { name: 'Changed' })).status, 403)
+    assert.equal((await call(method!, path!, email, { name: 'Changed' })).status,
+      method === 'GET' ? (email === 'worker@example.com' ? 200 : 401) : 403)
   }
 }
 assert.equal((await call('GET', '/api/staff', 'bad')).status, 401)
 assert.equal((await call('GET', '/api/staff')).status, 401)
-const listResult = await call('GET', '/api/staff', 'worker@example.com')
+const listResult = await call('GET', '/api/staff', 'admin@example.com')
 assert.equal(listResult.status, 200)
 const list = (data(listResult) as unknown[]).map((row) => staffSchema.parse(row))
-assert.equal(list.length, 6)
+assert.equal(list.length, 8)
 assert.equal(list[0]!.staffId, '')
 assert.equal(list[0]!.startDate, '2026-01-01')
 assert.equal(list[1]!.startDate, '2026-01-01')
@@ -174,24 +173,9 @@ assert.deepEqual(list[1]!.departments, ['Washing', 'Ironing'])
 assert.equal(list.find((row) => row.staffId === 'inactive-id')!.startDate, '')
 assert.equal(list.find((row) => row.staffId === 'inactive-id')!.active, false)
 assert.deepEqual(list.find((row) => row.staffId === newStaff.staffId), newStaff)
-const assistantDirectory = [
-  { staffId: 'AI-worker-id', name: 'Secretary Name', role: 'assistant', active: true, departments: [] },
-  { staffId: 'AI-inactive-id', name: 'Previous Secretary', role: 'assistant', active: false, departments: [] },
-]
-const expectedDirectory = [
-  ...list.slice(0, -1).map(({ staffId, name, role, active, departments }) => ({ staffId, name, role, active, departments })),
-  ...assistantDirectory,
-  { staffId: newStaff.staffId, name: newStaff.name, role: null, active: false, departments: [] },
-]
-assert.deepEqual(await service.listAssistantIds(), new Set(assistantDirectory.map(row => row.staffId)))
-for (const id of assistantDirectory.map(row => row.staffId)) {
-  assert.equal((await call('GET', `/api/staff/${id}`, 'admin@example.com')).status, 404)
-  assert.equal((await call('PATCH', `/api/staff/${id}`, 'admin@example.com', { role: 'staff' })).status, 404)
-}
-assert.equal((await call('GET', '/api/staff/me', 'secretary@example.invalid')).status, 404)
-assert.equal((await call('POST', '/api/staff', 'secretary@example.invalid', { name: 'A', phone: '0', address: 'Home' })).status, 409)
-assert.equal(updateStaffBodySchema.safeParse({ role: 'assistant' }).success, false)
-for (const email of ['admin@example.com', 'worker@example.com', 'device@example.com']) {
+const expectedDirectory = list.map(({ staffId, name, role, active, departments }) =>
+  ({ staffId, name, role, active, departments }))
+for (const email of ['admin@example.com', 'worker@example.com']) {
   const directory = await call('GET', '/api/staff/directory', email)
   assert.equal(directory.status, 200)
   assert.deepEqual(data(directory), expectedDirectory)
@@ -200,7 +184,11 @@ const legacyDirectory = await routes.item!.handleRequest({
   method: 'GET', query: {}, headers: {}, params: { id: 'directory' }, body: undefined,
   staff: { staffId: 'AI', role: 'staff', email: 'ai@example.com', name: 'AI', departments: [] },
 })
-assert.deepEqual(data(legacyDirectory), expectedDirectory.filter((row) => row.role !== 'assistant'))
+assert.deepEqual(data(legacyDirectory), expectedDirectory)
+assert.equal(list.find((row) => row.staffId === 'device-id')!.role, null)
+assert.equal(list.find((row) => row.staffId === 'AI-worker-id')!.role, null)
+assert.equal((await call('GET', '/api/staff/AI-worker-id', 'worker@example.com')).status, 200)
+assert.equal((await call('GET', '/api/staff/secretary/admin-id', 'admin@example.com')).status, 404)
 assert.equal((await call('GET', '/api/staff/directory', 'new@example.com')).status, 401)
 assert.equal((await call('PATCH', '/api/staff/directory', 'admin@example.com', { name: 'Changed' })).status, 404)
 assert.equal((await call('GET', '/api/staff/missing', 'admin@example.com')).status, 404)
@@ -284,87 +272,6 @@ for (const departments of [[], ['Washing']]) {
 }
 assert.equal(updateValues, previousUpdate)
 
-const secretaryPath = '/api/staff/secretary/admin-id'
-for (const method of ['GET', 'PATCH']) {
-  assert.equal((await call(method, secretaryPath)).status, 401)
-  for (const email of ['worker@example.com', 'device@example.com', 'new@example.com']) {
-    assert.equal((await call(method, secretaryPath, email, { active: true })).status, 403)
-  }
-}
-const rowSnapshot = rows.map(row => [...row])
-const secretaryState = (exists: boolean, active: boolean) => ({ staffId: 'admin-id', assistantId: 'AI-admin-id', exists, active })
-assert.deepEqual(data(await call('GET', secretaryPath, 'admin@example.com')), secretaryState(false, false))
-const beforeDisableMissing = writes.length
-assert.deepEqual(data(await call('PATCH', secretaryPath, 'admin@example.com', { active: false })), secretaryState(false, false))
-assert.equal(writes.length, beforeDisableMissing)
-assert.deepEqual(data(await call('PATCH', secretaryPath, 'admin@example.com', { active: true })), secretaryState(true, true))
-assert.deepEqual(rows.at(-1), ['secretary+admin-id@example.invalid', 'เลขาของ New Admin', 'assistant', true, 'AI-admin-id', '', '', '', '', ''])
-assert.equal(new URL(writes.at(-1)!.url).searchParams.get('valueInputOption'), 'RAW')
-assert.deepEqual(rows.slice(0, -1), rowSnapshot, 'Enabling never changes an existing owner or colleague row')
-const beforeRepeat = writes.length
-await call('PATCH', secretaryPath, 'admin@example.com', { active: true })
-assert.equal(writes.length, beforeRepeat)
-assert.deepEqual(data(await call('PATCH', secretaryPath, 'admin@example.com', { active: false })), secretaryState(true, false))
-assert.deepEqual(writes.at(-1)!.body.data, [{ range: `Staff!D${rows.length + 1}`, values: [[false]] }])
-assert.deepEqual(data(await call('GET', secretaryPath, 'admin@example.com')), secretaryState(true, false))
-const countBeforeReactivate = rows.length
-await call('PATCH', secretaryPath, 'admin@example.com', { active: true })
-assert.equal(rows.length, countBeforeReactivate)
-assert.deepEqual(rows.slice(0, -1), rowSnapshot)
-for (const body of [{}, { active: 'true' }, { active: true, name: 'Injected' }, { language: 'th' }, null]) {
-  assert.equal((await call('PATCH', secretaryPath, 'admin@example.com', body)).status, 422)
-}
-for (const [id, expected] of [['missing', 404], ['inactive-id', 409], ['AI-worker-id', 409], ['device-id', 409], [newStaff.staffId, 409]]) {
-  for (const method of ['GET', 'PATCH']) {
-    assert.equal((await call(method, `/api/staff/secretary/${id}`, 'admin@example.com', { active: true })).status, expected)
-  }
-}
-rows.push(['legacy@example.com', 'Legacy', 'staff', true, 'AI'])
-assert.equal((await call('PATCH', '/api/staff/secretary/AI', 'admin@example.com', { active: true })).status, 409)
-rows.pop()
-for (const duplicate of [[...rows[3]!], [...rows.at(-1)!], ['', 'Duplicate without email', 'assistant', false, 'AI-admin-id']]) {
-  const before: number = writes.length
-  rows.push(duplicate)
-  for (const method of ['GET', 'PATCH']) {
-    assert.equal((await call(method, secretaryPath, 'admin@example.com', { active: true })).status, 409)
-  }
-  assert.equal(writes.length, before)
-  rows.pop()
-}
-const secretaryRow = rows.at(-1)!
-secretaryRow[2] = 'staff'
-assert.equal((await call('PATCH', secretaryPath, 'admin@example.com', { active: false })).status, 409)
-secretaryRow[2] = 'assistant'
-await assert.rejects(service.getSecretary(' '), (error: unknown) => error instanceof ApiError && error.status === 422)
-const reorderedSecretaryHeader = ['Active', 'Name', 'StaffId', 'Email', 'Phone', 'Address', 'Role', 'Position', 'StartDate']
-const reorderedSecretaryRows: SheetsApiValue[][] = [[true, 'Owner', 'O1', 'owner@example.com', '', '', 'staff', '', '']]
-const reorderedSecretary = new StaffService({
-  readRange: async (range) => range === '1:1' ? [reorderedSecretaryHeader] : reorderedSecretaryRows,
-  appendRows: async (values, option, width) => {
-    assert.equal(option, 'RAW')
-    assert.equal(width, 9)
-    reorderedSecretaryRows.push(...values.map(row => [...row]))
-    return { updates: { updatedRows: 1, updatedData: { values } } }
-  },
-  updateCells: async (changes, option) => {
-    assert.equal(option, 'RAW')
-    assert.deepEqual(changes, [{ range: 'Staff!A3', values: [[false]] }])
-    reorderedSecretaryRows[1]![0] = false
-    return { responses: [] }
-  },
-})
-await reorderedSecretary.updateSecretary('O1', { active: true })
-assert.deepEqual(reorderedSecretaryRows[1], [true, 'เลขาของ Owner', 'AI-O1', 'secretary+O1@example.invalid', '', '', 'assistant', '', ''])
-await reorderedSecretary.updateSecretary('O1', { active: false })
-assert.deepEqual(await reorderedSecretary.getSecretary('O1'), { staffId: 'O1', assistantId: 'AI-O1', exists: true, active: false })
-const collidingEmail = new StaffService({
-  readRange: async (range) => range === '1:1' ? [header] : [
-    ['o@example.com', 'Owner', 'staff', true, 'O1'],
-    ['secretary+o1@example.invalid', 'Other', 'staff', true, 'other'],
-  ],
-  appendRows: async () => { throw new Error('Must reject before append') },
-  updateCells: async () => { throw new Error('Must reject before update') },
-})
-await assert.rejects(collidingEmail.updateSecretary('O1', { active: true }),
-  (error: unknown) => error instanceof ApiError && error.status === 409)
+assert.equal((await call('PATCH', '/api/staff/AI-worker-id', 'admin@example.com', { role: 'staff' })).status, 200)
+
 console.log('staff API dry test passed')

@@ -1,13 +1,13 @@
-import type { RouteRecordRaw } from 'vue-router'
+import type { RouteLocationRaw, RouteRecordRaw } from 'vue-router'
 import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { useAuthStore } from '@/data/auth/auth.store'
 import { SECRETARY_AGENT_TARGET_ROUTE_NAME } from '@/shared/navigation/form-routes'
 import { TEAM_AGENT_IDS } from './agent-chat.types'
 
-async function adminOnly() {
+async function adminOnly(fallback: RouteLocationRaw) {
   const authStore = useAuthStore()
   await authStore.ready()
-  return authStore.isAdmin ? true : { name: 'team-agent-chat', params: { agentId: 'secretary' }, replace: true }
+  return authStore.isAdmin ? true : fallback
 }
 
 export const agentRoutes: RouteRecordRaw[] = [
@@ -29,7 +29,7 @@ export const agentRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/AgentListPage.vue'),
   },
   {
-    path: `/agents/:agentId(${TEAM_AGENT_IDS.join('|')})`,
+    path: `/agents/:agentId(${TEAM_AGENT_IDS.filter((id) => id !== 'personal').join('|')})`,
     name: 'team-agent-chat',
     component: () => import('./pages/TeamAgentChatRoute.vue'),
     meta: { parent: 'agent-list' },
@@ -49,14 +49,14 @@ export const agentRoutes: RouteRecordRaw[] = [
     component: () => import('./pages/TeamAgentChatRoute.vue'),
     meta: { parent: 'agent-list' },
     props: route => ({ agentId: 'secretary', staffId: String(route.params.staffId) }),
-    beforeEnter: adminOnly,
+    beforeEnter: () => adminOnly({ name: 'team-agent-chat', params: { agentId: 'secretary' }, replace: true }),
   },
   {
     path: '/agents/personal-assignments',
     name: 'personal-assignments',
     component: () => import('./pages/PersonalAssignmentsPage.vue'),
     meta: { parent: 'agent-list' },
-    beforeEnter: adminOnly,
+    beforeEnter: () => adminOnly({ name: 'agent-list', replace: true }),
   },
   {
     path: '/agents/:agentId',

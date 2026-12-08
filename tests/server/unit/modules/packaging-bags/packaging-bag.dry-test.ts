@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { stubClearStockTake } from '../../stock-take-freeze.fixture.js'
 import { deriveGVizColumns, GVizQueryBuilder } from '../../../../../server/shared/repositories/utils/gviz-query.builder.js'
 import type { z } from 'zod'
 import { PackagingBagService } from '../../../../../server/modules/packaging-bags/packaging-bag.service.js'
-import { packagingBagRoutes } from '../../../../../server/modules/packaging-bags/packaging-bag.module.js'
+import { packagingBagRoutes, packagingBagService } from '../../../../../server/modules/packaging-bags/packaging-bag.module.js'
 import type { PackagingBagServiceOptions } from '../../../../../server/modules/packaging-bags/packaging-bag.service.js'
 import { JobTicketTransitionService } from '../../../../../server/modules/job-tickets/job-ticket-transition.service.js'
 import { WeightPhotoTicketService } from '../../../../../server/modules/order-images/weight-photo-ticket.service.js'
@@ -277,6 +278,26 @@ try {
   for (const weightKg of [null, 0.1, 200, 20.5]) assert.equal(packagingBagConfirmRequestSchema.safeParse({ ...request, bags: [{ ...request.bags[0], weightKg }] }).success, true)
   const unknown = await packagingBagRoutes.item!.handleRequest({ method: 'POST', body: request, params: { id: 'other' }, query: {}, headers: {} })
   assert.equal(unknown.status, 404)
+  stubClearStockTake()
+  const originalConfirm = packagingBagService.confirm
+  try {
+    let calls = 0
+    packagingBagService.confirm = async payload => {
+      calls++
+      assert.equal((payload as { createdBy: string }).createdBy, 'session-staff')
+      return { bags: [] }
+    }
+    const staff = { staffId: 'session-staff', role: 'staff' as const, name: 'Packer', email: '', departments: [] }
+    const confirm = { method: 'POST', body: request, params: { id: 'confirm' }, query: {}, headers: {} }
+    assert.equal((await packagingBagRoutes.item!.handleRequest({ ...confirm, staff })).status, 403)
+    assert.equal((await packagingBagRoutes.item!.handleRequest({ ...confirm, staff: { ...staff, departments: ['Washing'] } })).status, 403)
+    assert.equal(calls, 0)
+    assert.equal((await packagingBagRoutes.item!.handleRequest({ ...confirm, staff: { ...staff, departments: ['Packaging'] } })).status, 200)
+    assert.equal((await packagingBagRoutes.item!.handleRequest({ ...confirm, staff: { ...staff, role: 'admin' } })).status, 200)
+    assert.equal(calls, 2)
+  } finally {
+    packagingBagService.confirm = originalConfirm
+  }
   console.log('packaging-bag.dry-test: OK (validation, every partial write retry, no EARN repair, print ordering/payload/flags)')
 } finally {
   console.error = originalError

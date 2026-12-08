@@ -20,6 +20,20 @@ imports in `server/api/route-registry.ts`, uses an explicit `.js` extension. Typ
 `vercel dev` do not reliably detect a missing extension under the native ESM production runtime;
 run a real Vercel build or deployment before accepting a change that affects backend module imports.
 
+## Permissions
+
+The gateway applies the pinned route table in [shared/permissions](../../../shared/permissions/)
+after resolving the Staff actor and selecting the handler. Firebase and Staff API key callers use
+the same roles. Admins pass the table. Employees need a matching method and path grant, and
+module-level checks still apply. Public routes, session bootstrap, Firebase onboarding, and the
+exact invoice print-key request have dedicated checks.
+
+Job-ticket PATCH checks the persisted department. Start, advance and bulk completion check the
+requested department. Bag item writes and packaging confirmation require Packaging. Admins bypass
+department checks. Empty Staff departments allow no department-scoped writes. Completing a delivery
+appointment or a work order uses the permission for the edit to close related records across
+departments. Retrying the completion closes records that are still open.
+
 ## Contracts and validation
 
 - Feature API schemas and enums live in `contracts/<feature>/`; they satisfy
@@ -64,7 +78,8 @@ wrong materialized view in its Apps Script source rather than guessing in the AP
 
 The staff-authenticated `bag-items` module exposes collection GET and POST only.
 GET requires at least one of `bagId` or `orderId` and applies supplied filters with equality.
-POST records a garment in a bag, generating its short id and stamping the append timestamp.
+POST validates the bag image, its order and the garment's Packaging ticket before recording the
+assignment, then generates its short id and stamps the append timestamp.
 An existing `bag_id` / `laundry_item_id` pair returns its original row without another append.
 This read-before-append check is not atomic across concurrent requests because Sheets has
 no unique-pair constraint. See `docs/features/orders/contracts/bag-item.md` for the contract.
@@ -95,32 +110,13 @@ Create requires `id`, `customerId`, and `createdBy`; optional fields are `itemId
 `notes`, and `imageUrl`. The nullable cover photo URL is stored in physical column L,
 `image_url`, after `deleted_by`. PATCH requires `updatedBy` and at least one of those optional
 fields; null clears an optional field, including the cover photo URL. Identity, customer, creation and deletion fields are not patchable.
-The gateway also accepts `PATCH /api/laundry-items/:id` (exactly two path segments) with
-`x-service-key` exactly matching server-only `AI_SERVICE_KEY` via `crypto.timingSafeEqual` on equal-length buffers; an unset or blank key disables this exception, and a wrong key falls through to normal staff authentication.
-On this laundry route the key permits only `itemId` and optional `updatedBy` (other fields return 403).
-The same key also permits collection/item appointments GET, collection POST, item PATCH, and
-collection/item customers GET; job-ticket collection/department-work GET; work-order collection GET; work-transaction collection GET;
-staff directory GET (exactly `GET /api/staff/directory`);
-work-order item PATCH, with either `status` set to COMPLETED or `dueDate` alone (other bodies return 403);
-and job-ticket complete-order, complete-orders, and reopen POST. Job-ticket AI writes are limited to Washing and Ironing.
-These service-key routes resolve their actor via `findStaffById('AI')`
-from the active Staff allowlist; a missing or inactive AI row returns 403. Actor fields are replaced
-with that row's StaffId. The read-only secretary status route uses the same key without a Staff actor.
-Other methods and routes retain their normal authentication.
 The shared CRUD handler supplies authenticated staff actors. Repository audit declarations
 stamp `created_at` on append and `updated_at` on update using Bangkok `yyyy-MM-dd HH:mm:ss`.
 Item GET/PATCH validate the same tag format and return 404 for missing rows. There is no delete
 endpoint. Job-ticket orchestration remains outside this module.
 
-Appointments retain generic CRUD behind an appointment-specific request boundary. For the literal
-StaffId AI and for secretary requests, create accepts Bangkok today through today+13 inclusive, excludes Tuesdays, and
-requires today's slot start to be strictly later than the current Bangkok minute. PATCH changing
-the stored date accepts tomorrow through today+14 inclusive, excluding Tuesdays (shop closed). Unchanged dates
-(compared after sheet-date normalization), cancellations (`status: CANCELLED`), and PATCHes without
-a date have no date policy. Other staff retain existing behavior. Date policy failures return 422 with a readable message and applicable date bounds before
-any write. See [Delivery order links](../../features/appointments/delivery-orders.md) for the link
-contract. AI and secretary link edits return 400 for an appointment already marked
-COMPLETED, CANCELLED, or NO_SHOW. These checks use a separate appointment read.
+Appointment reads and writes use the shared CRUD boundary. The requested method, actor role and
+appointment contract govern the request. See [Delivery order links](../../features/appointments/delivery-orders.md).
 
 `POST /api/laundry-items/register` accepts `{ customerId, garments: [{ tag, imageUrl, itemId }] }`
 with at least one unique tag and a nullable itemId. The session supplies `createdBy` and the
@@ -326,18 +322,17 @@ JSON, schema, and count-mismatch failures and redact the print server URL and Ac
 
 ## Environment and external state
 
-The gateway leaves `portal` and `delivery-tracking` public. Outside the key-authenticated staff directory and secretary status routes,
-the `staff` module verifies identity through
+The gateway leaves `portal` and `delivery-tracking` public. The `staff` module verifies identity through
 `authenticateIdentity`. Firebase ID tokens in `Authorization: Bearer` are verified using the
 public keys for `FIREBASE_PROJECT_ID` and must carry a verified email.
 The restricted `Staff` tab in `STAFF_SPREADSHEET_ID` is read through the authenticated Sheets
 API, never GViz. The active allowlist includes `admin`, `staff`, `intake`, `customer_service`,
-`delivery`, and `device` roles and is cached for 60 seconds. Successful staff POST and PATCH
+and `delivery` roles and is cached for 60 seconds. Successful staff POST and PATCH
 invalidate that instance's cache; an older
 in-flight read cannot repopulate the cache after invalidation.
 
 `GET /api/auth/me` still requires an active allowlist entry (403 otherwise) and returns its
-staffId, email, name, and role. The staff module receives the verified email and, when listed, the
+staffId, email, name, role, and departments. The staff module receives the verified email and, when listed, the
 active StaffMember. Unregistered verified identities can still register and request their own row.
 Protected routes in other modules require approved staff through `authenticate`: missing or
 invalid tokens return 401, and identities outside the active allowlist return 403. The approved
@@ -378,10 +373,9 @@ OrderForm tab once and aggregates it in memory, including per-day detail in `day
 | --- | --- | --- |
 | `GET /api/staff/me` | Valid token | Own row including pending/inactive rows; 404 if absent |
 | `POST /api/staff` | Valid token | Register own verified email; 201, or 409 for any existing email |
-| `GET /api/staff` | Approved staff; verified identities without an approved StaffMember return 401 | All employee and device rows with nonempty Email, including pending and inactive profiles and legacy blank StaffIds |
-| `GET /api/staff/directory` | Approved staff, AI service key, or secretary proxy key with assistant identity | Rows projected to `{ staffId, name, role, active, departments }`. Staff and secretaries receive active and inactive assistants for history names. The literal AI directory supplies assignment recipients and excludes assistants. |
-| `GET /api/staff/:staffId/secretary-status` | AI service key only | Live Secretary eligibility with owner role when enabled and a reason otherwise. |
-| `GET /api/staff/:staffId` | Active admin | Staff row, or 404 |
+| `GET /api/staff` | Approved staff; verified identities without an approved StaffMember return 401 | All Staff rows with nonempty Email, including pending and inactive profiles and legacy blank StaffIds |
+| `GET /api/staff/directory` | Approved Staff | Rows projected to `{ staffId, name, role, active, departments }`. |
+| `GET /api/staff/:staffId` | Approved Staff | Staff row, or 404 |
 | `PATCH /api/staff/:staffId` | Active admin | Updated row, or 404; own role/active fields return 409 |
 
 Admin routes return 403 for callers outside the active admin allowlist. There is no staff
@@ -406,56 +400,9 @@ case-insensitive; Sheets provides no atomic unique-email constraint across concu
 See [Staff registration and management](../../features/staff/registration.md) for department mapping
 and missing-column behavior.
 
-### Secretary
-
-The secretary has its own Staff row with the exact StaffId `AI-<owner StaffId>`, a display name,
-role `assistant`, Active true, and a unique non-login Email. The Vercel gateway compares
-`x-secretary-key` with the server-only `SECRETARY_PROXY_KEY` using a timing-safe comparison
-and resolves `x-assistant-id` against the Staff sheet on every request. An unset or blank key
-disables secretary access. The assistant and its owner must both be active. The owner must have
-the `admin` role or an employee role.
-Both StaffIds must occur exactly once, counting rows with blank Email cells. The literal legacy `AI`
-row cannot own a secretary.
-The owner's current role and Departments determine permissions. The assistant carries its own
-Departments, and `onBehalfOf` carries the owner's Departments. Audit fields record the
-secretary's own StaffId. Combining these headers with another authentication method, sending
-`x-assistant-id` with the legacy service key, or failing identity resolution returns 403.
-
-The gateway checks the following allowlist before loading the route module. Bodies contain only
-the fields listed for that operation. The server adds the audit actor.
-
-| Request | Allowed inputs and owner permissions |
-| --- | --- |
-| GET `staff/directory`, `customers/:id`, `appointments/:id` | Any eligible owner |
-| GET `customers` | Any eligible owner, with `keyword`, `page`, `perPage` |
-| GET `appointments` | Any eligible owner, with `appointmentDate`, `customerId`, `page`, `perPage` |
-| GET `work-orders` | Any eligible owner, with `customerId`, `page`, `perPage`, `sortOrder` |
-| GET `job-tickets` | Any eligible owner, with `orderId` or `laundryItemId`, plus `page`, `perPage`, `sortBy`, `sortOrder` |
-| GET `job-tickets/department-work` | Any eligible owner, with `department` |
-| GET `attendance` | Any eligible owner, with only `week` (string date); returns active attendance for that Monday-Sunday week. |
-| POST `attendance/day-off` | Any eligible owner, with exactly `{ workDate }`; books `DAY_OFF` for `onBehalfOf.staffId`, with the assistant StaffId in `created_by`. |
-| POST `job-tickets/complete-order` or `job-tickets/reopen` | Admin or employee assigned to the requested department. Both take `orderId` and `department`. Reopen also requires `reason` and `ticketIds`. |
-| POST `job-tickets/complete-orders` | Admin or employee assigned to the requested department. Takes `department` and `orderIds` with 1 to 200 unique order IDs. |
-| POST `appointments` | Admin. Required fields are `customerId`, `customerName`, `customerCode`, `phone`, `address`, `location`, `appointmentType`, `appointmentDate`, and `timeSlot`. Optional fields are `notes`, `vehicle`, `pickupOrderId`, `deliveryOrderId`, and `deliveryOrderIds`. |
-| PATCH `appointments/:id` | Admin can reschedule with `appointmentDate`, `timeSlot`, and `status` set to `PENDING`, cancel with `status` set to `CANCELLED`, or replace links with only a `deliveryOrderIds` array. Any eligible owner can complete with `status` set to `COMPLETED`. |
-| PATCH `work-orders/:id` | Any eligible owner, with only `status` set to `COMPLETED`. |
-
-Appointment completion cascades to the stored delivery orders. Ordinary web requests
-log downstream failures and return the appointment. AI and secretary requests return 500
-after a downstream failure, with `appointmentId` and `failedOrderIds` in the error details.
-The details also include `orderId` for a single linked order. Sending COMPLETED again
-retries the cascade. Secretary ticket close awards no score.
-A reopen VOID records the secretary as creator and credits the original EARN subject.
-
-Secretary day-off booking uses the same rules as self-booking: tomorrow through today+14 inclusive
-in Bangkok, one active row per owner/date, one `DAY_OFF` per date, and one `DAY_OFF` per owner
-per Monday-Sunday week. The owner must be an admin or have an employee role. An assistant without
-`onBehalfOf` cannot book. Attendance admin create (`POST attendance`), PATCH and DELETE stay
-forbidden through the proxy, including for admin owners. The existing Attendance columns are unchanged.
-
-Assistant rows are excluded from Firebase identity, staff cards, device operators, employee
-rosters, attendance records and day-off conflicts, KPI rankings, and active staff eligibility
-for ticket provisioning and weight-photo checks.
+Appointment completion closes the stored delivery orders. A partial cascade returns HTTP 500
+with `appointmentId` and `failedOrderIds`. A direct work-order cascade failure returns `orderId`
+and `failedTicketIds` when the ticket IDs are known. Repeating the COMPLETED update retries the cascade.
 
 App startup, the route guard and the preloaded data are described in
 [App startup](../frontend/app-startup.md). Frontend writes record
@@ -482,9 +429,9 @@ session tab and fails closed if it cannot read one.
 
 | Method and path | Role | Request and effect |
 | --- | --- | --- |
-| `GET /api/stock-takes` | Signed-in staff | Returns the active session or null. |
+| `GET /api/stock-takes` | Admin | Returns the active session or null. |
 | `POST /api/stock-takes` | Admin | Accepts optional `notes` and opens a session if none is active. |
-| `POST /api/stock-takes/scans` | Signed-in staff | Accepts `sessionId` and `scans`, returns the accepted normalized scans and number added to the open session, and lists rejected scans with the most recent order's route. A scan is rejected when the tag has live item tickets but none in the scanned department (Packaging for Packed). |
+| `POST /api/stock-takes/scans` | Admin | Accepts `sessionId` and `scans`, returns the accepted normalized scans and number added to the open session, and lists rejected scans with the most recent order's route. A scan is rejected when the tag has live item tickets but none in the scanned department (Packaging for Packed). |
 | `POST /api/stock-takes/close` | Admin | Accepts `sessionId` and ends scanning. |
 | `POST /api/stock-takes/cancel` | Admin | Accepts `sessionId` and abandons the active session before any corrections have been applied. |
 | `GET /api/stock-takes/report` | Admin | Requires the `sessionId` query parameter and returns order accounting, observations that need review, and skipped plans. |
@@ -556,29 +503,8 @@ numbers, plan status, future wiring claims, or other expiring project status in 
 comments that describe changed behavior in the same change; prefer an executable guard or test when
 the rule can be enforced.
 
-## Write actors and shared devices
+## Write actors
 
 Handlers replace request-body actor fields with the resolved `req.staff.staffId` before invoking services. Unauthenticated actor-bearing writes return unauthorized. Existing request schemas stay unchanged: callers may still send actor fields, but those values are ignored. The shared CRUD route factory declares create/update actor fields per module; workflow handlers use the same session-actor helper. Payment creation/review and invoice creation/status updates pass the StaffId as a separate service argument instead of using fallback actors.
 
-This applies to job-ticket start-order, advance, and update; packaging confirmation; before/after photo creation, update, and reassignment; order images; work orders; order-item creation, update, and quantity reassignment; bag items; customer registration/update; packages; issue reports; appointments; customer-package purchases and package transactions. WashQueue and complete-order retain their existing session-derived actors. Read-only modules and print submissions have no persisted actor field to replace. Staff registration and management use authenticated Google identity and admin checks rather than a client actor.
-
-Device sessions resolve `X-Operator-Id` through active Staff rows outside auth/staff routes. The operator's request role is capped to staff. Without an operator only GET is allowed. See [shared-device operator flow](../../features/staff/shared-device.md).
-
-## Staff secretary administration routes
-
-`GET /api/staff/secretary/:staffId` and `PATCH /api/staff/secretary/:staffId` are Firebase
-admin-only nested routes in the existing staff module, dispatched through `api/[...path].ts`.
-No additional Vercel function is created. PATCH accepts `{ active: boolean }`; response data is
-`{ staffId, assistantId, exists, active }`. The owner ID is the final path segment, following the
-existing `nestedItem` convention. These routes are outside the AI and secretary service-key
-allowlists. See [Staff administration](../../features/staff/registration.md#secretary-administration)
-for validation, persistence and idempotency; contracts are in `contracts/staff/staff-api.schema.ts`.
-Language/Codex settings GET and POST belong to MagicwashAI at `/secretary/settings`, not Vercel.
-
-MagicwashAI's main container reads `GET /api/staff/:staffId/secretary-status` through the same
-catch-all. It sends its `WEBAPP_SERVICE_KEY` as `x-service-key`; Vercel compares it with
-`AI_SERVICE_KEY`. This route requires the service key and has no Staff actor. It reads Staff live
-using the same eligibility check as Secretary identity resolution and sets `Cache-Control: no-store`.
-Success data is `{ enabled: true, role }` for an admin or employee role, or `{ enabled: false, reason }`, where
-`reason` is `owner-missing`, `owner-inactive`, `assistant-missing`, `assistant-inactive`,
-`duplicate-rows`, or `wrong-role`. A sheet read failure returns 5xx so MagicwashAI can retry.
+This applies to job-ticket start-order, advance, and update; packaging confirmation; before/after photo creation, update, and reassignment; order images; work orders; order-item creation, update, and quantity reassignment; bag items; customer registration/update; packages; issue reports; appointments; customer-package purchases and package transactions. WashQueue and complete-order retain their existing session-derived actors. Read-only modules and print submissions have no persisted actor field to replace. Staff registration and management use authenticated identity and the Staff route checks.

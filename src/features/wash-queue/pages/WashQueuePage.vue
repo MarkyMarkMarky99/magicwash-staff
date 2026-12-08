@@ -352,7 +352,7 @@ onMounted(() => {
   void machines.load()
   void products.load()
   void programs.load()
-  if (!staff.loaded) void staff.load()
+  if (!staff.directoryLoaded) void staff.loadDirectory()
   timer = setInterval(refresh, 30_000)
   document.addEventListener('visibilitychange', refreshVisible)
   document.addEventListener('pointerdown', closeOpenRow, true)
@@ -376,9 +376,9 @@ async function refreshList(): Promise<void> {
       <GenericTabs :tabs="tabs" :active-key="activeTab" @select="changeTab" />
     </template>
 
-    <div v-if="notice || staff.error || machines.error || products.error || programs.error" class="space-y-2 px-4 pt-3">
+    <div v-if="notice || staff.directoryError || machines.error || products.error || programs.error" class="space-y-2 px-4 pt-3">
       <WashQueueNotice v-if="notice" tone="error" :message="notice" :dismissible="Boolean(errorMessage)" @dismiss="errorMessage = null" />
-      <WashQueueNotice v-if="staff.error" tone="warning" message="Could not load staff names." />
+      <WashQueueNotice v-if="staff.directoryError" tone="warning" message="Could not load staff names." />
       <WashQueueNotice v-if="machines.error" tone="warning" :message="machines.error" />
       <WashQueueNotice v-if="programs.error" tone="warning" :message="programs.error" />
       <WashQueueNotice v-if="products.error" tone="warning" :message="products.error" />

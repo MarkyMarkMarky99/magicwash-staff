@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { useCan } from '@/data/auth/use-can'
 import ListPageLayout from '@/shared/layouts/ListPageLayout.vue'
 import GenericTabs from '@/shared/components/GenericTabs.vue'
 import { invalidate } from '@/shared/api/response-cache'
@@ -13,6 +14,7 @@ import { useIssueReportStore } from '../stores/issue-report.store'
 defineOptions({ name: 'IssueReportListPage' })
 
 const router = useRouter()
+const can = useCan()
 const issueReportStore = useIssueReportStore()
 const { items, loading, error, loaded } = storeToRefs(issueReportStore)
 const activeKey = ref('ALL')
@@ -57,6 +59,7 @@ async function refreshList(): Promise<void> {
       >
         <template #actions>
           <button
+            v-if="can('POST', '/issue-reports')"
             type="button"
             class="-my-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 active:bg-primary/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
             aria-label="แจ้งปัญหาใหม่"

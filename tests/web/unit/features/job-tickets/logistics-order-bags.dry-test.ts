@@ -197,7 +197,7 @@ const destinations: any[] = []
 const ticketStore = { tickets: local.page.tickets.value, loading: false, error: null, loadDepartment: async () => {}, activateDepartment: () => {}, releaseDepartment: () => {}, clearDay: () => {}, loadDay: async () => true }
 const departmentDependencies = { ...departmentWork, computed, ref, watch,
   useScannerGunInput: () => {}, useScanNotice,
-  useAuthStore: () => ({ isAdmin: false }),
+  useCan: () => (method: string) => method === 'GET',
   useRoute: () => departmentRoute, useRouter: () => ({ push: async (to: any) => { destinations.push(to) } }),
   useJobTicketStore: () => ticketStore, useCustomerStore: () => ({ customers: [] }), ...ticketItemType, useItemsStore: () => ({ items: [], loading: false, load: async () => {} }),
   onActivated: () => {}, onDeactivated: () => {}, onBeforeRouteLeave: () => {}, onBeforeRouteUpdate: () => {}, onBeforeUnmount: () => {},

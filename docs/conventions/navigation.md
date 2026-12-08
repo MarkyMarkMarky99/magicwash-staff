@@ -14,6 +14,12 @@ audit_sources:
 
 Feature routes are flat. Do not introduce nested `children` routes.
 
+Declare the API requirement of a protected page in `meta.permission` as `{ method, path }`, with
+a path relative to `/api`. Named segments such as `:orderId` resolve from the route parameters.
+The router and navigation drawer share this check. Use `meta.departmentScoped` for department
+work and its order-bags routes. The guard also checks the signed-in Staff member's department
+membership against the route parameter, and admins can open all departments.
+
 ## Routed forms
 
 Other features open a form with `router.push` and a shared route-location builder from

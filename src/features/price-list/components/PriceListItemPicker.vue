@@ -10,6 +10,7 @@ import ImageOrIcon from '@/shared/components/ImageOrIcon.vue'
 import CloseButton from '@/shared/components/CloseButton.vue'
 import { serviceTypeLabel, serviceTypeLabelEn } from '@/shared/utils/service-type-labels'
 import { groupItemTypes, groupVariants } from '../utils/price-list-picker-groups'
+import { useCan } from '@/data/auth/use-can'
 import { comparePriceListCategories, defaultItemCategory, defaultItemSubcategory } from '../utils/price-list-display'
 
 type PriceListItem = z.infer<typeof priceListListResponseSchema>
@@ -32,6 +33,7 @@ const emit = defineEmits<{
   select: [item: T]
 }>()
 
+const can = useCan()
 const search = ref('')
 const category = ref<string | null>(null)
 const subcategory = ref<string | null>(null)
@@ -198,7 +200,7 @@ function formatPrice(price: number): string {
 
         <div v-if="selectionMode === 'item' || (!loading && !error && typeGroups.length)" class="flex items-center justify-between gap-3 px-4 pt-5">
           <h2 v-if="!loading && !error && typeGroups.length" class="font-headline text-lg font-bold text-on-surface">Items</h2>
-          <button v-if="selectionMode === 'item'" type="button" :disabled="!category || !subcategory" class="ml-auto font-label text-xs font-bold tracking-wide text-primary focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime disabled:cursor-not-allowed disabled:opacity-40" @click="emit('create', category, subcategory)">NEW ITEM</button>
+          <button v-if="selectionMode === 'item' && can('POST', '/items')" type="button" :disabled="!category || !subcategory" class="ml-auto font-label text-xs font-bold tracking-wide text-primary focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime disabled:cursor-not-allowed disabled:opacity-40" @click="emit('create', category, subcategory)">NEW ITEM</button>
         </div>
         <div v-if="loading" class="grid grid-cols-2 gap-3 p-4" aria-busy="true" aria-label="Loading price list items">
           <div v-for="n in 6" :key="n" class="overflow-hidden rounded-2xl bg-surface-container-low">

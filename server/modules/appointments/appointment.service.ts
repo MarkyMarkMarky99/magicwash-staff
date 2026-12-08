@@ -91,7 +91,7 @@ export class AppointmentService extends BaseCrudService<
     this.generateAppointmentId = input.generateAppointmentId ?? defaultAppointmentId
   }
 
-  override async update(id: string, payload: unknown, options?: { reportCascadeFailure: boolean }): Promise<AppointmentUpdateResponse> {
+  override async update(id: string, payload: unknown): Promise<AppointmentUpdateResponse> {
     const request = parseOrThrow(appointmentApiContract.request.update, payload)
     const appointment = await super.update(id, request)
     if (request.status === 'COMPLETED' && isDelivery(appointment.appointmentType)) {
@@ -104,7 +104,7 @@ export class AppointmentService extends BaseCrudService<
           console.error('Failed to complete delivery order', { orderId, error })
         }
       }
-      if (failedOrderIds.length > 0 && options?.reportCascadeFailure) {
+      if (failedOrderIds.length > 0) {
         throw ApiError.internal('Appointment completed, but linked order completion could not be confirmed', {
           appointmentId: appointment.appointmentId,
           ...(appointment.deliveryOrderId === null ? {} : { orderId: appointment.deliveryOrderId }),
@@ -167,12 +167,11 @@ export class AppointmentService extends BaseCrudService<
     const order = await this.readCustomerOrder(workOrders, orderId, customerId)
     if (order.status === 'CANCELLED') return
     const { withStockTakeFreezeGuard } = await import('../../shared/services/stock-take-freeze.js')
-    const options = { reportCascadeFailure: true }
     await withStockTakeFreezeGuard(async () => {
       if (order.status === 'COMPLETED') {
-        await workOrders.closeOpenTicketsForCompletedOrder(orderId, updatedBy, options)
+        await workOrders.closeOpenTicketsForCompletedOrder(orderId, updatedBy)
       } else {
-        await workOrders.update(orderId, { status: 'COMPLETED', updatedBy }, options)
+        await workOrders.update(orderId, { status: 'COMPLETED', updatedBy })
       }
     })
   }

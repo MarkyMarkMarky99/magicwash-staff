@@ -1,4 +1,3 @@
-import { useOperatorStore } from '@/data/operator/operator.store'
 import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import { disablePushForSignOut, syncPush } from '@/data/team-agent/push-notifications'
 import { defineStore } from 'pinia'
@@ -10,6 +9,7 @@ import { clearStaffSession, getStoredStaffSession, saveStaffSession } from '@/sh
 import { getMyStaff, type StaffDto } from '@/data/staff/staff.service'
 import { setSignedInStaffId } from '@/shared/config/actor'
 import { ApiError } from '@/shared/api/api-client'
+import { applyCacheIdentity } from './cache-identity'
 import { completeRedirectSignIn, onUserChanged, signInWithGoogle, signInWithGoogleRedirect, signOutUser } from '@/shared/api/firebase-auth'
 
 /**
@@ -31,7 +31,6 @@ function signInError(reason: unknown): string | null {
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  const operatorStore = useOperatorStore()
   const status = ref<AuthStatus>('loading')
   const staff = ref<StaffSession | null>(null)
   watch(staff, () => setSignedInStaffId(staff.value?.staffId ?? null), { immediate: true, flush: 'sync' })
@@ -63,7 +62,6 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function markSignedOut(): void {
-    operatorStore.clear()
     staff.value = null
     pendingStaff.value = null
     email.value = null
@@ -73,6 +71,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function markSignedIn(session: StaffSession, method: SignInMethod): void {
+    // Cached Staff-scoped responses belong to one StaffId and role. A switch inside this page
+    // also leaves the previous account's data in the stores, so the page starts over.
+    const identityChange = applyCacheIdentity(session.staffId, session.role)
     staff.value = session
     pendingStaff.value = null
     if (method === 'staffKey') email.value = session.email || null
@@ -91,6 +92,7 @@ export const useAuthStore = defineStore('auth', () => {
         void syncPush(controller.signal)
       }
     }
+    if (identityChange === 'switched') globalThis.location?.reload()
   }
 
   async function checkStaffKeySession(id: number): Promise<void> {
@@ -239,7 +241,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function signOut(): Promise<void> {
     sequence += 1
-    operatorStore.clear()
     error.value = null
     pushSession?.controller.abort()
     if (pushSession || role.value === 'admin' || isEmployeeRole(role.value)) await disablePushForSignOut()

@@ -11,10 +11,12 @@ import BaseSwipeCard from '@/shared/components/BaseSwipeCard.vue'
 import BaseRowCard from '@/shared/components/BaseRowCard.vue'
 import CardLeadingIcon from '@/shared/components/CardLeadingIcon.vue'
 import { presentationFor } from '../order-status-presentation'
+import { useCan } from '@/data/auth/use-can'
 
 type WorkOrderListDto = z.infer<typeof workOrderListResponseSchema>
 export type OrderRowData = WorkOrderListDto & { customerName?: string | null; customerIndex?: string | null }
 
+const can = useCan()
 const baseCard = ref<InstanceType<typeof BaseSwipeCard> | null>(null)
 const updating = ref(false)
 const toast = ref<string | null>(null)
@@ -63,6 +65,7 @@ function selectOrder() {
   emit('select', props.order.orderId)
 }
 
+const canEdit = computed(() => can('PATCH', `/work-orders/${props.order.orderId}`))
 const customerLabel = computed(() => formatCustomerLabel(props.order.customerName?.trim() ? props.order.customerName : props.order.customerId, props.order.customerIndex))
 const dateLineSlot = computed(() => props.showCustomerName ? 'line2' : 'line1')
 const noteLineSlot = computed(() => props.showCustomerName ? 'line3' : 'line2')
@@ -77,10 +80,10 @@ const noteLineSlot = computed(() => props.showCustomerName ? 'line3' : 'line2')
         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
       </button>
     </div>
-    <BaseSwipeCard ref="baseCard" :disabled="updating" :swipeable="true" :pressable="true" :left-actions="1" @tap="selectOrder">
+    <BaseSwipeCard ref="baseCard" :disabled="updating" :swipeable="canEdit" :pressable="true" :left-actions="canEdit ? 1 : 0" @tap="selectOrder">
       <template #left-panel>
         <div class="absolute inset-0 flex items-center justify-end bg-primary/80 text-on-primary">
-          <button type="button" :disabled="updating" class="flex w-16 shrink-0 flex-col items-center gap-0.5 transition-all hover:scale-110 disabled:opacity-50" @click.stop="openEdit">
+          <button v-if="canEdit" type="button" :disabled="updating" class="flex w-16 shrink-0 flex-col items-center gap-0.5 transition-all hover:scale-110 disabled:opacity-50" @click.stop="openEdit">
             <span class="material-symbols-outlined text-[20px]" :class="updating ? 'animate-spin' : ''" aria-hidden="true">{{ updating ? 'sync' : 'edit' }}</span>
             <span class="font-label text-[8px] font-bold uppercase">{{ updating ? 'Opening…' : 'Edit' }}</span>
           </button>

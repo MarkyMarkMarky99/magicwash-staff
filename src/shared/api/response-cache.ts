@@ -142,6 +142,18 @@ export function invalidate(path?: string): void {
   notifyInvalidation(pathname)
 }
 
+/**
+ * Drop every cached response, in memory and persisted, without notifying listeners.
+ *
+ * For a change of signed-in identity: the next account must not read the previous one's entries,
+ * and nothing is loaded yet that would need a refetch.
+ */
+export function clearAllCached(): void {
+  entries.clear()
+  totalBytes = 0
+  clearPersisted()
+}
+
 function notifyInvalidation(path: string | undefined): void {
   for (const listener of invalidationListeners) {
     try {

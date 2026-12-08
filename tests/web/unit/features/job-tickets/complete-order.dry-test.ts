@@ -36,7 +36,7 @@ const savedQueueKey = 'department-work:scan-queue:Packaging:In Progress'
 function harness(savedQueue?: unknown) {
   const scope = effectScope()
   const route = reactive({ params: { department: 'packaging' }, query: { status: 'IN PROGRESS' }, name: 'department-work' })
-  const auth = reactive({ isAdmin: true })
+  const auth = reactive({ canComplete: true })
   const requests: unknown[] = []
   const navigation: unknown[] = []
   const tickets = ref([job('pending'), job('progress', 'In Progress'), { ...job('no-tag'), laundryItemId: null },
@@ -54,7 +54,7 @@ function harness(savedQueue?: unknown) {
   const dependencies = {
     ...departmentWork, usesDepartmentRouteSync, ApiError, computed, nextTick, ref, watch,
     useScannerGunInput: (onScan: (value: string) => void) => { scanGun = onScan }, useScanNotice,
-    useAuthStore: () => auth, useItemsStore: () => ({ items: [], loading: false, load: async () => {} }), ...ticketItemType, useCustomerStore: () => ({ customers: [] }),
+    useCan: () => (method: string) => method === 'GET' || auth.canComplete, useItemsStore: () => ({ items: [], loading: false, load: async () => {} }), ...ticketItemType, useCustomerStore: () => ({ customers: [] }),
     useJobTicketStore: () => ({
       get tickets() { return tickets.value },
       loadDepartment: async (...args: unknown[]) => { refreshes.push(args); return true },
@@ -189,26 +189,26 @@ restored.scope.stop()
 const ui = harness()
 for (const department of ['washing', 'drycleaning', 'ironing', 'packaging', 'logistics']) {
   ui.route.params.department = department
-  for (const isAdmin of [false, true]) {
-    ui.auth.isAdmin = isAdmin
+  for (const canComplete of [false, true]) {
+    ui.auth.canComplete = canComplete
     for (const status of ['ALL', 'PENDING', 'IN PROGRESS', 'COMPLETED']) {
       ui.route.query.status = status
-      assert.equal(ui.page.showCompleteOrder.value, isAdmin && status === 'IN PROGRESS')
+      assert.equal(ui.page.showCompleteOrder.value, canComplete && status === 'IN PROGRESS')
       assert.equal(ui.page.showStartOrder.value, department !== 'logistics' && ['ALL', 'PENDING'].includes(status))
     }
   }
 }
 ui.route.params.department = 'packaging'
 ui.route.query.status = 'IN PROGRESS'
-ui.auth.isAdmin = true
+ui.auth.canComplete = true
 await nextTick()
 ui.page.completeOrderId.value = '123'
 assert.deepEqual(ui.page.completeOrderJobs.value.map((ticket: JobTicketDto) => ticket.id), ['pending', 'progress', 'no-tag'])
 assert.equal(ui.requests.length, 0, 'opening confirmation never writes')
-ui.auth.isAdmin = false
+ui.auth.canComplete = false
 await ui.page.completeOrder()
 assert.equal(ui.requests.length, 0, 'lost admin access cannot submit')
-ui.auth.isAdmin = true
+ui.auth.canComplete = true
 let finish!: (value: unknown) => void
 ui.setResult(new Promise(resolve => { finish = resolve }))
 ui.page.toggleTicket(ui.tickets.value[1])

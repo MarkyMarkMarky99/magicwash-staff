@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { jobTicketDepartmentSchema } from '../job-tickets/job-ticket-api.schema.js'
 import { staffRoleSchema } from '../staff/staff-api.schema.js'
 import type { ModuleApiContract } from '../shared/module-api-contract.js'
 
@@ -7,10 +8,8 @@ export const authMeResponseSchema = z.object({
   email: z.string(),
   name: z.string(),
   role: staffRoleSchema,
+  departments: z.array(jobTicketDepartmentSchema),
 })
-
-export const authCardResponseSchema = z.object({ staffId: z.string(), name: z.string() })
-export const authCardQuerySchema = z.object({ code: z.string().trim().min(1) })
 
 export const staffKeySchema = z.string().regex(/^MWK-[A-Za-z0-9_-]{43}$/)
 export const authKeySessionBodySchema = z.object({ key: z.string() }).strict()
@@ -20,7 +19,7 @@ export const authStaffKeyResponseSchema = z.object({ staffId: z.string(), key: s
 
 const authRequests = { create: z.never(), update: z.never(), keySession: authKeySessionBodySchema, staffKey: authStaffKeyBodySchema }
 const authResponses = {
-  list: authMeResponseSchema, detail: authMeResponseSchema, card: authCardResponseSchema,
+  list: authMeResponseSchema, detail: authMeResponseSchema,
   keySession: authKeySessionResponseSchema, staffKey: authStaffKeyResponseSchema,
 }
 

@@ -24,20 +24,16 @@ The first turn omits `sessionId`; later turns send the returned ID with only new
 
 `shared/ai-gateway/tasks/team-agent.ts` sends `POST /tasks/chat` with a team `agentId` through `callAiTask` and calls the `/agents/<agentId>/...` JSON endpoints through `callAiGatewayEndpoint`, which shares the base URL, Bearer token, deadline and error-envelope handling with `callAiTask`. Team requests have a 20 s deadline. A body wrapped in the success envelope is unwrapped. Billing history can carry a checked draft on the event's `proposal` field. See [Agent chat](../features/agents/agent-chat.md#team-agents).
 
+The browser's team-agent service sends Secretary chat requests to `<gateway>/secretary` using
+the signed-in staff member's Firebase Bearer token. This includes the admin's read-only view,
+whose history requests carry the target StaffId. See [Secretary chat](../features/agents/agent-chat.md#secretary-chat).
+
 ### Team agent event cards
 
 Agent history events may include an optional, nullable `card` alongside their reply text. The
 [Agent card contract](../../contracts/ai-gateway/agent-card.schema.ts) defines the supported card
 shapes. The history parser keeps valid cards and converts invalid cards to `null` so the event and
 its text remain available.
-
-## Secretary settings
-
-`shared/ai-gateway/tasks/secretary.ts` reads and updates settings using `/settings?staffId=<id>`
-on the secretary-specific base URL `<gateway>/secretary` (GET reads, POST updates). Settings use contract schemas in
-`contracts/ai-gateway/secretary-api.schema.ts` and validate the response owner ID as well as shape.
-The frontend team-agent service supplies the same Firebase token and base URL used by secretary chat.
-See [Secretary settings](../features/agents/agent-chat.md#secretary-settings).
 
 ## Direct chat and preferred language
 
@@ -56,9 +52,7 @@ upstream UTC ISO values.
 `shared/ai-gateway/tasks/preferences.ts` validates `GET /preferences?staffId=<id>` and
 `POST /preferences` with `{ staffId, language }`; both return `{ staffId, language }` and validate
 owner identity. Schemas are in `contracts/ai-gateway/preferences-api.schema.ts`. Frontend
-`src/data/preferences/` owns the service and store. The staff-page compatibility service still
-reads secretary settings for `codexReady`, but gets/saves language through main `/preferences`.
-Secretary enable/disable remains in the staff service.
+`src/data/preferences/` owns the service and store.
 
 The direct-chat store owns only the inbox and one open thread, session/generation guards, retry
 payloads, polling and revocable image URLs. See [Direct chat](../features/agents/direct-chat.md)

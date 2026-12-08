@@ -15,7 +15,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   },
 })
 
-const staff = { staffId: 'staff-id', email: '', name: 'Staff', role: 'staff' }
+const staff = { staffId: 'staff-id', email: '', name: 'Staff', role: 'staff', departments: ['Washing', 'Packaging'] }
 const token = 'test-staff-session'
 const key = `MWK-${'A'.repeat(43)}`
 const session = { token, expiresAt: new Date(Date.now() + 3_600_000).toISOString() }

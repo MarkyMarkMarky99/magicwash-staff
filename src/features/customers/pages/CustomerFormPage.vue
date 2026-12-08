@@ -7,6 +7,7 @@ import { ApiError } from '@/shared/api/api-client'
 import { createCustomer, getCustomerById, updateCustomer as saveCustomer } from '@/data/customers/customer.service'
 import { useCustomerStore } from '@/data/customers/customer.store'
 import { useAuthStore } from '@/data/auth/auth.store'
+import { useCan } from '@/data/auth/use-can'
 import FormOverlay from '@/shared/layouts/FormOverlay.vue'
 import { useCloseRoute } from '@/shared/navigation/use-close-route'
 import { takeCustomerCreatePrefill } from '@/shared/navigation/customer-create-prefill'
@@ -27,7 +28,9 @@ const { close } = useCloseRoute(props.customerId
 const router = useRouter()
 const customerStore = useCustomerStore()
 const authStore = useAuthStore()
-const { status, isAdmin } = storeToRefs(authStore)
+const { status } = storeToRefs(authStore)
+const can = useCan()
+const canEdit = computed(() => can('PATCH', `/customers/${props.customerId}`))
 const initializing = ref(isEdit.value)
 const original = ref<CustomerFormData | null>(null)
 let loadStarted = false
@@ -78,7 +81,7 @@ const parsed = computed(() => isEdit.value
   ? customerUpdateSchema.safeParse(changes.value)
   : customerCreateSchema.safeParse(payload.value))
 const canSubmit = computed(() => parsed.value.success && !saving.value && !initializing.value
-  && (!isEdit.value || isAdmin.value))
+  && (!isEdit.value || canEdit.value))
 
 async function loadCustomer() {
   if (loadStarted || !props.customerId) return
@@ -96,9 +99,9 @@ async function loadCustomer() {
   }
 }
 
-watch([status, isAdmin], () => {
+watch([status, canEdit], () => {
   if (!isEdit.value || status.value === 'loading') return
-  if (!isAdmin.value) void router.replace('/')
+  if (!canEdit.value) void router.replace('/')
   else void loadCustomer()
 }, { immediate: true })
 
@@ -156,7 +159,7 @@ async function submit() {
     @close="close"
     @submit="submit"
   >
-    <CustomerForm :edit-mode="isEdit" :model-value="customer" :phone-error="phoneError" :disabled="saving || initializing || (isEdit && !isAdmin)" @update:model-value="updateCustomer" />
+    <CustomerForm :edit-mode="isEdit" :model-value="customer" :phone-error="phoneError" :disabled="saving || initializing || (isEdit && !canEdit)" @update:model-value="updateCustomer" />
     <p v-if="formError" class="mt-3 text-sm text-error" role="alert">{{ formError }}</p>
   </FormOverlay>
 </template>

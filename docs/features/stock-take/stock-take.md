@@ -11,12 +11,12 @@ All UI text is English. The data layer is `src/data/stock-takes/` (`stock-take.s
 
 ## Count page
 
-Loads the active session on open, on returning to the page and when the signed-in operator changes. States:
+Loads the active session on open and when returning to the page. States:
 
 - No session: "No stock-take in progress" with a Refresh button.
 - Session `CLOSED`: "Counting has ended. An admin is reviewing the results". Scanning is off.
 - Session `OPEN`: the counting view below.
-- A load error shows the server message with Try again. A shared device account without a staff card scanned shows "Scan your staff card to start counting" and does not scan; scanning a card with the hardware scanner refreshes the page. A camera read of a staff card is passed to the operator store for device accounts and ignored otherwise.
+- A load error shows the server message with Try again.
 
 The counting view has:
 
@@ -26,7 +26,7 @@ The counting view has:
 - An acknowledgement strip for the last scan (tag, zone and bag, or the refusal reason), with sound and vibration through the shared scan feedback. A repeated tag in the same zone (and bag) is refused locally with "Already scanned here".
 - A running "N scanned" count, "N waiting to send" when the queue is not empty, and the last eight scans, each marked Waiting, Saved or Rejected.
 
-Scanner input: the hardware (keyboard-wedge) scanner is read by `useScannerGunInput` whenever the page is active, counting is on and the camera overlay is closed; staff-card codes are left to the app-level operator handler. The camera is the shared `QrScannerOverlay`, opened by the Scan button and owned by the route through the `scan=1` query (Back closes it). Camera reads go through the same input handler as hardware reads.
+Scanner input: the hardware (keyboard-wedge) scanner is read by `useScannerGunInput` whenever the page is active, counting is on and the camera overlay is closed; legacy staff-card codes are ignored. The camera is the shared `QrScannerOverlay`, opened by the Scan button and owned by the route through the `scan=1` query (Back closes it). Camera reads go through the same input handler as hardware reads.
 
 Each locally valid scan joins a queue that is mirrored to `localStorage` per session and restored on reload. The queue is sent through `stockTakeAction('scans', ...)` in batches of up to 50, one request at a time. The server is idempotent on session, tag, zone and bag, so a retry never double counts.
 

@@ -14,7 +14,12 @@ const emit = defineEmits<{ select: [key: string] }>()
 </script>
 
 <template>
-  <BaseDropdown panel-class="w-64 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest py-1 shadow-2xl">
+  <!-- No allowed action: keep the count label, drop the menu. -->
+  <span
+    v-if="items.length === 0"
+    class="flex h-[22px] items-center whitespace-nowrap rounded-full bg-surface-container px-2.5 font-label text-[9px] font-bold uppercase tracking-wider text-on-surface-variant"
+  >{{ label }}</span>
+  <BaseDropdown v-else panel-class="w-64 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest py-1 shadow-2xl">
     <template #trigger="{ open, setTrigger, toggle, triggerAttrs }">
       <DropdownPillTrigger
         :label="label"

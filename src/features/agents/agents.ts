@@ -14,7 +14,7 @@ export interface AgentInfo {
   suggestions: { icon: string; text: string }[]
   /** Roles that may see and open the agent; absent means every signed-in role. */
   roles?: readonly StaffRole[]
-  /** Merged into the Secretary: never listed or polled, and its routes redirect to the Secretary. */
+  /** Retired agents are excluded from the list and unread polling. */
   retired?: true
 }
 
@@ -115,10 +115,6 @@ export const AGENTS: AgentInfo[] = [
 export function agentVisibleToRole(agent: AgentInfo, role: StaffRole | null): boolean {
   if (agent.retired) return false
   return !agent.roles || (role !== null && agent.roles.includes(role))
-}
-
-export function agentVisibleToViewer(agent: AgentInfo, role: StaffRole | null, secretaryActive: boolean): boolean {
-  return agentVisibleToRole(agent, role) && (agent.id !== 'secretary' || secretaryActive)
 }
 
 export function agentById(id: AgentId): AgentInfo {

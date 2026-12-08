@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { useCan } from '@/data/auth/use-can'
 import ListPageLayout from '@/shared/layouts/ListPageLayout.vue'
 import ListContainer from '@/shared/components/ListContainer.vue'
 import GenericTabs from '@/shared/components/GenericTabs.vue'
@@ -11,6 +12,7 @@ import PackageCard from '../components/PackageCard.vue'
 defineOptions({ name: 'PackageListPage' })
 
 const router = useRouter()
+const can = useCan()
 const packageStore = usePackageStore()
 const { items, loading, error, loaded } = storeToRefs(packageStore)
 const keyword = ref('')
@@ -33,7 +35,7 @@ const filteredPackages = computed(() => {
 
 function selectStatus(value: string) { status.value = value as 'all' | 'active' | 'retired' }
 function openCreate() { void router.push({ name: 'package-create' }) }
-function openEdit(packageCode: string) { void router.push({ name: 'package-edit', params: { packageCode } }) }
+function openEdit(packageCode: string) { if (can('PATCH', `/packages/${packageCode}`)) void router.push({ name: 'package-edit', params: { packageCode } }) }
 
 onMounted(() => void packageStore.load())
 </script>
@@ -47,6 +49,7 @@ onMounted(() => void packageStore.load())
       <ListContainer title="แพ็กเกจ" icon="inventory_2" searchable :search-value="keyword" search-placeholder="ค้นหาแพ็กเกจ" @update:search-value="keyword = $event" :count="filteredPackages.length" count-label="รายการ" :loading="loading && !loaded" :error="loaded ? null : error" :empty="!loading && !error && filteredPackages.length === 0" empty-text="ไม่พบแพ็กเกจ" :skeleton-rows="4">
         <template #actions>
           <button
+            v-if="can('POST', '/packages')"
             type="button"
             class="-my-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 active:bg-primary/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
             aria-label="เพิ่มแพ็กเกจ"

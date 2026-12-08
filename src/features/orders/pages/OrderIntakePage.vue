@@ -187,7 +187,7 @@ const capture = useOrderIntakeGarmentCapture(
   (tag, file) => { if (!intakeLocked.value) photoUploads.start(addGarment(tag, file), file) },
 )
 
-useScannerGunInput(capture.acceptTag, garmentCameraOpen, { staffCards: 'skip' })
+useScannerGunInput(capture.acceptTag, garmentCameraOpen)
 
 watch(garmentCameraOpen, (open) => {
   if (!open) {

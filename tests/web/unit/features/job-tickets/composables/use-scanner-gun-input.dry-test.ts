@@ -16,7 +16,7 @@ const renderer = createRenderer<object, object>({
   parentNode: () => null, nextSibling: () => null,
 })
 
-function setup(t: TestContext, getter = false, staffCards: 'skip' | 'only' = 'skip') {
+function setup(t: TestContext, getter = false) {
   const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window')
   const elementDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement')
   const windowTarget = new EventTarget()
@@ -28,7 +28,7 @@ function setup(t: TestContext, getter = false, staffCards: 'skip' | 'only' = 'sk
   const enabled = ref(true)
   const app = renderer.createApp({
     setup() {
-      useScannerGunInput(code => scans.push(code), getter ? () => enabled.value : enabled, { staffCards })
+      useScannerGunInput(code => scans.push(code), getter ? () => enabled.value : enabled)
       return () => null
     },
   })
@@ -166,13 +166,11 @@ test('unmount removes the window listener', t => {
   assert.deepEqual(scans, [])
 })
 
-for (const mode of ['skip', 'only'] as const) {
-  test(`staff cards are filtered in ${mode} mode`, t => {
-    const { scans, key, burst } = setup(t, false, mode)
-    burst()
-    key('Enter')
-    for (const code of ['KeyM', 'KeyW', 'KeyS', 'Minus', 'Digit1']) key(code)
-    key('Enter')
-    assert.deepEqual(scans, mode === 'only' ? ['mws-1'] : ['a12'])
-  })
-}
+test('legacy staff card codes are ignored by workflow scanning', t => {
+  const { scans, key, burst } = setup(t)
+  burst()
+  key('Enter')
+  for (const code of ['KeyM', 'KeyW', 'KeyS', 'Minus', 'Digit1']) key(code)
+  assert.equal(key('Enter').defaultPrevented, false)
+  assert.deepEqual(scans, ['a12'])
+})

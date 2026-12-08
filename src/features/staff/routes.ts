@@ -6,6 +6,7 @@ export const staffRoutes: RouteRecordRaw[] = [
     path: '/staff',
     name: 'staff-list',
     component: () => import('./pages/StaffListPage.vue'),
+    meta: { permission: { method: 'GET', path: '/staff' } },
   },
   {
     path: '/staff/register',
@@ -22,14 +23,14 @@ export const staffRoutes: RouteRecordRaw[] = [
     path: '/staff/:staffId',
     name: STAFF_PROFILE_ROUTE_NAME,
     component: () => import('./pages/StaffProfilePage.vue'),
-    meta: { parent: 'staff-list' },
+    meta: { parent: 'staff-list', permission: { method: 'GET', path: '/staff/:staffId' } },
     props: true,
   },
   {
     path: '/staff/:staffId/edit',
     name: STAFF_EDIT_ROUTE_NAME,
     component: () => import('./pages/StaffFormPage.vue'),
-    meta: { parent: 'staff-list' },
+    meta: { parent: 'staff-list', permission: { method: 'PATCH', path: '/staff/:staffId' } },
     props: true,
   },
 ]

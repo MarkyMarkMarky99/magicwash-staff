@@ -88,29 +88,13 @@ for (const payload of [{ orderId: ' ', department: 'Packaging' }, { orderId: '12
   await assert.rejects(invalid.service.completeOrder(payload, 'admin-id'))
 assert.equal(invalid.reads.length, 0)
 for (const department of ['Washing', 'DryCleaning', 'Ironing', 'Packaging', 'Logistics'] as const) {
-  const ai = setup([row('ai', { department })])
-  if (department === 'Washing' || department === 'Ironing') {
-    const result = await ai.service.completeOrder({ orderId: '123', department }, 'AI')
-    assert.equal(result.kind, 'completed')
-    assert.equal(ai.updates[0]![0]!.patch.scanned_by, 'AI')
-    assert.equal(ai.scores, 0)
-  } else {
-    await assert.rejects(ai.service.completeOrder({ orderId: '123', department }, 'AI'))
-    assert.equal(ai.reads.length, 0)
-  }
+  const completion = setup([row('ticket', department === 'Logistics' ? { department, scope: 'ORDER', task_code: 'LOG-BAG' } : { department })])
+  const result = await completion.service.completeOrder({ orderId: '123', department }, 'AI')
+  assert.equal(result.kind, 'completed')
+  assert.equal(completion.updates[0]![0]!.patch.scanned_by, 'AI')
+  assert.equal(completion.updates[0]![0]!.patch.updated_by, 'AI')
+  assert.equal(completion.scores, 0)
 }
-
-const secretaryClose = setup([row('secretary')])
-const secretaryPayload = { orderId: '123', department: 'Packaging' }
-await assert.rejects(secretaryClose.service.completeOrder(secretaryPayload, 'AI-owner',
-  { staffId: 'owner', role: 'staff', departments: ['Washing'] }), { status: 403 })
-assert.deepEqual(secretaryClose.reads, [])
-const secretaryResult = await secretaryClose.service.completeOrder(secretaryPayload, 'AI-owner',
-  { staffId: 'owner', role: 'staff', departments: ['Packaging'] })
-assert.equal(secretaryResult.kind, 'completed')
-assert.equal(secretaryClose.updates[0]![0]!.patch.scanned_by, 'AI-owner')
-assert.equal(secretaryClose.updates[0]![0]!.patch.updated_by, 'AI-owner')
-assert.equal(secretaryClose.scores, 0)
 
 const moreOrderIds = Array.from({ length: 196 }, (_, index) => `order-${index}`)
 const batchRows = [
@@ -167,25 +151,14 @@ for (const payload of [
 assert.equal(invalid.reads.length, 0)
 
 for (const department of ['Washing', 'DryCleaning', 'Ironing', 'Packaging', 'Logistics'] as const) {
-  const aiBatch = setup([row('ai-batch', { department })])
+  const batch = setup([row('ticket', department === 'Logistics' ? { department, scope: 'ORDER', task_code: 'LOG-BAG' } : { department })])
   const payload = { department, orderIds: ['123', '456'] }
-  if (department === 'Washing' || department === 'Ironing') {
-    assert.equal((await aiBatch.service.completeOrders(payload, 'AI')).kind, 'completed')
-    assert.equal(aiBatch.updates[0]![0]!.patch.scanned_by, 'AI')
-    assert.equal(aiBatch.scores, 0)
-  } else {
-    await assert.rejects(aiBatch.service.completeOrders(payload, 'AI'), { status: 403 })
-    assert.equal(aiBatch.reads.length, 0)
-  }
+  const result = await batch.service.completeOrders(payload, 'AI-worker')
+  assert.equal(result.kind, 'completed')
+  assert.equal(batch.updates[0]![0]!.patch.scanned_by, 'AI-worker')
+  assert.equal(batch.updates[0]![0]!.patch.updated_by, 'AI-worker')
+  assert.equal(batch.scores, 0)
 }
-
-const secretaryBatch = setup([row('secretary-batch')])
-const owner = { staffId: 'owner', role: 'staff' as const, departments: ['Washing' as const] }
-await assert.rejects(secretaryBatch.service.completeOrders(batchPayload, 'AI-owner', owner), { status: 403 })
-assert.equal(secretaryBatch.reads.length, 0)
-assert.equal((await secretaryBatch.service.completeOrders(batchPayload, 'AI-owner', { ...owner, departments: ['Packaging'] })).kind, 'completed')
-assert.equal(secretaryBatch.updates[0]![0]!.patch.scanned_by, 'AI-owner')
-assert.equal(secretaryBatch.updates[0]![0]!.patch.updated_by, 'AI-owner')
 
 for (const [failure, certainty] of [[new WriteRejectedError('updateMany', 'rejected'), 'rejected'], [new Error('transport'), 'unknown']] as const) {
   const rows = [row('pending'), row('other-pending', { order_id: '456' })]

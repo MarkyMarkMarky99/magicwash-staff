@@ -7,9 +7,6 @@ import {
 } from '../../../contracts/job-tickets/job-ticket-api.schema.js'
 import { isDepartmentWorkTicket } from '../../../shared/job-tickets/department-work.js'
 import { getJobTicketsRepository } from '../../sheets/JobTickets/JobTickets.repository.js'
-import type { SecretaryOwner } from '../../shared/auth/staff-list.js'
-import { ApiError } from '../../shared/http/api-error.js'
-import { requireSecretaryDepartment } from '../../shared/http/secretary-policy.js'
 import { parseOrThrow } from '../../shared/http/validate.js'
 import { JobTicketTransitionService, type JobTicketTransitionServiceOptions } from './job-ticket-transition.service.js'
 
@@ -21,23 +18,19 @@ type OrderCompletion = Extract<JobTicketCompleteOrdersResponse, { kind: 'complet
 export class JobTicketCompleteService {
   constructor(private readonly options: JobTicketTransitionServiceOptions = {}) {}
 
-  async completeOrder(payload: unknown, actor: string, owner?: SecretaryOwner): Promise<JobTicketCompleteOrderResponse> {
+  async completeOrder(payload: unknown, actor: string): Promise<JobTicketCompleteOrderResponse> {
     const request = parseOrThrow(jobTicketCompleteOrderRequestSchema, payload)
-    const result = await this.closeOrders([request.orderId], request.department, actor, owner)
+    const result = await this.closeOrders([request.orderId], request.department, actor)
     if (result.kind === 'write_failed') return result
     return { kind: 'completed', scannedBy: result.scannedBy, completed: result.results[0]!.completed }
   }
 
-  async completeOrders(payload: unknown, actor: string, owner?: SecretaryOwner): Promise<JobTicketCompleteOrdersResponse> {
+  async completeOrders(payload: unknown, actor: string): Promise<JobTicketCompleteOrdersResponse> {
     const request = parseOrThrow(jobTicketCompleteOrdersRequestSchema, payload)
-    return this.closeOrders(request.orderIds, request.department, actor, owner)
+    return this.closeOrders(request.orderIds, request.department, actor)
   }
 
-  private async closeOrders(orderIds: string[], department: CompleteDepartment, actor: string, owner?: SecretaryOwner): Promise<JobTicketCompleteOrdersResponse> {
-    if (actor === 'AI' && department !== 'Washing' && department !== 'Ironing') {
-      throw ApiError.forbidden('AI may only close Washing and Ironing tickets')
-    }
-    if (owner) requireSecretaryDepartment(owner, department)
+  private async closeOrders(orderIds: string[], department: CompleteDepartment, actor: string): Promise<JobTicketCompleteOrdersResponse> {
     const repository = (this.options.repository ?? getJobTicketsRepository)()
     const tickets = orderIds.length === 1
       ? await repository.read({ where: { order_id: orderIds[0]! } })

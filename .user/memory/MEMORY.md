@@ -6,6 +6,7 @@
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/role-compat`** — role permission rollout step 1 (new roles + departments, no enforcement), committed, not deployed; see `.user/memory/feat-role-compat.md`.
 - **`feat/staff-key-signin`** — QR / service-key sign-in (on top of `feat/role-compat`), committed, tested on localhost, not deployed; see `.user/memory/feat-staff-key-signin.md`.
+- **`feat/permission-enforcement`** — step 3 (table v11 enforced, departments, device/AI-key/Secretary-proxy retired, Finish closing), committed, not browser-tested or deployed; see `.user/memory/feat-permission-enforcement.md`.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
 ## Pending work
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.

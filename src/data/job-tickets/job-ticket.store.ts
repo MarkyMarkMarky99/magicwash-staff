@@ -228,6 +228,14 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
     }
   }
 
+  async function hasOpenTickets(orderId: string): Promise<boolean> {
+    const [pending, inProgress] = await Promise.all([
+      listJobTickets({ orderId, status: 'Pending', perPage: 1 }),
+      listJobTickets({ orderId, status: 'In Progress', perPage: 1 }),
+    ])
+    return pending.items.length > 0 || inProgress.items.length > 0
+  }
+
   async function startOrder(payload: JobTicketStartOrderPayload) {
     const result = await startJobTicketOrder(payload)
     if (result.kind === 'completed') {
@@ -296,5 +304,5 @@ export const useJobTicketStore = defineStore('job-tickets', () => {
   })
   onScopeDispose(stopInvalidationListener)
 
-  return { rows, tickets, loading, error, truncated, dayTickets, dayDate, dayLoading, dayError, loadDay, clearDay, loadGarment, loadDepartment, activateDepartment, releaseDepartment, orderTickets, orderView, loadOrder, retainOrder, startOrder, completeOrder, advanceTickets }
+  return { rows, tickets, loading, error, truncated, dayTickets, dayDate, dayLoading, dayError, loadDay, clearDay, loadGarment, loadDepartment, activateDepartment, releaseDepartment, orderTickets, orderView, loadOrder, retainOrder, hasOpenTickets, startOrder, completeOrder, advanceTickets }
 })

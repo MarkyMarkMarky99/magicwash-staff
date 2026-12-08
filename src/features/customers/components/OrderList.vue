@@ -3,6 +3,7 @@ import ListContainer from '@/shared/components/ListContainer.vue'
 import CreateDropdownMenu from './CreateDropdownMenu.vue'
 import { corporateOrderCreateRoute, laundryItemRegisterRoute, orderCreateRoute, orderIntakeCreateRoute } from '@/shared/navigation/form-routes'
 import { computed } from 'vue'
+import { useCan } from '@/data/auth/use-can'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { getInvoiceTarget } from '@/shared/navigation/invoice-detail-route'
@@ -21,6 +22,7 @@ const props = defineProps<{ customerId: string, priceGroup?: string | null }>()
 
 const store = useCustomerOrderHistoryStore()
 const router = useRouter()
+const can = useCan()
 const {
   orders,
   waitingPickups,
@@ -30,9 +32,18 @@ const {
   appointmentsError,
 } = storeToRefs(store)
 
-const createItems = computed(() => props.priceGroup?.trim()
+// Each entry opens a page whose route needs this write (see the route's `meta.permission`).
+const CREATE_PERMISSIONS: Record<string, [method: string, path: string]> = {
+  order: ['POST', '/work-orders'],
+  intake: ['POST', '/order-intakes'],
+  'count-sheet': ['POST', '/work-orders'],
+  register: ['POST', '/laundry-items/register'],
+}
+
+const createItems = computed(() => (props.priceGroup?.trim()
   ? [{ key: 'order', label: 'New Order' }, { key: 'intake', label: 'Intake Order' }, { key: 'count-sheet', label: 'Count Sheet Order' }, { key: 'register', label: 'Register Garments' }]
-  : [{ key: 'order', label: 'New Order' }, { key: 'intake', label: 'Intake Order' }, { key: 'register', label: 'Register Garments' }])
+  : [{ key: 'order', label: 'New Order' }, { key: 'intake', label: 'Intake Order' }, { key: 'register', label: 'Register Garments' }]
+).filter((item) => can(...CREATE_PERMISSIONS[item.key]!)))
 
 function createOrder(key: string) {
   if (key === 'count-sheet') router.push(corporateOrderCreateRoute(props.customerId))

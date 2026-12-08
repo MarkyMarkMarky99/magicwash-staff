@@ -58,11 +58,11 @@ async function loadScores(): Promise<void> {
 }
 
 async function load(): Promise<void> {
-  await Promise.all([staffStore.loaded ? Promise.resolve() : staffStore.load(), loadScores()])
+  await Promise.all([staffStore.loaded ? Promise.resolve() : staffStore.loadRoster(), loadScores()])
 }
 
 async function refresh(): Promise<void> {
-  await Promise.all([staffStore.load(), loadScores()])
+  await Promise.all([staffStore.loadRoster(), loadScores()])
 }
 
 function selectDate(date: string): void {

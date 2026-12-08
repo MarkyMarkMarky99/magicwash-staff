@@ -12,7 +12,7 @@ let allowed = true
 const routes = createOrderIntakeRoutes(service, async write => write())
 const gateway = new ApiGateway({ 'order-intakes': async () => routes }, async () => {
   if (!allowed) throw ApiError.unauthorized()
-  return { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff', departments: [] }
+  return { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'intake', departments: [] }
 })
 
 const request = (method: string, path = '', body?: unknown) => gateway.handleRequest({
@@ -34,10 +34,10 @@ for (const [method, path, body] of [['POST', '', createBody] as const, ...action
 assert.deepEqual(writes, [])
 allowed = true
 
-assert.equal((await request('GET')).status, 405)
+assert.equal((await request('GET')).status, 403)
 assert.equal((await request('POST', '/x/no-action', {})).status, 404)
 assert.equal((await request('POST', '/x/approve/extra', {})).status, 404)
-assert.equal((await request('DELETE', '/x/garments')).status, 405)
+assert.equal((await request('DELETE', '/x/garments')).status, 403)
 assert.equal((await request('POST', '', { ...createBody, createdBy: 'fake' })).status, 422)
 assert.equal((await request('POST', '', { ...createBody, garment: { ...garment, tag: '123' } })).status, 422)
 assert.equal((await request('POST', '', { ...createBody, receivedDate: '2026-02-30' })).status, 422)

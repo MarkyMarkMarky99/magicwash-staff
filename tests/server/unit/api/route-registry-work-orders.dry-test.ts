@@ -69,15 +69,14 @@ try {
     service.update = async (id, payload, options) => {
       assert.equal(id, 'order-1')
       assert.deepEqual(payload, { status: 'COMPLETED', updatedBy: 'AI-worker' })
-      assert.deepEqual(options, { reportCascadeFailure: true })
+      assert.equal(options, undefined)
       return { orderId: id, status: 'COMPLETED' } as Awaited<ReturnType<typeof originalUpdate>>
     }
-    const secretaryPatch = await resolved.item.handleRequest({
+    const serviceAccountPatch = await resolved.item.handleRequest({
       method: 'PATCH', query: {}, headers: {}, params: { id: 'order-1' }, body: { status: 'COMPLETED' },
-      staff: { staffId: 'AI-worker', role: 'assistant', name: 'Secretary', email: 'secretary@example.invalid',
-        onBehalfOf: { staffId: 'worker', role: 'staff', departments: [] }, departments: [] },
+      staff: { staffId: 'AI-worker', role: 'customer_service', name: 'Service account', email: 'service@example.invalid', departments: [] },
     })
-    assert.equal(secretaryPatch.status, 200)
+    assert.equal(serviceAccountPatch.status, 200)
   } finally {
     service.update = originalUpdate
   }

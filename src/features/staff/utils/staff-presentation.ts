@@ -14,7 +14,6 @@ const ROLE_LABELS: Record<StaffRole, string> = {
   intake: 'Intake',
   customer_service: 'Customer Service',
   delivery: 'Delivery',
-  device: 'อุปกรณ์ร้าน',
 }
 
 export const STAFF_ROLE_OPTIONS = staffRoleSchema.options.map((role) => ({

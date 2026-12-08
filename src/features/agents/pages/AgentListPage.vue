@@ -12,7 +12,7 @@ import ListPageLayout from '@/shared/layouts/ListPageLayout.vue'
 import AgentRow from '../components/AgentRow.vue'
 import DirectChatRow from '../components/DirectChatRow.vue'
 import NewChatPicker from '../components/NewChatPicker.vue'
-import { AGENTS, agentVisibleToViewer } from '../agents'
+import { AGENTS, agentVisibleToRole } from '../agents'
 import { agentsUnreadByAgentKey } from '@/shared/agents-unread'
 import { isTeamAgentId, type AgentId } from '../agent-chat.types'
 
@@ -23,18 +23,18 @@ const directChat = useDirectChatStore()
 const { inbox, inboxError } = storeToRefs(directChat)
 const { role, isAdmin, staff } = storeToRefs(useAuthStore())
 const unreadByAgent = inject(agentsUnreadByAgentKey, ref<Record<string, number>>({}))
-const visibleAgents = computed(() => AGENTS.filter(agent => agentVisibleToViewer(agent, role.value, staffStore.hasActiveSecretary(staff.value?.staffId))))
+const visibleAgents = computed(() => AGENTS.filter(agent => agentVisibleToRole(agent, role.value)))
 const people = computed(() => [...inbox.value].sort((a, b) => Date.parse(b.last.at) - Date.parse(a.last.at)))
 const unavailableNotice = computed(() => route.query.notice === 'conversation-unavailable')
 const pickerOpen = ref(false)
 const starting = ref(false)
 const startError = ref<string | null>(null)
-const eligiblePeople = computed(() => staffStore.items.filter(item =>
+const eligiblePeople = computed(() => staffStore.people.filter(item =>
   item.active
   && (item.role === 'admin' || isEmployeeRole(item.role))
   && item.staffId !== staff.value?.staffId
   && !/^AI(-|$)/i.test(item.staffId)))
-const peopleLoadError = computed(() => staffStore.error ? 'Could not load people' : null)
+const peopleLoadError = computed(() => staffStore.directoryError ? 'Could not load people' : null)
 const supported = pushSupported()
 const homeScreenRequired = needsHomeScreen()
 const permission = ref<NotificationPermission>(supported ? Notification.permission : 'default')
@@ -84,7 +84,7 @@ function dismissNotice(): void {
 function openPicker(): void {
   startError.value = null
   pickerOpen.value = true
-  if (!staffStore.loaded || staffStore.error) void staffStore.load()
+  if (!staffStore.directoryLoaded || staffStore.directoryError) void staffStore.loadDirectory()
 }
 
 async function startChat(peerStaffId: string): Promise<void> {
@@ -181,12 +181,12 @@ function openAgent(agentId: AgentId): void {
     <NewChatPicker
       :open="pickerOpen"
       :people="eligiblePeople"
-      :loading="staffStore.loading"
+      :loading="staffStore.directoryLoading"
       :error="peopleLoadError"
       :start-error="startError"
       :starting="starting"
       @close="pickerOpen = false"
-      @retry="staffStore.load()"
+      @retry="staffStore.loadDirectory()"
       @pick="startChat"
     />
   </ListPageLayout>

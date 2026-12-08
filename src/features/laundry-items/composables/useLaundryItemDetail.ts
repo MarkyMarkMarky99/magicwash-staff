@@ -63,7 +63,7 @@ export function useLaundryItemDetail(tag: () => string, changed: (itemId: string
     })
     if (items.items.length === 0) void items.load()
     void programs.load()
-    if (!staff.loaded) void staff.load()
+    if (!staff.directoryLoaded) void staff.loadDirectory()
     try {
       const row = supplied?.id === parsed.data ? supplied : await getLaundryItem(parsed.data)
       if (id !== requestId) return

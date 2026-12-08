@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { MAX_APPOINTMENTS_PER_PAGE } from '@contracts/appointments/appointment-api.schema'
 import {
+  appointmentCompletionFailure,
   createAppointment,
   listAppointments,
   updateAppointment,
@@ -83,9 +84,18 @@ export const useAppointmentStore = defineStore('appointments', () => {
   }
 
   async function updateStatus(appointmentId: string, status: AppointmentListDto['status']) {
-    const persisted = await updateAppointment(appointmentId, { status })
-    applyPersisted(persisted)
-    return persisted
+    try {
+      const persisted = await updateAppointment(appointmentId, { status })
+      applyPersisted(persisted)
+      return persisted
+    } catch (reason) {
+      if (status === 'COMPLETED' && appointmentCompletionFailure(reason, appointmentId).length) {
+        const item = items.value.find(row => row.appointmentId === appointmentId)
+        if (item) applyPersisted({ ...item, status })
+        invalidate('/api/appointments')
+      }
+      throw reason
+    }
   }
 
   async function rescheduleAppointment(

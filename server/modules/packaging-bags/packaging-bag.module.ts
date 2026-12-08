@@ -1,4 +1,4 @@
-import { bodyWithSessionActor } from '../../shared/http/session-actor.js'
+import { bodyWithSessionActor, requireStaffDepartment } from '../../shared/http/session-actor.js'
 import { ApiError } from '../../shared/http/api-error.js'
 import { ApiHandler } from '../../shared/http/api-handler.js'
 import type { GatewayModuleRoutes } from '../../shared/http/gateway.types.js'
@@ -12,6 +12,7 @@ export const packagingBagRoutes: GatewayModuleRoutes = {
   item: new ApiHandler({
     POST: async request => {
       if (request.params.id !== 'confirm') throw ApiError.notFound('Route not found')
+      requireStaffDepartment(request.staff, 'Packaging')
       const payload = bodyWithSessionActor(request, 'createdBy')
       return ok(await withStockTakeFreezeGuard(() => packagingBagService.confirm(payload)))
     },

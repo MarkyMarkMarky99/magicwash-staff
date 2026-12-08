@@ -22,7 +22,6 @@ export const directChatMessageSchema = z.object({
   text: z.string(), clientId: z.string(),
   images: z.array(z.object({ id: z.string(), type: z.enum(['image/jpeg', 'image/png']), size: directChatSeqSchema })).optional(),
   translate: directChatTranslationSchema.optional(),
-  via: z.literal('secretary').optional(),
 })
 export const directChatInboxSchema = z.object({ conversations: z.array(z.object({
   conversationId: conversationIdSchema, peer: directChatPeerSchema,

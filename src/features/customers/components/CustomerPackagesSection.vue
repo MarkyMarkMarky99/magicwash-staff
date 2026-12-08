@@ -8,9 +8,11 @@ import CustomerRecordCard from './CustomerRecordCard.vue'
 import { formatSheetDate } from '@/shared/utils/sheet-date'
 import type { BadgeTone } from '@/shared/components/BaseBadge.vue'
 import { useCustomerPackagesStore } from '../stores/customer-packages.store'
+import { useCan } from '@/data/auth/use-can'
 
 const props = defineProps<{ customerId: string }>()
 const router = useRouter()
+const can = useCan()
 const { items, loading, error } = storeToRefs(useCustomerPackagesStore())
 const STATUS_TONES: Record<string, BadgeTone> = {
   ACTIVE: 'accent',
@@ -29,7 +31,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
       <CreateDropdownMenu
         :label="`${items.length} packages`"
         aria-label="Create package"
-        :items="[{ key: 'package', label: 'New Package' }]"
+        :items="can('POST', '/customer-packages') ? [{ key: 'package', label: 'New Package' }] : []"
         @select="router.push(customerPackageCreateRoute({ customerId: props.customerId }))"
       />
     </template>

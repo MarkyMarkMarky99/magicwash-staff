@@ -5,5 +5,6 @@ export const attendanceRoutes: RouteRecordRaw[] = [
     path: '/attendance',
     name: 'attendance',
     component: () => import('./pages/AttendancePage.vue'),
+    meta: { permission: { method: 'GET', path: '/attendance' } },
   },
 ]

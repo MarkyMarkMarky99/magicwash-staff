@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useCan } from '@/data/auth/use-can'
 import { serviceLabel, type PriceListTableCard } from '../utils/price-list-table'
 
 defineProps<{
@@ -11,6 +12,7 @@ const emit = defineEmits<{
   edit: [id: string]
 }>()
 
+const can = useCan()
 const expanded = ref(new Set<string>())
 
 function toggle(key: string) {
@@ -60,8 +62,9 @@ function formatPrice(price: number): string {
             <span v-if="row.secondLine" class="block text-[11px] font-medium text-on-surface-variant">{{ row.secondLine }}</span>
           </td>
           <td v-for="service in card.services" :key="service" class="whitespace-nowrap py-2 text-right align-top text-sm">
+            <span v-if="row.prices[service] && !can('PATCH', `/price-list/${row.prices[service]!.id}`)" class="font-extrabold text-primary">{{ formatPrice(row.prices[service]!.price) }}</span>
             <button
-              v-if="row.prices[service]"
+              v-else-if="row.prices[service]"
               type="button"
               class="font-extrabold text-primary focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
               :aria-label="`Edit ${serviceLabel(service)} price of ${row.nameTh}`"

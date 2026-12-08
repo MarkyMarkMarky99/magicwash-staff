@@ -25,23 +25,24 @@ import { useCustomerInvoicesStore } from '@/data/invoices/customer-invoices.stor
 import { useOrderPackageUsageRoute } from '../composables/useOrderPackageUsageRoute'
 import { resolveCustomerTab } from '../utils/customer-tab'
 import { currentActor } from '@/shared/config/actor'
-import { useAuthStore } from '@/data/auth/auth.store'
+import { useCan } from '@/data/auth/use-can'
 
 const props = defineProps<{
   customerId: string
   tab?: string
 }>()
 
-const { isAdmin } = storeToRefs(useAuthStore())
+const can = useCan()
 const router = useRouter()
 const route = useRoute()
 const activeTab = computed(() => resolveCustomerTab(props.tab))
-const items = [
-  { key: 'orders', icon: 'local_laundry_service', label: 'Orders' },
-  { key: 'packages', icon: 'confirmation_number', label: 'Packages' },
-  { key: 'invoices', icon: 'description', label: 'Invoices' },
-  { key: 'appointments', icon: 'event', label: 'Appointments' },
-]
+// A section shows only when the role can read what it lists.
+const items = computed(() => [
+  { key: 'orders', icon: 'local_laundry_service', label: 'Orders', read: '/work-orders' },
+  { key: 'packages', icon: 'confirmation_number', label: 'Packages', read: '/customer-packages' },
+  { key: 'invoices', icon: 'description', label: 'Invoices', read: '/invoices' },
+  { key: 'appointments', icon: 'event', label: 'Appointments', read: '/appointments' },
+].filter((item) => can('GET', item.read)))
 const packagesStore = useCustomerPackagesStore()
 const invoicesStore = useCustomerInvoicesStore()
 const { isOpen: usageOpen, open: openUsage, close: closeUsage } = useOrderPackageUsageRoute()
@@ -159,7 +160,7 @@ watch([activeTab, () => props.customerId, openOrderId], ([tab, id, orderId]) => 
       <OrderHistoryCustomerCard v-if="customer" :customer="customer">
         <template #actions>
           <button
-            v-if="isAdmin"
+            v-if="can('PATCH', `/customers/${customerId}`)"
             type="button"
             class="-m-1 flex shrink-0 p-1 text-primary transition hover:opacity-70 active:scale-95"
             @click="router.push({ name: 'customer-edit', params: { customerId } })"
@@ -179,7 +180,7 @@ watch([activeTab, () => props.customerId, openOrderId], ([tab, id, orderId]) => 
       v-if="activeTab === 'orders'"
       :open="sheetOpen && !usageOpen"
       :order="selectedOrder"
-      :can-use-package="!packagesStore.loading && activePackages.length > 0"
+      :can-use-package="!packagesStore.loading && activePackages.length > 0 && can('POST', '/package-transactions')"
       @close="closeSheet"
       @book-delivery="bookDelivery"
       @create-invoice="createInvoice"

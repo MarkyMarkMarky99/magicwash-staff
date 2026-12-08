@@ -1016,7 +1016,7 @@ test('Stock-take active route reads the physical sheet through authenticated Val
     const { stockTakeRoutes } = await import('../../../../server/modules/stock-takes/stock-take.module.js')
     const result = await stockTakeRoutes.collection.handleRequest({
       method: 'GET', query: {}, body: null, headers: {}, params: {},
-      staff: { staffId: 'staff', role: 'staff', email: 'staff@example.test', name: 'Staff', departments: [] },
+      staff: { staffId: 'admin', role: 'admin', email: 'admin@example.test', name: 'Admin', departments: [] },
     })
     assert.equal(result.status, 200)
     assert.deepEqual((result.body as { data: unknown }).data, {

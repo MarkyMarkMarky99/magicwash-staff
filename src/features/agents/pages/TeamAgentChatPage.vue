@@ -32,7 +32,6 @@ const { status, role, staff, isAdmin } = storeToRefs(authStore)
 const target = (props.agentId === 'personal' || props.agentId === 'secretary') && isAdmin.value && props.staffId && props.staffId !== staff.value?.staffId
   ? props.staffId
   : undefined
-/** An admin looking at another employee's Secretary: no composer, no reminder cancel. */
 const readOnly = props.agentId === 'secretary' && target !== undefined
 const store = useTeamAgentStore(props.agentId, target)
 store.bindViewer(staff.value?.staffId ?? null)
@@ -87,7 +86,7 @@ function onFocus(): void {
 }
 
 function start(): void {
-  if (target !== undefined && !staffStore.loaded) void staffStore.load()
+  if (target !== undefined && !staffStore.directoryLoaded) void staffStore.loadDirectory()
   void store.openChat()
   schedule()
   window.addEventListener('focus', onFocus)
@@ -133,7 +132,7 @@ function removeImage(id: string): void {
 async function send(): Promise<void> {
   const text = draft.value.trim()
   const drafts = draftImages.value
-  if ((!text && !drafts.length) || sending.value || preparing.value) return
+  if (readOnly || (!text && !drafts.length) || sending.value || preparing.value) return
   draft.value = ''
   draftImages.value = []
   preparing.value = true

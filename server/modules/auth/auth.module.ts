@@ -6,10 +6,9 @@ import { authenticateStaffKey, usesStaffKey } from '../../shared/auth/staff-auth
 import { issueStaffKey } from '../../shared/auth/staff-credentials.js'
 import { createStaffSession } from '../../shared/auth/staff-session.js'
 import { createStaffService } from '../staff/staff.service.js'
-import { findStaffByCardCode } from '../../shared/auth/staff-list.js'
 import { parseOrThrow } from '../../shared/http/validate.js'
 import {
-  authMeResponseSchema, authCardResponseSchema, authCardQuerySchema,
+  authMeResponseSchema,
   authKeySessionBodySchema, authStaffKeyBodySchema,
 } from '../../../contracts/auth/auth-api.schema.js'
 
@@ -44,13 +43,6 @@ export const authRoutes: GatewayModuleRoutes = {
   item: new ApiHandler({
     GET: async (req) => {
       if (!req.staff) throw ApiError.unauthorized()
-      if (req.params.id === 'card') {
-        if (req.staff.role !== 'device' && req.staff.role !== 'admin') throw ApiError.forbidden()
-        const { code } = parseOrThrow(authCardQuerySchema, req.query)
-        const staff = await findStaffByCardCode(code)
-        if (!staff) throw ApiError.notFound('Card not found')
-        return ok(authCardResponseSchema.parse(staff))
-      }
       if (req.params.id !== 'me') throw ApiError.notFound('Route not found')
       return ok(authMeResponseSchema.parse(req.staff))
     },

@@ -12,6 +12,7 @@ import FormOverlay from '@/shared/layouts/FormOverlay.vue'
 import { useCloseRoute } from '@/shared/navigation/use-close-route'
 import { getStaff, registerStaff, updateStaff, type StaffDto } from '@/data/staff/staff.service'
 import { useStaffStore } from '@/data/staff/staff.store'
+import { useCan } from '@/data/auth/use-can'
 import { useAuthStore } from '@/data/auth/auth.store'
 import { issueStaffKeyFor } from '@/data/auth/staff-key.service'
 import ConfirmOverlay from '@/shared/layouts/ConfirmOverlay.vue'
@@ -32,7 +33,8 @@ const props = defineProps<{ staffId?: string }>()
 const router = useRouter()
 const authStore = useAuthStore()
 const staffStore = useStaffStore()
-const { status, email: googleEmail, isAdmin } = storeToRefs(authStore)
+const { status, email: googleEmail } = storeToRefs(authStore)
+const can = useCan()
 const { close } = useCloseRoute(props.staffId ? { name: 'staff-list' } : '/')
 
 const isEdit = computed(() => Boolean(props.staffId))
@@ -59,7 +61,6 @@ const isSelf = computed(() =>
 )
 const roleOptions = computed(() =>
   STAFF_ROLE_OPTIONS
-    .filter((option) => option.value !== 'device' || row.value?.role === 'device')
     .map((option) => ({ ...option, disabled: isSelf.value })),
 )
 
@@ -96,7 +97,7 @@ function applyGuard(): void {
   if (status.value === 'loading') return
 
   if (isEdit.value) {
-    if (!isAdmin.value) void router.replace('/')
+    if (!can('PATCH', `/staff/${props.staffId}`)) void router.replace('/')
     else void loadRow()
     return
   }

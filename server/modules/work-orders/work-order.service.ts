@@ -59,7 +59,6 @@ type WorkOrderUpdateResponse = z.infer<typeof workOrderApiContract.response.upda
 export type OrderItemResponse = z.infer<typeof orderItemResponseSchema>
 
 interface WorkOrderUpdateOptions {
-  reportCascadeFailure?: boolean
   approvalRows?: {
     orderName: string | null
     photos: Array<Partial<LaundryPhotosDbRow>>
@@ -92,7 +91,9 @@ export interface WorkTransactionWriter {
   batchAppend(rows: Array<Partial<z.infer<typeof workTransactionsRowSchema>>>): Promise<unknown[]>
 }
 
-export type JobTicketCompletionRepository = Pick<JobTicketProvisioningRepository, 'read'> & SheetBatchUpdateContract<JobTicketsDbRow>
+export type JobTicketCompletionRepository = Pick<JobTicketProvisioningRepository, 'read'>
+  & Partial<Pick<ReturnType<typeof getJobTicketsRepository>, 'readFresh'>>
+  & SheetBatchUpdateContract<JobTicketsDbRow>
 
 export interface WorkOrderServiceOptions {
   jobTicketCompletionRepository?: () => JobTicketCompletionRepository
@@ -333,7 +334,7 @@ export class WorkOrderService extends BaseCrudService<
 
     if (request.status !== 'APPROVED') {
       if (request.status === 'COMPLETED') {
-        await this.closeOpenTicketsForCompletedOrder(updatedOrder.orderId, request.updatedBy, options)
+        await this.closeOpenTicketsForCompletedOrder(updatedOrder.orderId, request.updatedBy)
       }
       return { ...updatedOrder, ticketProvisioning: emptyProvisioning }
     }
@@ -407,32 +408,45 @@ export class WorkOrderService extends BaseCrudService<
   async closeOpenTicketsForCompletedOrder(
     orderId: string,
     updatedBy: string,
-    options?: Pick<WorkOrderUpdateOptions, 'reportCascadeFailure'>,
   ): Promise<void> {
+    let failedTicketIds: string[] | undefined
     try {
       const repository = this.jobTicketCompletionRepository()
-      const rows = await repository.read({ where: { order_id: orderId } })
-      const timestamp = formatBangkokTimestamp(this.now())
-      const updates = rows
-        .filter((row) => (row.deleted_at == null || row.deleted_at === '')
+      const readOpenTickets = async () => {
+        const rows = repository.readFresh
+          ? (await repository.readFresh()).filter(row => String(row.order_id) === orderId)
+          : await repository.read({ where: { order_id: orderId } })
+        return rows.filter((row): row is Partial<JobTicketsDbRow> & { id: string } =>
+          typeof row.id === 'string' && row.id !== '' && !row.deleted_at
           && (row.status === 'Pending' || row.status === 'In Progress'))
-        .flatMap((row) => typeof row.id === 'string' && row.id !== '' ? [{
-          keyValue: row.id,
-          patch: {
-            status: 'Completed' as const,
-            completed_at: timestamp,
-            ...(!hasStartedAt(row.started_at) ? { started_at: timestamp,
-              ...(!row.started_by ? { started_by: updatedBy } : {}) } : {}),
-            scanned_by: updatedBy,
-            updated_by: updatedBy,
-          },
-        }] : [])
-      if (updates.length > 0) await repository.updateMany(updates)
+      }
+      const rows = await readOpenTickets()
+      const timestamp = formatBangkokTimestamp(this.now())
+      const updates = rows.map(row => ({
+        keyValue: row.id,
+        patch: {
+          status: 'Completed' as const,
+          completed_at: timestamp,
+          ...(!hasStartedAt(row.started_at) ? { started_at: timestamp,
+            ...(!row.started_by ? { started_by: updatedBy } : {}) } : {}),
+          scanned_by: updatedBy,
+          updated_by: updatedBy,
+        },
+      }))
+      if (updates.length === 0) return
+      try {
+        await repository.updateMany(updates)
+      } catch (error) {
+        const stillOpen = await readOpenTickets().catch(() => rows)
+        failedTicketIds = stillOpen.map(row => row.id)
+        if (failedTicketIds.length > 0) throw error
+      }
     } catch (error) {
       console.error('Failed to close open tickets for completed order', error)
-      if (options?.reportCascadeFailure) {
-        throw ApiError.internal('Order completed, but job ticket completion could not be confirmed', { orderId })
-      }
+      throw ApiError.internal('Order completed, but job ticket completion could not be confirmed', {
+        orderId,
+        ...(failedTicketIds ? { failedTicketIds } : {}),
+      })
     }
   }
 

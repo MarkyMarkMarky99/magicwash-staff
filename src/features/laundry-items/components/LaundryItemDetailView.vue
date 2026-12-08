@@ -106,7 +106,7 @@ async function selectType(selected: ItemDto): Promise<void> {
       <InlineNotice v-if="detail.photoError.value" tone="error" class="mt-4">{{ detail.photoError.value }}</InlineNotice>
       <InlineNotice v-if="detail.items.error" tone="error" class="mt-4">{{ detail.items.error }}</InlineNotice>
       <InlineNotice v-if="detail.programs.error" tone="error" class="mt-4">{{ detail.programs.error }}</InlineNotice>
-      <InlineNotice v-if="detail.staff.error" tone="error" class="mt-4">{{ detail.staff.error }}</InlineNotice>
+      <InlineNotice v-if="detail.staff.directoryError" tone="error" class="mt-4">{{ detail.staff.directoryError }}</InlineNotice>
       <dl class="metadata">
         <div v-for="cell in metadata" :key="cell.label" class="metadata-cell" :class="{ full: cell.full }"><dt>{{ cell.label }}</dt><dd>{{ cell.value }}</dd></div>
       </dl>

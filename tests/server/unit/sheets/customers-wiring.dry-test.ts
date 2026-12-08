@@ -173,7 +173,7 @@ test('Customers GViz column U maps nullable and empty PriceGroup cells to priceG
 
 test('Customer PATCH requires admin before any sheet access', async () => {
   const routes = await productionCustomerRoutes()
-  for (const role of ['staff', 'device', undefined] as const) {
+  for (const role of ['staff', 'delivery', undefined] as const) {
     await withMockFetch(async () => { throw new Error('Unauthorized sheet access') }, async (calls) => {
       const result = await routes.item!.handleRequest({
         method: 'PATCH', query: {}, headers: {}, params: { id: 'e6741c92' },

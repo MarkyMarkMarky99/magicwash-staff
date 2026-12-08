@@ -23,7 +23,7 @@ function setup(initial = true, referencesLoaded = true, prefetch = false) {
   const garment = deferred<ReturnType<typeof row>>()
   const items = vue.reactive({ items: referencesLoaded ? [{ id: 'item' }] : [], error: null, load: async () => { calls.push('items') } })
   const programs = { items: [], error: null, load: async () => { if (!referencesLoaded) calls.push('programs') } }
-  const staff = { loaded: referencesLoaded, error: null, load: async () => { calls.push('staff') } }
+  const staff = { directoryLoaded: referencesLoaded, directoryError: null, loadDirectory: async () => { calls.push('staff') } }
   const customers = { customers: [], loadCustomers: () => { throw new Error('Customers must come from preload') } }
   const modules: Record<string, unknown> = {
     vue,

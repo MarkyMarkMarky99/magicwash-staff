@@ -54,8 +54,7 @@ nothing extra. The translation text carries the target `lang`.
 `contracts/ai-gateway/direct-chat-api.schema.ts` and `preferences-api.schema.ts` own Zod schemas.
 `shared/ai-gateway/tasks/direct-chat.ts` and `preferences.ts` validate requests and results with
 those schemas. Services supply the configured main gateway URL and Firebase Bearer token.
-DM endpoints are under `/direct`; preferences are at the main `/preferences`, never the secretary
-base URL. Calls use the existing 20-second gateway deadline. Image reads return authenticated Blobs.
+DM endpoints are under `/direct`; preferences use the main gateway’s `/preferences`. Calls use the existing 20-second gateway deadline. Image reads return authenticated Blobs.
 Direct-chat timestamps retain the gateway's UTC ISO representation, including milliseconds.
 
 - Inbox GET returns `{ conversations }`; its `unread` counts come from the server.
@@ -181,11 +180,7 @@ Stale requests return null; current failures are recorded and rethrown. Auth cha
 GET is `/preferences?staffId=...`; POST is `/preferences` with `{ staffId, language }`.
 The gateway permits admin reads of any staff member and staff reads of self; only admin may write.
 
-The existing staff-page `useSecretarySettingsStore` API remains compatible: its service composes
-main preferences with secretary `codexReady`. Language saves go only to `/preferences`, followed by
-a secretary readiness read; enable/disable continues through the staff service. The UI worker can
-use `usePreferencesStore` independently for every active human admin/staff, including those without
-a secretary. The staff profile uses it for its "Preferred language" card.
+The Staff profile uses `usePreferencesStore` for its Preferred language card.
 
 `useAgentsUnread` polls DM inbox every 60 seconds for admin/staff regardless of visible AI agents.
 Its `total` is AI unread plus DM unread (nav injection); `aiTotal`, `byAgent` and `latest` contain

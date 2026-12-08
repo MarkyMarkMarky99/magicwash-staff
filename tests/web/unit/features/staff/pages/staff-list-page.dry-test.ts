@@ -15,7 +15,7 @@ let staffLoads = 0
 let scoreLoads = 0
 const staffStore = {
   loaded: true,
-  async load() { staffLoads += 1 },
+  async loadRoster() { staffLoads += 1 },
 }
 const loadScores = async () => { scoreLoads += 1 }
 const run = async (body: string) => new Function('staffStore', 'loadScores', `return (async () => {${body}})()`)(staffStore, loadScores)

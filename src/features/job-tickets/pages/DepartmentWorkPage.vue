@@ -19,7 +19,7 @@ import TicketStatusIcon, { type TicketTapState } from '../components/TicketStatu
 import TicketTaskChip from '../components/TicketTaskChip.vue'
 import ListPageLayout from '@/shared/layouts/ListPageLayout.vue'
 import ConfirmOverlay from '@/shared/layouts/ConfirmOverlay.vue'
-import { useAuthStore } from '@/data/auth/auth.store'
+import { useCan } from '@/data/auth/use-can'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import { useCustomerStore } from '@/data/customers/customer.store'
@@ -42,12 +42,13 @@ const router = useRouter()
 const ticketStore = useJobTicketStore()
 const customerStore = useCustomerStore()
 const itemsStore = useItemsStore()
-const authStore = useAuthStore()
+const can = useCan()
 const completeOrderId = ref<string | null>(null)
 const department = computed(() => readDepartment(route.params.department))
 const activeFilter = computed(() => readStatusFilter(route.query.status))
 const isLogistics = computed(() => department.value?.code === 'Logistics')
-const showCompleteOrder = computed(() => authStore.isAdmin && activeFilter.value === 'IN PROGRESS')
+const showCompleteOrder = computed(() => can('POST', '/job-tickets/complete-orders') && activeFilter.value === 'IN PROGRESS')
+const showCustomers = computed(() => can('GET', '/customers'))
 const isPackaging = computed(() => department.value?.code === 'Packaging')
 const dayDate = computed(() => isPackaging.value ? readDay(route.query.date) : null)
 const dayCalendar = computed(() => getSheetDateCalendar(dayDate.value))
@@ -95,7 +96,7 @@ const counts = computed(() => dayDate.value ? countDayStatuses(departmentTickets
 const tabs = computed(() => statusFilters.map(key => ({ key, label: filterLabels[key], count: counts.value[key] })))
 
 const orderInfo = computed(() => {
-  const customers = new Map(customerStore.customers.map(customer => [customer.customerId, customer]))
+  const customers = new Map((showCustomers.value ? customerStore.customers : []).map(customer => [customer.customerId, customer]))
   const info = new Map<string, OrderInfo>()
   for (const ticket of departmentTickets.value) {
     if (info.has(ticket.orderId)) continue
@@ -103,7 +104,7 @@ const orderInfo = computed(() => {
     info.set(ticket.orderId, {
       dueDate: ticket.dueDate ?? null,
       customerId,
-      customerName: (customerId && customers.get(customerId)?.customerName) || customerId || ticket.orderId,
+      customerName: (customerId && customers.get(customerId)?.customerName) || (showCustomers.value ? customerId : null) || ticket.orderId,
       customerIndex: (customerId && customers.get(customerId)?.customerIndex) || null,
     })
   }

@@ -2,7 +2,7 @@
 
 A Google account that is not on the `Staff` allow-list registers itself, then waits for an admin to approve it. Admins approve and maintain staff from a list. There is no self-edit after registration: only admins change a staff row.
 
-Backend contract: `contracts/staff/staff-api.schema.ts`. Routes: `GET /api/staff/me`, `POST /api/staff`, authenticated `GET /api/staff`, and admin-only `GET /api/staff/:staffId`, `PATCH /api/staff/:staffId`. The authenticated list returns employee and device profiles, including pending and inactive rows. Invalid or missing authentication returns 401. The app prefetches the roster and directory at startup. All staff GETs bypass the response cache (`/api/staff` is in `NEVER_CACHE`), so an approval is visible on the next read.
+Backend contract: `contracts/staff/staff-api.schema.ts`. Routes: `GET /api/staff/me`, `POST /api/staff`, authenticated `GET /api/staff`, and authenticated `GET /api/staff/:staffId`, and admin-only `PATCH /api/staff/:staffId`. The authenticated list returns Staff profiles, including pending and inactive rows. Invalid or missing authentication returns 401. The app prefetches the roster and directory at startup. All staff GETs bypass the response cache (`/api/staff` is in `NEVER_CACHE`), so an approval is visible on the next read.
 
 ## Departments and directory
 
@@ -16,16 +16,15 @@ values and stores unique values in enum order, joined by a comma and space (for 
 `Washing, Ironing`). An empty array clears the cell. A PATCH that supplies departments before
 the column exists returns 409 before writing any fields. Registration starts with `departments: []`.
 
-`GET /api/staff/directory` is available to signed-in staff of any role, the AI service key, and
-authenticated secretaries. It returns `{ staffId, name, role, active, departments }` for roster
-members. Staff and secretaries also receive active and inactive assistants for audit history.
-The literal AI directory supplies assignment recipients and excludes assistants.
+`GET /api/staff/directory` is available to signed-in Staff of every role. It returns
+`{ staffId, name, role, active, departments }` for roster members. Names remain available for
+inactive rows, including names used by historical audit records.
 
 ## Login states
 
 `auth.store.ts` drives them; `LoginPage.vue` renders them. See `docs/architecture/frontend/project-structure.md` for the sequence.
 
-- `GET /api/auth/me` succeeds: `signedIn`; the response includes `staffId`. The login reader reads A:J. The server records the authenticated session StaffId for writes; shared devices use the scanned operator. Client actor fields and `?by=` cannot select the server actor.
+- `GET /api/auth/me` succeeds: `signedIn`; the response includes `staffId`, role, and departments. The login reader reads A:J. The server records the authenticated session StaffId for writes. Client actor fields and `?by=` cannot select the server actor.
 - 403 then `GET /api/staff/me` returns 404: `unregistered`. Signing in navigates (replace) to `/staff/register`. Opening `/login` while still unregistered shows a register button and a logout button instead of redirecting, so Back from the form cannot loop.
 - 403 then a row with `role = null` or `active = false`: `pending`. The login page shows "ลงทะเบียนแล้ว รอผู้ดูแลอนุมัติ" and a logout button. A pending user is never `signedIn`.
 - 403 then a row that is active with a role: contradictory, treated as an error and signed out.
@@ -54,62 +53,14 @@ Route names and builders live in `src/shared/navigation/form-routes.ts`.
 
 ## Access
 
-Every signed-in staff member (`status = signedIn`, any role) sees the nav entry, the list, and every staff profile. Only an admin (`status = signedIn` and `staff.role = admin`) sees the Edit link and the edit form, including for their own row. The list page replaces itself with `/` for anyone not signed in once the session check settles; the edit page does so for non-admins. A pending row opens the edit form for admins and the profile for others; the backend independently answers 403 for admin-only detail and edit requests.
+Every signed-in staff member (`status = signedIn`, any role) sees the nav entry, the list, and every staff profile. Only an admin (`status = signedIn` and `staff.role = admin`) sees the Edit link and the edit form, including for their own row. The list page replaces itself with `/` for anyone not signed in once the session check settles; the edit page does so for non-admins. A pending row opens the edit form for admins and the profile for others; the backend independently answers 403 for admin-only edit requests.
 
 ## List
 
 `StaffListPage.vue` is the daily staff ranking and follows the list page pattern. A `DateTabs` strip picks the Bangkok day (today first). It fetches the whole staff collection from `GET /api/staff` (no paging, no cap) through `src/data/staff/staff.store.ts` and the day's rows from `GET /api/work-transactions?from=day&to=day`, and re-reads scores every time the page is activated. It loads staff on page entry only when the store is not loaded; pull-to-refresh reloads both staff and scores. Changing the day re-reads the scores. There are no status tabs: every row is listed. `rankDay` in `src/features/staff/utils/staff-performance.ts` scores each member with the profile's day summary (points are the profile's standard minutes, labelled pts), sorts by points, gives tied points the same rank, and keeps members without points at the end in name order, unranked. Ranks 1–3 show a gold, silver or bronze medal icon; later ranks show the number. Each row shows points, a bar against the day's top score, and jobs. All text on the page is English; the signed-in member's row is tinted and marked "You". Pending rows carry a "Pending" badge and a warning background, and disabled rows "Disabled"; approved active rows have no badge. For admins, tapping a pending row opens the edit form, where they approve it; tapping any other row opens the staff profile. Non-admins open the staff profile for every row (`docs/features/staff/profile.md`).
 
-## Shared devices and cards
+## Staff key sign-in
 
-Approved roles are `admin`, `staff`, `intake`, `customer_service`, `delivery`, and `device`.
-Employee roles are `staff`, `intake`, `customer_service`, and `delivery`.
-The edit form offers Admin, Staff, Intake, Customer Service, and Delivery. The device option
-appears only when editing an existing device row. A device row belongs to a shared shop Google account.
-
-The card code is `MWS-<StaffId>`, derived from the StaffId, not stored, and never reissued. A lost card is reprinted with the same code. The login reader reads A:J.
-
-See [Shared shop device and staff card operator](shared-device.md) for scanning, expiry, and server authorization.
-
-## Secretary administration
-
-Admins read `GET /api/staff/secretary/:staffId` and write
-`PATCH /api/staff/secretary/:staffId` with exactly `{ active: boolean }`.
-Both return the normal success envelope containing
-`{ staffId, assistantId: "AI-<staffId>", exists: boolean, active: boolean }`.
-Here `staffId` is the owner, never the assistant. The routes use Firebase identity auth and
-require an admin; staff, device, legacy service-key and secretary-key callers cannot manage rows.
-
-An owner must be exactly one active human `admin` or `staff` row, excluding legacy `AI`.
-A missing owner returns 404; an inactive/ineligible owner, duplicate owner/secretary StaffId,
-secretary ID occupied by another role, or placeholder email collision returns 409.
-Invalid PATCH bodies return 422. Checks happen before writes, including for reads and disables.
-
-Enabling appends a missing row with StaffId `AI-<staffId>`, Role `assistant`, Active TRUE,
-Name `เลขาของ <owner name>` and Email `secretary+<staffId>@example.invalid`.
-Other existing columns are blank. Re-enabling changes only the existing assistant's Active cell;
-its name, email and history stay intact. Disabling sets only that cell FALSE and never deletes.
-Disabling a missing secretary returns `exists: false, active: false` without appending.
-The owner's row is never written, including when an admin manages their own secretary.
-Writes use the existing authenticated, header-resolved Staff persistence path with RAW input.
-The canonical Staff registry has no audit columns; none are added. Successful changes invalidate
-the login allowlist cache. Sheets has no atomic uniqueness constraint: concurrent enable requests
-across instances can race on append; later reads/writes reject duplicate IDs for repair.
-
-The preloaded directory supplies secretary eligibility. Staff store actions update its assistant
-state after successful reads/writes; assistants stay outside the employee roster. Failed directory
-reloads clear eligibility, and duplicate directory IDs cannot enable the agent-list gate.
-
-### Enable Secretaries in bulk
-
-From the repo root, use `.env.local` with `STAFF_SPREADSHEET_ID` and `GOOGLE_SERVICE_ACCOUNT_KEY`.
-Preview the actions first, then add `--apply` to use the same write path as the Staff profile toggle.
-
-```sh
-npx tsx --env-file=.env.local scripts/enable-secretary-all.ts
-npx tsx --env-file=.env.local scripts/enable-secretary-all.ts --apply
-```
-
-The script reports creates, reactivations, already-enabled Secretaries, skipped conflicts, and write
-failures. Writes affect only `AI-<StaffId>` assistant rows. Each apply operation rechecks the live
-Staff rows before writing, subject to the same Sheets concurrency limits as the profile toggle.
+Staff can use Google to issue a key from My QR, then scan it at the login page. Programs send a
+Staff key in the `x-api-key` header. Service accounts are managed as ordinary Staff rows, with
+a role and department membership.

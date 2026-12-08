@@ -8,6 +8,7 @@ import CustomerRecordCard from './CustomerRecordCard.vue'
 import { useCustomerAppointmentsStore } from '@/data/appointments/customer-appointments.store'
 import type { AppointmentListDto } from '@/data/appointments/waiting-pickup.service'
 import { appointmentCreateRoute } from '@/shared/navigation/form-routes'
+import { useCan } from '@/data/auth/use-can'
 import { formatSheetDate, normalizeSheetDate } from '@/shared/utils/sheet-date'
 import type { BadgeTone } from '@/shared/components/BaseBadge.vue'
 
@@ -22,6 +23,7 @@ const STATUS_PRESENTATION: Record<AppointmentListDto['status'], { label: string;
 
 const props = defineProps<{ customerId: string }>()
 const router = useRouter()
+const can = useCan()
 const { items, loading, error } = storeToRefs(useCustomerAppointmentsStore())
 const appointments = computed(() => items.value
   .filter((appointment) => appointment.customerId === props.customerId)
@@ -40,7 +42,7 @@ const appointments = computed(() => items.value
       <CreateDropdownMenu
         :label="`${appointments.length} appointments`"
         aria-label="Schedule pickup"
-        :items="[{ key: 'appointment', label: 'Schedule Pickup' }]"
+        :items="can('POST', '/appointments') ? [{ key: 'appointment', label: 'Schedule Pickup' }] : []"
         @select="router.push(appointmentCreateRoute({ customerId: props.customerId }))"
       />
     </template>

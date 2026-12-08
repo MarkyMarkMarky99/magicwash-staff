@@ -3,7 +3,7 @@ import { mock } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
 
 mock.module('../../../../../src/shared/ai-gateway/ai-gateway.config.ts', {
-  namedExports: { aiGatewayBaseUrl: () => 'http://stub.invalid', aiGatewayToken: async () => null },
+  namedExports: { aiGatewayBaseUrl: () => 'http://stub.invalid', aiGatewayToken: async () => 'firebase-token' },
 })
 
 const storage = new Map<string, string>()
@@ -25,6 +25,7 @@ const server: { events: FakeEvent[], busy: boolean, posts: string[], failPost: b
 }
 const personalServer: Record<string, FakeEvent[]> = {}
 const personalRequests: URL[] = []
+const secretaryRequests: URL[] = []
 const personalReadRequests: URL[] = []
 const chatTargets: (string | null)[] = []
 let readId: string | null | undefined
@@ -52,6 +53,21 @@ URL.revokeObjectURL = (url: string) => void revokedUrls.add(url)
 const originalFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input))
+  if (url.pathname.startsWith('/secretary/')) {
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer firebase-token')
+    secretaryRequests.push(url)
+    if (url.pathname === '/secretary/tasks/chat') {
+      const { input } = JSON.parse(init!.body as string)
+      assert.deepEqual(input, { agentId: 'secretary', message: 'Hello Secretary' })
+      return Response.json({ ok: true, requestId: 'r', task: 'chat', taskVersion: 1, ms: 1, result: { accepted: true, turnId: 't', eventId: 'secretary-turn' } }, { status: 202 })
+    }
+    if (url.pathname === '/secretary/agents/secretary/read') {
+      return Response.json({ readId: 'own-reply' })
+    }
+    assert.equal(url.pathname, '/secretary/agents/secretary/history')
+    const id = url.searchParams.has('staffId') ? 'target-reply' : 'own-reply'
+    return Response.json({ events: [{ id, at: '2026-11-16 09:00:00', kind: 'agent', text: id }], busy: false })
+  }
   if (url.pathname === '/tasks/chat') {
     if (server.failPost) throw new Error('Offline')
     let message: string
@@ -259,8 +275,22 @@ try {
   assert.equal(useTeamAgentStore('washing', 'S2').$id, 'team-agent-washing')
   const secretaryTarget = useTeamAgentStore('secretary', 'S2')
   assert.equal(secretaryTarget.$id, 'team-agent-secretary:S2')
-  assert.notEqual(secretaryTarget, useTeamAgentStore('secretary'))
-  assert.equal(useTeamAgentStore('secretary', '').$id, 'team-agent-secretary:self')
+  const secretaryOwn = useTeamAgentStore('secretary')
+  assert.notEqual(secretaryTarget, secretaryOwn)
+  assert.equal(useTeamAgentStore('secretary', ''), secretaryOwn)
+  assert.equal(secretaryOwn.$id, 'team-agent-secretary:self')
+  secretaryOwn.bindViewer('S1')
+  assert.equal(await secretaryOwn.send('Hello Secretary'), true)
+  assert.equal(secretaryRequests[0]?.pathname, '/secretary/tasks/chat')
+  assert.equal(secretaryRequests[1]?.searchParams.get('staffId'), null)
+  secretaryTarget.bindViewer('S1')
+  await secretaryTarget.openChat()
+  assert.equal(secretaryRequests.at(-1)?.searchParams.get('staffId'), 'S2')
+  assert.deepEqual(secretaryTarget.events.map(event => event.id), ['target-reply'])
+  assert.equal(storage.get('team-agent-last-seen-event:secretary:S1:S2'), 'target-reply')
+  assert.equal(storage.has('team-agent-last-seen-event:secretary:S2:self'), false)
+  assert.ok(secretaryRequests.some(url => url.pathname.endsWith('/read')))
+  assert.ok(secretaryRequests.filter(url => url.pathname.endsWith('/read')).every(url => !url.searchParams.has('staffId')))
   own.bindViewer('S1')
   target.bindViewer('S1')
   await own.refresh()

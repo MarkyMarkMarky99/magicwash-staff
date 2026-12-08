@@ -114,12 +114,9 @@ for (const orderId of ['first', 'foreign', 'skip', 'later']) {
 }
 const originalError = console.error
 const logs: unknown[][] = []
-const route = (actor: 'AI' | 'secretary' | 'driver' = 'AI') => routes.item.handleRequest({
+const route = (actor: 'AI' | 'AI-driver' | 'driver' = 'AI') => routes.item!.handleRequest({
   method: 'PATCH', params: { id }, query: {}, headers: {}, body: { status: 'COMPLETED', updatedBy: 'spoofed' },
-  staff: actor === 'secretary'
-    ? { staffId: 'AI-driver', role: 'assistant', email: 'secretary@example.invalid', name: 'Secretary',
-      onBehalfOf: { staffId: 'driver', role: 'staff', departments: [] }, departments: [] }
-    : { staffId: actor, role: 'staff', email: 'driver@example.invalid', name: actor, departments: [] },
+  staff: { staffId: actor, role: 'delivery', email: 'staff@example.com', name: actor, departments: [] },
 })
 try {
   console.error = (...args) => logs.push(args)
@@ -140,7 +137,7 @@ try {
   row = { ...row, DeliveryOrderID: 'first,later' }
   const ticketCount = ticketWrites.length
   before = orderWrites.length
-  const retry = await service.update(id, completed, { reportCascadeFailure: true })
+  const retry = await service.update(id, completed)
   assert.equal(retry.status, 'COMPLETED')
   assert.equal(orderWrites.length, before)
   assert.deepEqual(ticketWrites.slice(ticketCount), [
@@ -153,22 +150,31 @@ try {
   row = { ...row, DeliveryOrderID: 'first' }
   closedTickets.delete('first')
   failTicketsFor = 'first'
-  const secretaryResponse = await route('secretary')
-  assert.equal(secretaryResponse.status, 500)
-  assert.deepEqual((secretaryResponse.body as { error: { details: unknown } }).error.details, {
+  const serviceAccountResponse = await route('AI-driver')
+  assert.equal(serviceAccountResponse.status, 500)
+  assert.deepEqual((serviceAccountResponse.body as { error: { details: unknown } }).error.details, {
     appointmentId: id, orderId: 'first', failedOrderIds: ['first'],
   })
   assert.equal(row.UpdatedBy, 'AI-driver')
   const plain = await route('driver')
-  assert.equal(plain.status, 200)
+  assert.equal(plain.status, 500)
   assert.equal(row.UpdatedBy, 'driver')
-  assert.deepEqual((plain.body as { data: { deliveryOrderIds: string[] } }).data.deliveryOrderIds, ['first'])
+  assert.deepEqual((plain.body as { error: { details: unknown } }).error.details, {
+    appointmentId: id, orderId: 'first', failedOrderIds: ['first'],
+  })
+  const writesBeforeRetry = orderWrites.length
+  failTicketsFor = undefined
+  const driverRetry = await route('driver')
+  assert.equal(driverRetry.status, 200)
+  assert.deepEqual((driverRetry.body as { data: { deliveryOrderIds: string[] } }).data.deliveryOrderIds, ['first'])
+  assert.equal(orderWrites.length, writesBeforeRetry)
+  assert.ok(closedTickets.has('first'))
 
   const beforeReads = ticketReads.length
   row = { ...row, DeliveryOrderID: 'first,later' }
   orders.get('later')!.status = 'APPROVED'
   getStockTakesRepository().readFresh = async () => [{ id: 'stock-take', status: 'OPEN' }]
-  await assert.rejects(() => service.update(id, completed, { reportCascadeFailure: true }), {
+  await assert.rejects(() => service.update(id, completed), {
     details: { appointmentId: id, failedOrderIds: ['first', 'later'] },
   })
   assert.equal(orderWrites.length, before)

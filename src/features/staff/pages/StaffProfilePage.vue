@@ -22,11 +22,11 @@ import ReportPeriodToggle from '@/shared/components/reports/ReportPeriodToggle.v
 import ReportTotal from '@/shared/components/reports/ReportTotal.vue'
 import type { ReportOption } from '@/shared/components/reports/report-types'
 import StaffPreferredLanguageSection from '../components/StaffPreferredLanguageSection.vue'
-import StaffSecretarySection from '../components/StaffSecretarySection.vue'
 import { secretaryAgentTargetRoute, staffEditRoute } from '@/shared/navigation/form-routes'
 import { changePercent, formatCount, shortDate, tileLabel } from '@/shared/utils/report-format'
 import { useAuthStore } from '@/data/auth/auth.store'
 import { useStaffStore } from '@/data/staff/staff.store'
+import { useCan } from '@/data/auth/use-can'
 import { useStaffOpenAssignmentsStore } from '@/data/team-agent/staff-open-assignments.store'
 import { listWorkTransactions, type WorkTransactionDto } from '@/data/work-transactions/work-transaction.service'
 import {
@@ -59,6 +59,7 @@ const VIEW_OPTIONS: ReportOption<StaffProfileView>[] = [
 
 const router = useRouter()
 const authStore = useAuthStore()
+const can = useCan()
 const staffStore = useStaffStore()
 const assignmentsStore = useStaffOpenAssignmentsStore()
 const { isAdmin, staff, role } = storeToRefs(authStore)
@@ -89,8 +90,8 @@ const subtitle = computed(() => {
 })
 const menuActions = computed(() => {
   const actions: { key: string; label: string; icon: string; to: RouteLocationRaw }[] = []
+  if (can('PATCH', `/staff/${props.staffId}`)) actions.push({ key: 'edit', label: 'Edit', icon: 'edit', to: staffEditRoute(props.staffId) })
   if (isAdmin.value) {
-    actions.push({ key: 'edit', label: 'Edit', icon: 'edit', to: staffEditRoute(props.staffId) })
     actions.push({ key: 'assistant', label: 'Open assistant', icon: 'smart_toy', to: secretaryAgentTargetRoute(props.staffId) })
   }
   if (isAdmin.value || staff.value?.staffId === props.staffId) {
@@ -108,8 +109,8 @@ const previousWeekMinutes = computed(() => dailyMinutes(rows.value, props.staffI
 const average = computed(() => averageWorkedDay(weekMinutes.value))
 
 const day = computed(() => summarizeDay(rows.value, props.staffId, selectedDay.value))
-const rankingRows = computed(() => rows.value.filter((row) => !staffStore.isAssistant(row.staffId)))
-const dayRanking = computed(() => rankStaff(rankingRows.value, [selectedDay.value]))
+
+const dayRanking = computed(() => rankStaff(rows.value, [selectedDay.value]))
 const dayRank = computed(() => dayRanking.value.findIndex((total) => total.staffId === props.staffId) + 1)
 
 const rangeLabel = computed(() => `Last 7 days · ${shortDate(week.value[0]!)} – ${shortDate(today.value)}`)
@@ -125,7 +126,7 @@ const previousWeekTotal = computed(() => previousWeekMinutes.value.reduce((sum, 
 const weekChange = computed(() => changePercent(weekTotal.value, previousWeekTotal.value))
 const bars = computed(() => weekBars(week.value, weekMinutes.value, today.value))
 const leaderboard = computed(() => {
-  const ranking = rankStaff(rankingRows.value, week.value)
+  const ranking = rankStaff(rows.value, week.value)
   const top = ranking[0]?.minutes ?? 1
   return ranking.map((total, index) => ({
     staffId: total.staffId,
@@ -189,7 +190,7 @@ onActivated(() => {
   }
   void load()
   void loadAssignments()
-  if (!staffStore.loaded) void staffStore.load()
+  if (!staffStore.loaded) void staffStore.loadRoster()
 })
 
 watch(() => props.staffId, () => {
@@ -223,7 +224,7 @@ watch([assignmentTarget, () => props.staffId], () => {
         </ul>
         <p v-if="staffError && !staffLoaded" class="text-[13px] text-on-primary/60">
           Could not load staff details
-          <button type="button" class="ml-1 min-h-11 font-bold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime" @click="staffStore.load()">Retry</button>
+          <button type="button" class="ml-1 min-h-11 font-bold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime" @click="staffStore.loadRoster()">Retry</button>
         </p>
 
         <template #action>
@@ -329,7 +330,6 @@ watch([assignmentTarget, () => props.staffId], () => {
       </p>
 
       <StaffPreferredLanguageSection v-if="showAdminSettings" :staff-id="staffId" />
-      <StaffSecretarySection v-if="showAdminSettings" :staff-id="staffId" />
     </PullToRefresh>
 
     <ReportPeriodToggle :options="VIEW_OPTIONS" :active="view" group-label="Period" @select="view = $event" />

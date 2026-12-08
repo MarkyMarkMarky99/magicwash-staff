@@ -44,7 +44,7 @@ function harness(query: Record<string, string>, department = 'packaging') {
   const dependencies = {
     ...departmentWork, computed, nextTick, ref, watch, formatSheetDate, getSheetDateCalendar, todaySheetDate,
     useScannerGunInput: () => {}, useScanNotice,
-    useAuthStore: () => ({ isAdmin: false }), useItemsStore: () => ({ items: [], loading: false, load: async () => {} }), ...ticketItemType, useCustomerStore: () => ({ customers: [] }),
+    useCan: () => (method: string) => method === 'GET', useItemsStore: () => ({ items: [], loading: false, load: async () => {} }), ...ticketItemType, useCustomerStore: () => ({ customers: [] }),
     useJobTicketStore: () => store,
     useRoute: () => route, useRouter: () => ({ push: async () => {}, replace: async (to: unknown) => { replaced.push(to) }, back: () => {} }),
     onActivated: () => {}, onDeactivated: () => {}, onBeforeUnmount: () => {}, onBeforeRouteLeave: () => {}, onBeforeRouteUpdate: () => {},

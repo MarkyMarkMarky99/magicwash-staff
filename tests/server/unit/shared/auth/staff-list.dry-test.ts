@@ -19,13 +19,14 @@ assert.throws(() => parseStaffList([['Email', 'Name']]), /missing required colum
 assert.throws(() => parseStaffList([['Email', 'Name', 'Role', 'Active']]), /missing required columns/)
 assert.equal(parseStaffList([['Email', 'Name', 'Role', 'Active', 'StaffId'], ['a@b.com', 'A', 'staff', true]]).get('a@b.com')?.staffId, '')
 
-console.log('staff list dry test passed')
-
-const cards = parseStaffList([
+const roleRows = parseStaffList([
   ['Email', 'Name', 'Role', 'Active', 'StaffId', 'Phone', 'Address', 'Position', 'StartDate', 'Departments'],
   ['device@test', 'Shop', 'device', true, 'device', '', '', '', '', ''],
+  ['legacy-assistant@test', 'Legacy assistant', 'assistant', true, 'AI-worker'],
   ['worker@test', 'Worker', 'staff', true, 'worker', '', '', '', '', ' Ironing, Washing, Unknown, Washing '],
 ])
-assert.equal(cards.get('device@test')?.role, 'device')
-assert.deepEqual(cards.get('device@test')?.departments, [])
-assert.deepEqual(cards.get('worker@test')?.departments, ['Washing', 'Ironing'])
+assert.equal(roleRows.has('device@test'), false)
+assert.equal(roleRows.has('legacy-assistant@test'), false)
+assert.deepEqual(roleRows.get('worker@test')?.departments, ['Washing', 'Ironing'])
+
+console.log('staff list dry test passed')

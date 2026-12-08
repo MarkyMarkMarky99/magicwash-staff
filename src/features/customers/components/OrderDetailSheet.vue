@@ -2,6 +2,7 @@
 import { serviceTypeLabel } from '@/shared/utils/service-type-labels'
 import { ref, toRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useCan } from '@/data/auth/use-can'
 import { getWorkOrder, type WorkOrderDetailDto, type WorkOrderListDto } from '@/data/work-orders/work-order.service'
 import { formatSheetDate } from '@/shared/utils/sheet-date'
 import { useDuplicateInvoiceWarning } from '@/shared/composables/use-duplicate-invoice-warning'
@@ -23,6 +24,7 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const can = useCan()
 const {
   warningInvoiceNumber,
   awaitingConfirmation,
@@ -188,6 +190,7 @@ function viewPhotos() {
                   <template #default="{ close }">
                     <div class="py-1">
                       <button
+                        v-if="can('GET', '/laundry-photos')"
                         type="button"
                         class="flex w-full items-center gap-2 px-3 py-2 text-left font-body text-[12px] text-on-surface transition-colors hover:bg-surface-container-low focus:bg-surface-container-low focus:outline-none active:bg-surface-container"
                         @click="close(); viewPhotos()"
@@ -196,6 +199,7 @@ function viewPhotos() {
                         View Photos
                       </button>
                       <button
+                        v-if="can('POST', '/appointments')"
                         type="button"
                         class="flex w-full items-center gap-2 px-3 py-2 text-left font-body text-[12px] text-on-surface transition-colors hover:bg-surface-container-low focus:bg-surface-container-low focus:outline-none active:bg-surface-container"
                         @click="close(); emit('bookDelivery')"
@@ -204,7 +208,7 @@ function viewPhotos() {
                         Book Delivery
                       </button>
                       <button
-                        v-if="!awaitingConfirmation"
+                        v-if="can('POST', '/invoices') && !awaitingConfirmation"
                         type="button"
                         class="flex w-full items-center gap-2 px-3 py-2 text-left font-body text-[12px] text-on-surface transition-colors hover:bg-surface-container-low focus:bg-surface-container-low focus:outline-none active:bg-surface-container"
                         @click="close(); handleCreateInvoice()"

@@ -2,14 +2,16 @@
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAppointmentStore } from '@/data/appointments/appointment.store'
-import { useOperatorStore } from '@/data/operator/operator.store'
 import { useScannerGunInput } from '@/shared/composables/useScannerGunInput'
 import { useAuthStore } from '@/data/auth/auth.store'
 import { useCustomerStore } from '@/data/customers/customer.store'
 import { usePriceListStore } from '@/data/price-list/price-list.store'
 import { useStaffStore } from '@/data/staff/staff.store'
 import { appointmentPendingCountKey } from '@/shared/appointment-pending-count'
-import { staffSignedInKey } from '@/shared/staff-session'
+import { staffRouteScopeKey, staffSignedInKey } from '@/shared/staff-session'
+import { canKey } from '@/shared/can-check'
+import { useCan } from '@/data/auth/use-can'
+import { runStartupPreloads } from '@/app/startup-preloads'
 import { agentsUnreadByAgentKey, agentsUnreadKey } from '@/shared/agents-unread'
 import { APP_Z_INDEX_CLASS } from '@/shared/layouts/z-index'
 import { useNavDrawer } from '@/shared/composables/use-nav-drawer'
@@ -30,9 +32,7 @@ const customerStore = useCustomerStore()
 const staffStore = useStaffStore()
 const priceListStore = usePriceListStore()
 const authStore = useAuthStore()
-const operatorStore = useOperatorStore()
-const isDevice = computed(() => authStore.status === 'signedIn' && authStore.staff?.role === 'device')
-useScannerGunInput(operatorStore.scanCard, isDevice, { staffCards: 'only' })
+const can = useCan()
 const garmentScan = useAppGarmentScan(() => authStore.status === 'signedIn')
 const { tagId: scannedGarmentId, notice: garmentScanNotice } = garmentScan
 const shellMounted = ref(false)
@@ -170,6 +170,8 @@ function onKeydown(event: KeyboardEvent) {
 
 provide(appointmentPendingCountKey, pendingCount)
 provide(staffSignedInKey, computed(() => authStore.status === 'signedIn'))
+provide(staffRouteScopeKey, computed(() => authStore.staff))
+provide(canKey, can)
 const agentsUnread = useAgentsUnread(() => authStore.role, () => authStore.staff?.staffId ?? null)
 provide(agentsUnreadKey, agentsUnread.total)
 provide(agentsUnreadByAgentKey, agentsUnread.byAgent)
@@ -189,10 +191,13 @@ onMounted(async () => {
   void authStore.ready()
   const stopPrefetch = watch(() => authStore.status, (status) => {
     if (status !== 'signedIn') return
-    void appointmentStore.loadInitial()
-    void customerStore.loadCustomers()
-    void staffStore.load()
-    void priceListStore.load()
+    runStartupPreloads(can, {
+      appointments: () => appointmentStore.loadInitial(),
+      customers: () => customerStore.loadCustomers(),
+      staffDirectory: () => staffStore.loadDirectory(),
+      staffRoster: () => staffStore.loadRoster(),
+      priceList: () => priceListStore.load(),
+    })
     queueMicrotask(() => stopPrefetch())
   }, { immediate: true })
 })
@@ -201,11 +206,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div class="app-column relative h-full overflow-hidden bg-surface" :class="{ 'pt-14': isDevice }">
-    <div v-if="isDevice" role="status" class="fixed inset-x-0 top-0 z-[100] bg-primary px-4 py-3 text-center font-label text-lg font-bold text-on-primary shadow-lg">
-      {{ operatorStore.name ? `ผู้ใช้งาน: ${operatorStore.name}` : 'ยิงบัตรพนักงานก่อนทำงาน' }}
-    </div>
-    <div v-if="isDevice && operatorStore.notice" role="alert" class="fixed inset-x-4 bottom-4 z-[100] rounded-xl bg-error-container px-4 py-3 text-center font-body text-on-error-container shadow-lg">{{ operatorStore.notice }}</div>
+  <div class="app-column relative h-full overflow-hidden bg-surface">
     <div v-if="garmentScanNotice" class="app-column fixed inset-x-0 bottom-4 z-[100] px-4">
       <InlineNotice tone="error" dismissible @dismiss="garmentScanNotice = null">{{ garmentScanNotice }}</InlineNotice>
     </div>

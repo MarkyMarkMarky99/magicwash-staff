@@ -146,11 +146,7 @@ assert.equal(cycle.tickets[0]!.notes!.split('\n').length, 3)
 
 for (const department of ['Tagging', 'Washing', 'DryCleaning', 'Ironing', 'Packaging', 'Logistics'] as const) {
   const ai = setup([ticket('t1', { department })])
-  if (department === 'Washing' || department === 'Ironing') assert.equal((await run(ai, { ...payload, department }, 'AI')).kind, 'completed')
-  else {
-    await assert.rejects(run(ai, { ...payload, department }, 'AI'), error => error instanceof ApiError && error.status === 403)
-    assert.equal(ai.reads, 0)
-  }
+  assert.equal((await run(ai, { ...payload, department }, 'AI')).kind, 'completed')
 }
 const invalid = setup()
 for (const change of [{ reason: '' }, { reason: 'line\nbreak' }, { ticketIds: [] }, { orderId: '' }, { department: 'unknown' }, { unknown: true }]) {
@@ -158,16 +154,12 @@ for (const change of [{ reason: '' }, { reason: 'line\nbreak' }, { ticketIds: []
 }
 assert.equal(invalid.reads, 0)
 
-const secretaryReopen = setup([ticket('t1')], [{ ...earn('e1'), created_at: '2026-11-17 09:00:00' }])
-await assert.rejects(secretaryReopen.service.reopen(payload, 'AI-owner',
-  { staffId: 'owner', role: 'staff', departments: ['Ironing'] }), { status: 403 })
-assert.equal(secretaryReopen.reads, 0)
-assert.equal((await secretaryReopen.service.reopen(payload, 'AI-owner',
-  { staffId: 'owner', role: 'staff', departments: ['Washing'] })).kind, 'completed')
-assert.equal(secretaryReopen.tickets[0]?.updated_by, 'AI-owner')
-assert.match(secretaryReopen.tickets[0]!.notes!, /AI-owner: redo stain$/)
-secretaryReopen.transactions.at(-1)!.created_at = '2026-11-17 10:04:05'
-const scores = await new WorkTransactionService(() => ({ read: async () => secretaryReopen.transactions }))
+const serviceAccountReopen = setup([ticket('t1')], [{ ...earn('e1'), created_at: '2026-11-17 09:00:00' }])
+assert.equal((await serviceAccountReopen.service.reopen(payload, 'AI-owner')).kind, 'completed')
+assert.equal(serviceAccountReopen.tickets[0]?.updated_by, 'AI-owner')
+assert.match(serviceAccountReopen.tickets[0]!.notes!, /AI-owner: redo stain$/)
+serviceAccountReopen.transactions.at(-1)!.created_at = '2026-11-17 10:04:05'
+const scores = await new WorkTransactionService(() => ({ read: async () => serviceAccountReopen.transactions }))
   .list({ from: '2026-11-17', to: '2026-11-17' })
 assert.equal(scores.at(-1)?.type, 'VOID')
 assert.equal(scores.at(-1)?.createdBy, 'AI-owner')

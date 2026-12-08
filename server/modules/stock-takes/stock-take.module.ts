@@ -8,12 +8,6 @@ import { parseOrThrow } from '../../shared/http/validate.js'
 import { serializeStockTakeWrite } from '../../shared/services/stock-take-freeze.js'
 import { StockTakeService } from './stock-take.service.js'
 
-function requireOperator(request: ApiHandlerRequest) {
-  const staffId = requireStaffId(request)
-  if (request.staff?.role === 'device') throw ApiError.forbidden('Scan a staff card first')
-  return staffId
-}
-
 function requireAdmin(request: ApiHandlerRequest) {
   const staffId = requireStaffId(request)
   if (request.staff?.role !== 'admin') throw ApiError.forbidden()
@@ -24,7 +18,7 @@ export function createStockTakeRoutes(service: StockTakeService): GatewayModuleR
   return {
     collection: new ApiHandler({
       GET: async request => {
-        requireOperator(request)
+        requireAdmin(request)
         return ok(await service.active())
       },
       POST: async request => {
@@ -43,7 +37,7 @@ export function createStockTakeRoutes(service: StockTakeService): GatewayModuleR
       POST: async request => {
         const action = request.params.id
         if (action === 'scans') {
-          const actor = requireOperator(request)
+          const actor = requireAdmin(request)
           const { sessionId, scans } = parseOrThrow(api.request.scans, request.body)
           return serializeStockTakeWrite(async () => ok(await service.scans(sessionId, scans, actor)))
         }

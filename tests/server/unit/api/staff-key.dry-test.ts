@@ -17,7 +17,7 @@ process.env.FIREBASE_PROJECT_ID = project
 
 const staffHeader = ['Email', 'Name', 'Role', 'Active', 'StaffId', 'Phone', 'Address', 'Position', 'StartDate', 'Departments']
 const staffRows = [
-  ['member@example.test', 'Member', 'staff', true, 'member'],
+  ['member@example.test', 'Member', 'staff', true, 'member', '', '', '', '', 'Packaging'],
   ['admin@example.test', 'Admin', 'admin', true, 'admin'],
   ['', 'Key only', 'intake', true, 'no-email'],
   ['', 'Inactive', 'staff', false, 'inactive'],
@@ -120,6 +120,7 @@ try {
 
 const apiKey = { 'x-api-key': first.key }
 assert.deepEqual(data(await call('GET', 'auth/me', apiKey)), data(await call('GET', 'auth/me', member)))
+assert.deepEqual((data(await call('GET', 'auth/me', member)) as { departments: string[] }).departments, ['Packaging'])
 assert.equal((await call('GET', 'auth/me', { ...apiKey, ...member })).status, 401)
 assert.equal((await call('GET', 'auth/me', { 'x-api-key': staffKey('U') })).status, 401)
 assert.equal((await call('GET', 'auth/me', { 'x-api-key': inactiveKey })).status, 403)
@@ -166,7 +167,7 @@ assert.equal(credentials.find(row => row[0] === 'no-email')?.[3], 'admin')
 const otherSession = data<{ token: string }>(await exchange(other.key))
 for (const headers of [{ 'x-api-key': other.key }, bearer(otherSession.token)]) {
   assert.deepEqual(data(await call('GET', 'auth/me', headers)),
-    { staffId: 'no-email', email: '', name: 'Key only', role: 'intake' })
+    { staffId: 'no-email', email: '', name: 'Key only', role: 'intake', departments: [] })
   const profile = data<{ staffId: string; email: string }>(await call('GET', 'staff/me', headers))
   assert.equal(profile.staffId, 'no-email')
   assert.equal(profile.email, '')

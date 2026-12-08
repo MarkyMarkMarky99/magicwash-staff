@@ -7,6 +7,7 @@ import BaseRowCard from '@/shared/components/BaseRowCard.vue'
 import CardLeadingIcon from '@/shared/components/CardLeadingIcon.vue'
 import BaseBadge from '@/shared/components/BaseBadge.vue'
 import type { CustomerListDto } from '@/data/customers/customer.service'
+import { useCan } from '@/data/auth/use-can'
 
 import type { BadgeTone } from '@/shared/components/BaseBadge.vue'
 
@@ -22,6 +23,7 @@ const TYPE_TONES: Record<string, BadgeTone> = {
 
 const baseRef = ref<InstanceType<typeof BaseSwipeCard> | null>(null)
 const router = useRouter()
+const can = useCan()
 
 function onSwipeRight() {
   baseRef.value?.snapCard('none')
@@ -68,8 +70,9 @@ function openOrderHistory() {
             <span class="font-label text-[8px] font-bold uppercase">Call</span>
           </button>
           <button
-            class="flex w-16 shrink-0 flex-col items-center gap-0.5 transition-all hover:scale-110"
-            @click="openNewBooking"
+            :disabled="!can('POST', '/appointments')"
+            :class="['flex w-16 shrink-0 flex-col items-center gap-0.5 transition-all', can('POST', '/appointments') ? 'hover:scale-110' : 'opacity-30 cursor-not-allowed']"
+            @click="can('POST', '/appointments') && openNewBooking()"
           >
             <span class="material-symbols-outlined text-[20px]">calendar_add_on</span>
             <span class="font-label text-[8px] font-bold uppercase">Book</span>

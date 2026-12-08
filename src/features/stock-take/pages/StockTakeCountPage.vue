@@ -6,8 +6,7 @@ import InlineNotice from '@/shared/components/InlineNotice.vue'
 import QrScannerOverlay from '@/shared/components/QrScannerOverlay.vue'
 import StickerFab from '@/shared/components/StickerFab.vue'
 import ListPageLayout from '@/shared/layouts/ListPageLayout.vue'
-import { useAuthStore } from '@/data/auth/auth.store'
-import { useOperatorStore } from '@/data/operator/operator.store'
+import { useCan } from '@/data/auth/use-can'
 import { useStockTakeStore } from '@/data/stock-takes/stock-take.store'
 import type { StockTakeScan } from '@/data/stock-takes/stock-take.service'
 import { useScannerGunInput } from '@/shared/composables/useScannerGunInput'
@@ -26,8 +25,7 @@ type RecentScan = { key: string; tag: string; detail: string; state: 'waiting' |
 const route = useRoute()
 const router = useRouter()
 const store = useStockTakeStore()
-const authStore = useAuthStore()
-const operatorStore = useOperatorStore()
+const can = useCan()
 
 const loading = ref(false)
 const loadError = ref<string | null>(null)
@@ -48,13 +46,11 @@ let pushedScanner = false
 
 const session = computed(() => store.active)
 const counting = computed(() => session.value?.status === 'OPEN')
-const isDevice = computed(() => authStore.staff?.role === 'device')
-const needsCard = computed(() => isDevice.value && !operatorStore.staffId)
-const canScan = computed(() => counting.value && !needsCard.value)
+const canScan = computed(() => counting.value)
 const scannerOpen = computed(() => canScan.value && route.query.scan === '1')
 const inPacked = computed(() => zone.value.department === null)
 
-useScannerGunInput(value => handleInput(value, 'gun'), () => pageActive.value && canScan.value && !scannerOpen.value)
+useScannerGunInput(handleInput, () => pageActive.value && canScan.value && !scannerOpen.value)
 
 function queueStorageKey(sessionId: string): string {
   return `stock-take:scan-queue:${sessionId}`
@@ -97,14 +93,9 @@ function resetForSession(sessionId: string | null): void {
 }
 
 watch(() => session.value?.id ?? null, id => { if (id !== trackedSessionId) resetForSession(id) }, { immediate: true })
-watch(() => operatorStore.staffId, () => { void refresh() })
 watch(counting, open => { if (!open && route.query.scan === '1') closeScanner() })
 
 async function refresh(): Promise<void> {
-  if (needsCard.value) {
-    loadError.value = 'Scan your staff card to start counting'
-    return
-  }
   loading.value = true
   try {
     await store.refreshActive()
@@ -138,13 +129,10 @@ function chooseNoBag(): void {
   bag.value = bag.value.mode === 'none' ? { mode: 'unset' } : { mode: 'none' }
 }
 
-function handleInput(value: string, source: 'gun' | 'camera'): void {
+function handleInput(value: string): void {
   if (!canScan.value) return
   const input = readCountInput(value)
-  if (input.kind === 'staff') {
-    if (source === 'camera' && isDevice.value) void operatorStore.scanCard(value)
-    return
-  }
+  if (input.kind === 'staff') return
   if (input.kind === 'invalid') {
     showAck({ title: value, message: input.message, tone: 'error' }, 'failure')
     return
@@ -282,13 +270,13 @@ onDeactivated(() => { pageActive.value = false })
           <h2 class="font-headline text-xl font-bold leading-tight text-primary">Stock-take</h2>
           <span class="mt-0.5 block font-label text-[10px] font-extrabold uppercase tracking-[0.08em] text-on-surface-variant">Scan every garment where it sits</span>
         </div>
-        <button v-if="authStore.isAdmin" type="button" class="flex-none rounded-full border border-outline-variant px-4 py-2 font-label text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-lime" @click="openManage">Manage</button>
+        <button v-if="can('POST', '/stock-takes')" type="button" class="flex-none rounded-full border border-outline-variant px-4 py-2 font-label text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-lime" @click="openManage">Manage</button>
       </div>
 
       <div class="flex flex-col gap-3 px-4 pb-4">
         <InlineNotice v-if="loadError" tone="error" icon="error">
           <span class="min-w-0 flex-1">{{ loadError }}</span>
-          <button v-if="!needsCard" type="button" class="flex-none rounded-full border border-current px-3 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-lime" @click="refresh">Try again</button>
+          <button type="button" class="flex-none rounded-full border border-current px-3 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-lime" @click="refresh">Try again</button>
         </InlineNotice>
         <p v-else-if="loading && !session" class="text-sm italic text-on-surface-variant">Loading…</p>
         <InlineNotice v-else-if="!session" tone="info" icon="inventory">
@@ -325,8 +313,7 @@ onDeactivated(() => { pageActive.value = false })
 
           <p class="font-body text-sm text-on-surface">Counting <strong>{{ zoneLabel(zone) }}</strong></p>
 
-          <InlineNotice v-if="needsCard" tone="warning" icon="badge">Scan your staff card to start counting</InlineNotice>
-          <InlineNotice v-else-if="ack" :tone="ack.tone" :icon="ack.tone === 'success' ? 'check_circle' : 'error'" dismissible @dismiss="ack = null">
+          <InlineNotice v-if="ack" :tone="ack.tone" :icon="ack.tone === 'success' ? 'check_circle' : 'error'" dismissible @dismiss="ack = null">
             <span class="min-w-0 flex-1"><strong class="block truncate">{{ ack.title }}</strong><span class="block">{{ ack.message }}</span></span>
           </InlineNotice>
 
@@ -358,7 +345,7 @@ onDeactivated(() => { pageActive.value = false })
       <span class="material-symbols-outlined" style="font-size: 36px; font-variation-settings: 'wght' 600" aria-hidden="true">qr_code_scanner</span>
     </StickerFab>
 
-    <QrScannerOverlay :open="scannerOpen" title="Stock-take" @close="closeScanner" @scan="value => handleInput(value, 'camera')">
+    <QrScannerOverlay :open="scannerOpen" title="Stock-take" @close="closeScanner" @scan="handleInput">
       <template #result>
         <p class="mb-1 font-label text-sm font-bold">{{ zoneLabel(zone) }}<template v-if="inPacked"> · {{ bagLabel(bag) }}</template></p>
         <p class="mb-2 font-label text-xs">{{ scannedCount }} scanned · {{ queue.length }} waiting</p>

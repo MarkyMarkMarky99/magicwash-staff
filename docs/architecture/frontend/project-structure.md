@@ -48,28 +48,17 @@ needed.
 
 #### Staff sign-in
 
-- Staff sign in with Google through Firebase Auth (popup). `src/shared/api/firebase-auth.ts` wraps
-  the Firebase calls and provides `authFetch`, which attaches the Firebase ID token as
-  `Authorization: Bearer`. Every `/api` request goes through it, including services that call
-  `fetch` for outcome handling.
-- `src/data/auth/auth.store.ts` owns the session. After Firebase signs a user in, it calls
-  `GET /api/auth/me`. Its `status` is `loading`, `signedOut`, `signedIn`, `unregistered`, or
-  `pending`. On a 403 the Google session is kept and the store calls `GET /api/staff/me`: a 404 is
-  `unregistered` (the login page sends the user to `/staff/register`); a row with no role or
-  `active = false` is `pending` (the login page shows "ลงทะเบียนแล้ว รอผู้ดูแลอนุมัติ" with a logout
-  button). Only `signedIn` counts as signed in as staff. A 403 followed by an already usable row,
-  a 401, or any other error signs the user out with an error on the login page. See
-  `docs/features/staff/registration.md`.
-- `App.vue` starts the session check on mount and provides `status === 'signedIn'` to `NavSidebar` through
-  `staffSignedInKey` (`src/shared/staff-session.ts`), which shows the staff-management entry to every signed-in staff member.
-- Sign-in is optional: no route requires it. `/login` is reached from the nav menu, which shows
-  "เข้าสู่ระบบ" when signed out and "ออกจากระบบ" when signed in. The login page has a close button,
-  and after signing in it leaves the same way (history back, or `/` without history); a
-  `?redirect=` app path takes precedence.
-- Writes use `currentActor()` to send the selected operator StaffId, otherwise the signed-in StaffId,
-  or `unknown` when signed out; `?by=` is ignored. The server replaces actor fields with the resolved
-  session StaffId. Device sessions select an operator by staff card; see
-  [shared-device flow](../../features/staff/shared-device.md). The app prefetches the public staff list at load to map StaffIds to names.
+- Staff sign in with Google through Firebase Auth or by scanning their Staff key QR on the login
+  page. The QR exchanges a key for a Staff session using `POST /api/auth/key-session`. The
+  `authFetch` wrapper supplies the applicable Bearer token for every API request.
+- `src/data/auth/auth.store.ts` owns session state and reads `GET /api/auth/me` for either
+  sign-in method. The response supplies StaffId, email, name, role and departments. Google users
+  can register or wait for approval through the Staff onboarding flow. See
+  [Staff registration](../../features/staff/registration.md).
+- The router requires an approved session on protected pages and checks route permissions and
+  department membership. See [App startup](app-startup.md).
+- Writes use the signed-in StaffId from `currentActor()`. The server sets audit actor fields from
+  the authenticated Staff row. My QR shows the key once issued on that browser.
 
 ### Feature Layer
 

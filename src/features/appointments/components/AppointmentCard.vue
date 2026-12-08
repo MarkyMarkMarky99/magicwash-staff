@@ -6,7 +6,8 @@ import BaseBadge from '@/shared/components/BaseBadge.vue'
 import CardLeadingIcon from '@/shared/components/CardLeadingIcon.vue'
 import { formatSheetDate } from '@/shared/utils/sheet-date'
 import { formatCustomerLabel } from '@/shared/utils/customer-label'
-import type { AppointmentListDto } from '@/data/appointments/appointment.service'
+import { appointmentCompletionFailure, type AppointmentListDto } from '@/data/appointments/appointment.service'
+import { useCan } from '@/data/auth/use-can'
 
 type AppointmentStatus = AppointmentListDto['status']
 type AppointmentVehicle = NonNullable<AppointmentListDto['vehicle']>
@@ -51,21 +52,38 @@ const emit = defineEmits<{
   'open-customer': [customerId: string]
 }>()
 
+const can = useCan()
+const canEdit = computed(() => can('PATCH', `/appointments/${props.appointment.appointmentId}`))
 const baseCard = ref<InstanceType<typeof BaseSwipeCard> | null>(null)
 const updating = ref(false)
 const toast = ref<{ ok: boolean; message: string } | null>(null)
 
+const closingFinished = ref(false)
+const canFinishClosing = computed(() => canEdit.value && !closingFinished.value
+  && props.appointment.status === 'COMPLETED'
+  && props.appointment.appointmentType !== 'PICKUP'
+  && props.appointment.deliveryOrderIds.length > 0)
+
 const config = computed(() => statusConfig[props.appointment.status])
-const next = computed(() => nextStatus[props.appointment.status])
+const next = computed(() => canEdit.value ? nextStatus[props.appointment.status] : undefined)
 const action = computed(() => next.value ? actionLabels[next.value] : null)
-const canReschedule = computed(() => !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(props.appointment.status))
+const canReschedule = computed(() => canEdit.value && !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(props.appointment.status))
 const formattedDate = computed(() => formatSheetDate(props.appointment.appointmentDate))
 const customerLabel = computed(() => formatCustomerLabel(props.appointment.customerName || props.appointment.customerId, props.appointment.customerCode))
 const vehicle = computed(() => props.appointment.vehicle ? vehicleConfig[props.appointment.vehicle] : null)
 
 
 async function advanceStatus() {
-  if (!next.value) {
+  await saveStatus(next.value)
+}
+
+async function finishClosing() {
+  if (canFinishClosing.value) await saveStatus('COMPLETED')
+}
+
+async function saveStatus(status: AppointmentStatus | undefined) {
+  if (updating.value || !canEdit.value) return
+  if (!status) {
     baseCard.value?.snapCard('none')
     return
   }
@@ -73,11 +91,14 @@ async function advanceStatus() {
   updating.value = true
   toast.value = null
   try {
-    await props.onStatusUpdate(props.appointment.appointmentId, next.value)
+    await props.onStatusUpdate(props.appointment.appointmentId, status)
+    if (status === 'COMPLETED') closingFinished.value = true
     baseCard.value?.snapCard('none')
   } catch (reason) {
     baseCard.value?.snapCard('none')
-    toast.value = { ok: false, message: reason instanceof Error ? reason.message : 'Unable to update appointment' }
+    const failedOrders = appointmentCompletionFailure(reason, props.appointment.appointmentId)
+    const message = reason instanceof Error ? reason.message : 'Unable to update appointment'
+    toast.value = { ok: false, message: failedOrders.length ? message + '. Orders: ' + failedOrders.join(', ') : message }
   } finally {
     updating.value = false
   }
@@ -99,7 +120,7 @@ function openMaps() {
 
 <template>
   <div class="relative">
-    <div v-if="toast" class="absolute inset-x-0 top-0 z-20 flex items-center justify-center gap-1.5 py-1.5 px-4 text-[11px] font-bold text-white shadow-sm" :class="toast.ok ? 'bg-primary' : 'bg-error'">
+    <div v-if="toast" role="alert" class="absolute inset-x-0 top-0 z-20 flex items-center justify-center gap-1.5 py-1.5 px-4 text-[11px] font-bold text-white shadow-sm" :class="toast.ok ? 'bg-primary' : 'bg-error'">
       <span class="material-symbols-outlined fill-icon" style="font-size:14px">{{ toast.ok ? 'check_circle' : 'error' }}</span>
       {{ toast.message }}
     </div>
@@ -160,5 +181,14 @@ function openMaps() {
         </template>
       </BaseRowCard>
     </BaseSwipeCard>
+    <button
+      v-if="canFinishClosing"
+      type="button"
+      class="min-h-11 px-4 text-sm font-bold text-primary disabled:opacity-50"
+      :disabled="updating"
+      @click="finishClosing"
+    >
+      {{ updating ? 'Closing…' : 'Finish closing' }}
+    </button>
   </div>
 </template>

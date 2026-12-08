@@ -1,13 +1,12 @@
+import { can } from '../../../shared/permissions/permission-table.js'
 import { timingSafeEqual } from 'node:crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { authenticateStaffIdentity, rejectMixedStaffCredentials, usesStaffKey, type StaffAuthenticator, type StaffIdentityAuthenticator } from '../auth/staff-auth.js'
-import { findStaffById } from '../auth/staff-list.js'
 import type { StaffMember } from '../auth/staff-list.js'
 import { API_ERROR_CODES } from '../../../contracts/shared/api.schema.js'
 import { ApiError } from './api-error.js'
 import type { ApiHandlerRequest, ApiQueryParams } from './api-handler.js'
 import { errorBody, type ApiResult, writeResult } from './response.js'
-import { authorizeSecretary, resolveSecretary, secretaryOwnerId } from './secretary-policy.js'
 import type { GatewayModuleRoutes, RouteLoader } from './gateway.types.js'
 
 type RouteRegistry = Record<string, RouteLoader>
@@ -33,19 +32,7 @@ export class ApiGateway {
 
   private dispatch = async (req: VercelRequest): Promise<ApiResult> => {
     rejectMixedStaffCredentials(req.headers)
-    const ownerId = secretaryOwnerId(req.headers)
-    let segments: string[]
-    try {
-      segments = parsePath(req)
-    } catch (error) {
-      if (ownerId !== undefined) throw ApiError.forbidden()
-      throw error
-    }
-    const secretaryStatus = segments[0] === 'staff' && segments.length === 3 && segments[2] === 'secretary-status'
-    const hasAiServiceKey = hasAiRouteServiceKey(req, segments, secretaryStatus)
-    if (secretaryStatus && !hasAiServiceKey) throw ApiError.forbidden()
-    const secretary = ownerId === undefined ? undefined : await resolveSecretary(ownerId)
-    if (secretary) authorizeSecretary(toApiRequest(req, segments, secretary), segments, secretary.onBehalfOf)
+    const segments = parsePath(req)
     if (segments.length === 0 || segments.length > 4) {
       throw ApiError.notFound('Route not found')
     }
@@ -57,37 +44,13 @@ export class ApiGateway {
 
     const isAuthAction = moduleName === 'auth' && segments.length === 2 && req.method === 'POST'
     const isKeySession = isAuthAction && segments[1] === 'key-session'
+    const isInvoicePrint = hasInvoicePrintKey(req, segments)
     if (isAuthAction && segments[1] === 'staff-key' && usesStaffKey(req.headers)) throw ApiError.unauthorized()
     const loader = this.registry[moduleName]
-    if (hasAiServiceKey && moduleName === 'laundry-items' && Object.keys(req.body ?? {}).some((field) => field !== 'itemId' && field !== 'updatedBy')) {
-      throw ApiError.forbidden('AI service key may only update itemId (and optional updatedBy)')
-    }
-    if (hasAiServiceKey && moduleName === 'work-orders' && req.method === 'PATCH') {
-      const changes = Object.keys(req.body ?? {}).filter((field) => field !== 'updatedBy')
-      const completes = changes.length === 1 && req.body.status === 'COMPLETED'
-      const changesDueDate = changes.length === 1 && changes[0] === 'dueDate'
-      if (!completes && !changesDueDate) {
-        throw ApiError.forbidden('AI service key may only set work order status to COMPLETED or change dueDate')
-      }
-    }
-    const identity = moduleName === 'staff' && !hasAiServiceKey && !secretary ? await this.authenticateIdentity(req) : undefined
-    let staff = secretary ?? identity?.staff
-    if (hasAiServiceKey && !secretaryStatus) {
-      staff = await findStaffById('AI')
-      if (!staff) throw ApiError.forbidden('AI is not an active staff member')
-    } else if (!secretary && moduleName !== 'staff' && !isKeySession && !isPublicModule(moduleName) && !hasInvoicePrintKey(req, segments)) {
-      staff = await this.authenticate(req)
-    }
-    if (staff?.role === 'device' && moduleName !== 'auth' && moduleName !== 'staff') {
-      const operatorId = req.headers['x-operator-id']
-      if (operatorId !== undefined) {
-        const operator = typeof operatorId === 'string' ? await findStaffById(operatorId) : undefined
-        if (!operator) throw ApiError.forbidden('Operator is not an active staff member')
-        staff = { ...operator, role: 'staff' }
-      } else if (req.method !== 'GET') {
-        throw ApiError.forbidden('Scan a staff card first')
-      }
-    }
+    const identity = moduleName === 'staff' ? await this.authenticateIdentity(req) : undefined
+    const staff = moduleName !== 'staff' && !isKeySession && !isPublicModule(moduleName) && !isInvoicePrint
+      ? await this.authenticate(req)
+      : identity?.staff
     let routes: GatewayModuleRoutes
     try {
       routes = await loader()
@@ -111,6 +74,14 @@ export class ApiGateway {
 
     const request = toApiRequest(req, segments, staff, identity?.email)
     if (action) request.params = { id: segments[1]!, ...(segments[3] ? { actionId: segments[3] } : {}) }
+    const isAuthExempt = moduleName === 'auth' && segments.length === 2 && (
+      (request.method === 'GET' && segments[1] === 'me')
+      || (isAuthAction && (segments[1] === 'key-session' || segments[1] === 'staff-key'))
+    )
+    if (staff && !isPublicModule(moduleName) && !isInvoicePrint && !isAuthExempt
+      && !can(staff.role, request.method, '/' + segments.map(segment => encodeURIComponent(segment)).join('/'))) {
+      throw ApiError.forbidden('Your role cannot do this')
+    }
     return handler.handleRequest(request)
   }
 }
@@ -123,35 +94,6 @@ function hasInvoicePrintKey(req: VercelRequest, segments: string[]): boolean {
   if (segments[0] !== 'invoices' || segments.length !== 2 || req.method !== 'GET') return false
   const expectedKey = process.env.PRINT_API_KEY
   const suppliedKey = req.headers['x-print-api-key']
-  if (!expectedKey?.trim() || typeof suppliedKey !== 'string') return false
-  const expected = Buffer.from(expectedKey)
-  const supplied = Buffer.from(suppliedKey)
-  return expected.length === supplied.length && timingSafeEqual(expected, supplied)
-}
-
-function hasAiRouteServiceKey(req: VercelRequest, segments: string[], secretaryStatus: boolean): boolean {
-  const [moduleName] = segments
-  const allowed = (moduleName === 'laundry-items' && segments.length === 2 && req.method === 'PATCH')
-    || (moduleName === 'appointments' && (
-      (req.method === 'GET' && segments.length <= 2)
-      || (req.method === 'POST' && segments.length === 1)
-      || (req.method === 'PATCH' && segments.length === 2)
-    ))
-    || (moduleName === 'job-tickets' && (
-      (req.method === 'GET' && (segments.length === 1 || (segments.length === 2 && segments[1] === 'department-work')))
-      || (req.method === 'POST' && segments.length === 2 && ['complete-order', 'complete-orders', 'reopen'].includes(segments[1]!))
-    ))
-    || (moduleName === 'work-orders' && (
-      (req.method === 'GET' && segments.length === 1)
-      || (req.method === 'PATCH' && segments.length === 2)
-    ))
-    || (moduleName === 'work-transactions' && req.method === 'GET' && segments.length === 1)
-    || (moduleName === 'staff' && req.method === 'GET' && segments.length === 2 && segments[1] === 'directory')
-    || (secretaryStatus && req.method === 'GET')
-    || (moduleName === 'customers' && req.method === 'GET' && segments.length <= 2)
-  if (!allowed) return false
-  const expectedKey = process.env.AI_SERVICE_KEY
-  const suppliedKey = req.headers['x-service-key']
   if (!expectedKey?.trim() || typeof suppliedKey !== 'string') return false
   const expected = Buffer.from(expectedKey)
   const supplied = Buffer.from(suppliedKey)

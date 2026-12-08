@@ -1,4 +1,4 @@
-import type { z } from 'zod'
+import { z } from 'zod'
 import {
   appointmentDetailResponseSchema,
   appointmentCreateResponseSchema,
@@ -99,12 +99,23 @@ export async function updateAppointment(
   return result
 }
 
+const appointmentCompletionFailureSchema = z.object({
+  appointmentId: z.string(),
+  failedOrderIds: z.array(z.string()).nonempty(),
+})
+
+export function appointmentCompletionFailure(reason: unknown, appointmentId: string): string[] {
+  if (!(reason instanceof ApiError)) return []
+  const parsed = appointmentCompletionFailureSchema.safeParse(reason.details)
+  return parsed.success && parsed.data.appointmentId === appointmentId ? parsed.data.failedOrderIds : []
+}
+
 interface AppointmentWriteOptions {
   data: unknown
   requestSchema: z.ZodTypeAny
 }
 
-// Preserve appointment certainty because the shared client exposes only generic ApiError.
+// Preserve the classified appointment write outcome.
 async function appointmentWrite<TResponse>(
   path: string,
   method: 'POST' | 'PATCH',
@@ -140,7 +151,7 @@ async function toAppointmentWriteError(response: Response): Promise<ApiError> {
         )
       }
 
-      return new ApiError(parsed.data.error.message, response.status, parsed.data.error.code)
+      return new ApiError(parsed.data.error.message, response.status, parsed.data.error.code, details)
     }
   } catch {
   }

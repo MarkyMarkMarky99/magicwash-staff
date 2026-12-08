@@ -14,13 +14,15 @@ function makeAgent() {
   })
 }
 mock.module('../../../../src/data/direct-chat/direct-chat.store.ts', { namedExports: { useDirectChatStore: () => dm } })
-mock.module('../../../../src/data/staff/staff.store.ts', { namedExports: { useStaffStore: () => ({ hasActiveSecretary: () => false }) } })
 mock.module('../../../../src/data/team-agent/team-agent.store.ts', { namedExports: { useTeamAgentStore: (id: string) => { if (!agents.has(id)) agents.set(id, makeAgent()); return agents.get(id)! } } })
 const { useAgentsUnread } = await import('@/app/composables/useAgentsUnread')
-const viewer = reactive({ role: 'staff' as 'admin' | 'staff' | 'device' | null, id: 'S1' as string | null })
+const viewer = reactive({ role: 'staff' as 'admin' | 'staff' | null, id: 'S1' as string | null })
 const scope = effectScope()
 const unread = scope.run(() => useAgentsUnread(() => viewer.role, () => viewer.id))!
 assert.equal(dm.calls, 1)
+assert.equal(unread.byAgent.value.secretary, 2)
+assert.equal(agents.get('secretary')!.calls, 1)
+assert.equal(agents.get('personal')!.calls, 0)
 assert.equal(unread.byAgent.value.billing, undefined)
 assert.equal(agents.get('billing')!.calls, 0)
 assert.equal(unread.latest.value, null)
@@ -35,10 +37,13 @@ dm.unreadTotal = 99
 assert.equal(unread.aiTotal.value, aiSum)
 assert.equal(unread.total.value, aiSum + 99)
 const calls = dm.calls
-viewer.role = 'device'
+viewer.role = null
+viewer.id = null
 await nextTick()
 assert.equal(dm.calls, calls)
 assert.equal(unread.aiTotal.value, 0)
+assert.equal(unread.byAgent.value.secretary, undefined)
+assert.equal(agents.get('secretary')!.calls, 2)
 assert.equal(unread.byAgent.value.billing, undefined)
 assert.equal(agents.get('billing')!.calls, 1)
 scope.stop()

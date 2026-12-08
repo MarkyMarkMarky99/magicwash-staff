@@ -81,7 +81,6 @@ const registerGarments = useLaundryItemRegisterGarments(
 useScannerGunInput(
   (code) => { void registerGarments.acceptTag(code) },
   () => overlayKind.value === 'camera' && !saving.value,
-  { staffCards: 'skip' },
 )
 
 watch(overlayKind, (kind) => {

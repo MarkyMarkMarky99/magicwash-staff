@@ -21,7 +21,9 @@ class RecordingRepository implements Pick<SheetRepositoryContract<OrderFormDbRow
 
   async update(id: string, data: Partial<OrderFormDbRow>): Promise<OrderFormDbRow> {
     this.updateCalls.push({ id, data })
-    return orderRow({ id, ...data })
+    const updated = orderRow({ ...this.readRows[0], id, ...data })
+    this.readRows = [updated]
+    return updated
   }
 }
 
@@ -67,6 +69,7 @@ let reads = 0
 let batches = 0
 let earnWrites = 0
 let failure: 'read' | 'write' | null = null
+const closed = new Set<string>()
 const service = new WorkOrderService({
     orderGarmentRepository: () => ({ read: async () => [] }),
   orderFormRepository: () => repository,
@@ -75,17 +78,21 @@ const service = new WorkOrderService({
     reads++
     assert.deepEqual(query, { where: { order_id: 'order-1' } })
     if (failure === 'read') throw new Error('read failed')
-    return openRows
+    return openRows.filter(row => !closed.has(row.id))
   }, async updateMany(updates) {
     batches++
-    assert.deepEqual(updates, [
+    const expected = [
       { keyValue: 'pending-null', patch: { status: 'Completed', completed_at: timestamp, started_at: timestamp, started_by: 'driver', scanned_by: 'driver', updated_by: 'driver' } },
       { keyValue: 'pending-empty', patch: { status: 'Completed', completed_at: timestamp, started_at: timestamp, started_by: 'driver', scanned_by: 'driver', updated_by: 'driver' } },
       { keyValue: 'in-progress', patch: { status: 'Completed', completed_at: timestamp, scanned_by: 'driver', updated_by: 'driver' } },
-    ])
+    ]
+    assert.deepEqual(updates, expected.filter(update => !closed.has(update.keyValue)))
     assert.ok(updates.every(update => update.patch.scanned_by === 'driver'))
-    assert.equal('started_by' in updates[2]!.patch, false)
-    if (failure === 'write') throw new Error('write failed')
+    if (failure === 'write') {
+      closed.add(updates[0]!.keyValue as string)
+      throw new Error('write failed after first ticket')
+    }
+    for (const update of updates) closed.add(update.keyValue as string)
     return []
   } }),
   workTransactionRepository: () => ({ async batchAppend() { earnWrites++; return [] } }),
@@ -104,16 +111,26 @@ const originalError = console.error
 const logs: unknown[][] = []
 try {
   console.error = (...args) => logs.push(args)
-  for (const mode of ['read', 'write'] as const) {
-    failure = mode
-    assert.deepEqual(await service.update('order-1', { status: 'COMPLETED', updatedBy: 'driver' }), result)
-  }
+  closed.clear()
+  const completion = { status: 'COMPLETED', updatedBy: 'driver' }
   failure = 'read'
-  await assert.rejects(service.update('order-1', { status: 'COMPLETED', updatedBy: 'AI-driver' },
-    { reportCascadeFailure: true }), { status: 500, message: /Order completed, but job ticket completion/ })
-  assert.equal(repository.updateCalls.at(-1)?.data.updated_by, 'AI-driver')
+  await assert.rejects(service.update('order-1', completion), {
+    status: 500, details: { orderId: 'order-1' },
+  })
+  failure = 'write'
+  await assert.rejects(service.update('order-1', completion), {
+    status: 500, details: { orderId: 'order-1', failedTicketIds: ['pending-empty', 'in-progress'] },
+  })
+  assert.equal(repository.readRows[0]?.status, 'COMPLETED')
+  assert.deepEqual([...closed], ['pending-null'])
+  failure = null
+  assert.deepEqual(await service.update('order-1', completion), result)
+  assert.deepEqual([...closed], ['pending-null', 'pending-empty', 'in-progress'])
+  const afterRetry = batches
+  await service.update('order-1', completion)
+  assert.equal(batches, afterRetry)
 } finally { console.error = originalError }
-assert.equal(logs.length, 3)
+assert.equal(logs.length, 2)
 assert.ok(logs.every(args => args[0] === 'Failed to close open tickets for completed order'))
 assert.equal(earnWrites, 0)
 const beforeReads = reads

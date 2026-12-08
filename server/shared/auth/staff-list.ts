@@ -1,24 +1,17 @@
 import { SheetsApiClient, type SheetsApiValues } from '../repositories/sheets-api.client.js'
 import type { z } from 'zod'
-import { staffReadRoleSchema, type employeeRoles } from '../../../contracts/staff/staff-api.schema.js'
+import { staffRoleSchema } from '../../../contracts/staff/staff-api.schema.js'
 import type { jobTicketDepartmentSchema } from '../../../contracts/job-tickets/job-ticket-api.schema.js'
 import { parseStaffDepartments } from './staff-departments.js'
 
 type JobTicketDepartment = z.infer<typeof jobTicketDepartmentSchema>
 
-export interface SecretaryOwner {
-  staffId: string
-  role: 'admin' | (typeof employeeRoles)[number]
-  departments: readonly JobTicketDepartment[]
-}
-
 export interface StaffMember {
   staffId: string
   email: string
   name: string
-  role: z.infer<typeof staffReadRoleSchema>
+  role: z.infer<typeof staffRoleSchema>
   departments: readonly JobTicketDepartment[]
-  onBehalfOf?: SecretaryOwner
 }
 
 const CACHE_TTL_MS = 60_000
@@ -45,7 +38,7 @@ function parseStaffRows(rows: SheetsApiValues): StaffMember[] {
     const staffId = String(row[staffIdColumn] ?? '').trim()
     const email = String(row[emailColumn] ?? '').trim()
     const name = String(row[nameColumn] ?? '').trim()
-    const role = staffReadRoleSchema.safeParse(String(row[roleColumn] ?? '').trim().toLowerCase())
+    const role = staffRoleSchema.safeParse(String(row[roleColumn] ?? '').trim().toLowerCase())
     const active = row[activeColumn]
     if ((!email && !staffId) || !role.success) continue
     if (active !== true && !(typeof active === 'string' && active.trim().toLowerCase() === 'true')) continue
@@ -65,7 +58,6 @@ async function loadStaffList(): Promise<StaffIndex> {
   if (!spreadsheetId?.trim()) throw new Error('STAFF_SPREADSHEET_ID is not set')
   const client = new SheetsApiClient({ spreadsheetId, sheetName: 'Staff' })
   const members = parseStaffRows(await client.readRange('A:J', { valueRenderOption: 'UNFORMATTED_VALUE' }))
-    .filter((member) => member.role !== 'assistant')
   return {
     byEmail: new Map(members.filter((member) => member.email).map((member) => [member.email.toLowerCase(), member])),
     byId: new Map(members.filter((member) => member.staffId).map((member) => [member.staffId.toLowerCase(), member])),
@@ -97,12 +89,4 @@ export function getStaffList(): Promise<Map<string, StaffMember>> {
 export async function findStaffById(staffId: string, options: { includeBlankEmail?: boolean } = {}): Promise<StaffMember | undefined> {
   const staff = (await getStaffIndex()).byId.get(staffId.trim().toLowerCase())
   return staff?.email || options.includeBlankEmail ? staff : undefined
-}
-
-export async function findStaffByCardCode(code: string): Promise<StaffMember | undefined> {
-  const cardCode = code.trim()
-  if (!/^MWS-/i.test(cardCode)) return undefined
-  const staffId = cardCode.slice(4).trim()
-  if (!staffId) return undefined
-  return findStaffById(staffId)
 }

@@ -8,8 +8,7 @@ export function isEmployeeRole(role: unknown): role is (typeof employeeRoles)[nu
   return employeeRoles.some((employeeRole) => employeeRole === role)
 }
 
-export const staffRoleSchema = z.enum(['admin', ...employeeRoles, 'device'])
-export const staffReadRoleSchema = z.enum([...staffRoleSchema.options, 'assistant'])
+export const staffRoleSchema = z.enum(['admin', ...employeeRoles])
 
 const startDateSchema = z.union([z.string().date(), z.literal('')])
 const requiredTextSchema = z.string().trim().min(1)
@@ -20,7 +19,7 @@ export const staffSchema = z.object({
   name: z.string(),
   phone: z.string(),
   address: z.string(),
-  role: staffReadRoleSchema.nullable(),
+  role: staffRoleSchema.nullable(),
   position: z.string(),
   startDate: startDateSchema,
   departments: z.array(jobTicketDepartmentSchema),
@@ -58,33 +57,4 @@ export const staffApiContract = {
   query: { list: z.object({}) },
   request: { create: registerStaffBodySchema, update: updateStaffBodySchema },
   response: staffResponses,
-} satisfies ModuleApiContract
-
-export const secretaryStaffIdSchema = z.string().trim().min(1)
-export const secretaryOwnerIdSchema = z.string().min(1).refine((id) => !/[\s,/\\\x00-\x1f\x7f]/.test(id))
-export const updateStaffSecretaryBodySchema = z.object({ active: z.boolean() }).strict()
-export const staffSecretarySchema = z.object({
-  staffId: secretaryStaffIdSchema,
-  assistantId: z.string(),
-  exists: z.boolean(),
-  active: z.boolean(),
-})
-
-export const staffSecretaryApiContract = {
-  query: { list: z.never() },
-  request: { create: z.never(), update: updateStaffSecretaryBodySchema },
-  response: { list: staffSecretarySchema, detail: staffSecretarySchema, update: staffSecretarySchema },
-} satisfies ModuleApiContract
-
-export const staffSecretaryStatusSchema = z.object({
-  enabled: z.boolean(),
-  role: z.enum(['admin', ...employeeRoles]).optional(),
-  reason: z.enum([
-    'owner-missing', 'owner-inactive', 'assistant-missing', 'assistant-inactive', 'duplicate-rows', 'wrong-role',
-  ]).optional(),
-})
-
-export const staffSecretaryStatusApiContract = {
-  query: { list: z.never() },
-  response: { list: staffSecretaryStatusSchema, detail: staffSecretaryStatusSchema },
 } satisfies ModuleApiContract

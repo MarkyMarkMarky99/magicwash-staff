@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { useCan } from '@/data/auth/use-can'
 import ListPageLayout from '@/shared/layouts/ListPageLayout.vue'
 import { invalidate } from '@/shared/api/response-cache'
 import ListContainer from '@/shared/components/ListContainer.vue'
@@ -12,6 +13,7 @@ import { useCustomerPackageFilterRoute } from '../composables/useCustomerPackage
 import { useCustomerPackageStore } from '@/data/customer-packages/customer-package.store'
 
 const router = useRouter()
+const can = useCan()
 const store = useCustomerPackageStore()
 const { items, loading, error } = storeToRefs(store)
 const { filter, updateFilter } = useCustomerPackageFilterRoute()
@@ -37,6 +39,7 @@ async function refreshList(): Promise<void> {
 
       <template #actions>
         <button
+          v-if="can('POST', '/customer-packages')"
           type="button"
           class="-my-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 active:bg-primary/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
           aria-label="New package"

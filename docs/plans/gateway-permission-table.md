@@ -1,6 +1,6 @@
 # Role permission table at the API gateway — rollout plan
 
-Status: planned 2026-12-07, not started. Codex advisor: PASS (8 rounds).
+Status: step 3 parts A+B implemented on feat/permission-enforcement; not deployed
 
 ## Owner decisions (2026-12-07)
 
@@ -14,7 +14,7 @@ Status: planned 2026-12-07, not started. Codex advisor: PASS (8 rounds).
   (service account). Who holds the key — a person's script or an AI — is not the webapp's concern.
 - The backend has no "human approved this" check; the table is the control.
 - Enforce immediately on release (no log-only period).
-- Table source: artifact "Magicwash permissions by role", db doc `permissions/v4` version 10
+- Table source: artifact "Magicwash permissions by role", db doc `permissions/v4` version 11 (2026-12-08: owner opened `GET /staff` and `GET /staff/:id` to every role; stock-take stays admin-only)
   (slug b7242a99-9f17-4cf6-975e-632e007f14df). The implementation commits the exact export of that
   version plus a small mapping from its labels (e.g. `POST /stock-takes/:id (preview/finish/...)`,
   intake paths) to the concrete handler paths and role values; the artifact is never read at runtime.
@@ -81,13 +81,14 @@ appointment, push and Secretary entry points; its own employee→Secretary-accou
 - AI key: `x-service-key` verification and allowlist in `api-gateway.ts`, `staffId === 'AI'` checks
   (appointments, job tickets), the literal `AI` filter in the staff directory. The legacy `AI` row is
   deactivated after its callers move; its ID stays in historical records.
-- Secretary: `x-secretary-key`/`x-assistant-id`, `secretary-policy.ts`, `resolveSecretary`,
-  `onBehalfOf` branches (attendance, job tickets, appointments, work orders), attendance's
-  assistant-only filtering, `assistant` role, `/staff/secretary/:staffId` settings routes and client,
-  `secretary-status`, `scripts/enable-secretary-all.ts`, Secretary chat redirects and profile links,
-  the unread dependency on `hasActiveSecretary`, `secretary` in `TEAM_AGENT_IDS` and the chat catalog
-  contract. Old Secretary links redirect to the agent list; historical chat messages keep the stored
-  sender name.
+- Secretary webapp API proxy: retire `x-secretary-key` and `x-assistant-id` authentication,
+  `secretary-policy.ts`, `resolveSecretary`, `onBehalfOf` branches in attendance, job tickets,
+  appointments and work orders, the attendance assistant filter, the `assistant` role,
+  `/staff/secretary/:staffId` settings routes, client and UI, `secretary-status`, and
+  `scripts/enable-secretary-all.ts`. Keep [Secretary chat](../features/agents/agent-chat.md#secretary-chat),
+  its existing redirects and admin profile link. The browser authenticates directly with
+  MagicwashAI using the employee's Firebase token. Unread polling uses the chat role and viewer,
+  independent of `hasActiveSecretary`.
 
 ## Role values
 
@@ -111,7 +112,7 @@ appointment, push and Secretary entry points; its own employee→Secretary-accou
   `[{ method, path, roles }]`; `:id`-style wildcards; a literal segment beats a wildcard. Rows use the
   concrete paths handlers serve (e.g. `/attendance/day-off`, `/job-tickets/complete-order`,
   stock-take `scans` separate from its admin actions). `/bag-tag-prints` is dropped (no route).
-- `can(actor, method, segments)`: admin → true; else the matching row must list the role. No row → 403.
+- `can(role, method, path)`: admin → true; else the matching row must list the role. No row → 403.
 - Insertion point: in `dispatch`, after actor resolution and handler selection, immediately before
   `handler.handleRequest`.
 - Applies to every authenticated Staff account (Google or API key).
@@ -139,7 +140,7 @@ appointment, push and Secretary entry points; its own employee→Secretary-accou
   cascade is authorized by the appointment edit. `delivery` has full appointment create/edit.
   Completing a work order directly (`PATCH /work-orders/:id`) closes its tickets in every department;
   authorized wherever the table grants that edit.
-- Partial cascade failure is reported to every caller (today only the AI/Secretary branch opts in):
+- Partial cascade failure is reported to every caller:
   appointment completion and direct work-order completion return an error naming the orders not
   closed, and a retry of the same completion finishes them (test: appointment and one order already
   complete). Callers retry by re-issuing completion on an already-completed appointment or order (the
@@ -158,7 +159,7 @@ appointment, push and Secretary entry points; its own employee→Secretary-accou
 
 - Startup preloads (customers, staff, price list in `App.vue`) load only when the role can read them.
 - The staff store is split: directory data (names, recipients) loads on its own and succeeds without
-  the full roster; the admin roster is separate. Attendance, the direct-chat picker
+  the full roster; the full roster is separate. Attendance, the direct-chat picker
   (`AgentListPage.vue`) and garment detail use the directory part.
 - The appointment preload and badge are gated like the other startup reads. Direct links and action
   buttons are gated, not only menus; the department page's bulk-completion button uses `can()`
