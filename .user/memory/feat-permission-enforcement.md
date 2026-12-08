@@ -4,8 +4,9 @@
 - Web dry tests: only main-baseline failures remain.
 - Owner 2026-12-08: no Tuesday delivery rule for anyone (AI-only rule removed).
 - Open: Chats/AI gateway accept only Firebase tokens, so they fail under QR sign-in.
-- Cutover needs: roles+departments set (step 2), keys issued for AI rows, MagicwashAI env keys.
-- Not browser-tested per role; not deployed.
+- Step 2 done 2026-12-08 (admin/staff + departments); after deploy set MG (32c97f5f) to `intake`.
+- Cutover needs: keys issued for AI rows, MagicwashAI env keys.
+- Not deployed.
 - Browser role test 2026-12-08 (7 test roles on Secretary rows, restored after): API matrix and route/menu/department gating all PASS.
-- Open: sign-out clears the session but stays on the current page (no redirect to login); fix offered.
+- Open: sign-out clears the session but stays on the current page (no redirect to login); owner: leave for now.
 - Untested: Finish closing UI (no KLX data), order-detail buttons on an open order.
