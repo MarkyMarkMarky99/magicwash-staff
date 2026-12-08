@@ -4,7 +4,7 @@
 - Web dry tests: only main-baseline failures remain.
 - Owner 2026-12-08: no Tuesday delivery rule for anyone (AI-only rule removed).
 - Open: Chats/AI gateway accept only Firebase tokens, so they fail under QR sign-in.
-- Step 2 done 2026-12-08 (admin/staff + departments); after deploy set MG (32c97f5f) to `intake`.
+- Step 2 done 2026-12-08 (admin/staff + departments); after deploy set MG (32c97f5f) to `intake`, Mehm (b04e08ea) to `delivery`.
 - Cutover needs: keys issued for AI rows, MagicwashAI env keys.
 - Not deployed.
 - Browser role test 2026-12-08 (7 test roles on Secretary rows, restored after): API matrix and route/menu/department gating all PASS.
