@@ -2,6 +2,8 @@ import type { RouteLoader } from '../shared/http/gateway.types.js'
 import { ApiError } from '../shared/http/api-error.js'
 
 export const routeRegistry = {
+  contracts: (): ReturnType<RouteLoader> =>
+    import('../modules/api-contracts/api-contracts.module.js').then((module) => module.apiContractsRoutes),
   'wash-programs': (): ReturnType<RouteLoader> =>
     import('../modules/wash-programs/wash-programs.module.js').then((module) => module.washProgramsRoutes),
   'wash-products': (): ReturnType<RouteLoader> =>

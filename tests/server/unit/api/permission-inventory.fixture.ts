@@ -1,4 +1,4 @@
-// Each line is a method, route pattern, and the employee roles from the pinned export.
+// Each line is a method, route pattern, and the expected employee roles.
 export const routeInventory = `
 DELETE /after-photos/:id -
 DELETE /attendance/:id -
@@ -12,6 +12,7 @@ GET /appointments/:id staff,intake,customer_service,delivery
 GET /attendance staff,intake,customer_service,delivery
 GET /auth/me exempt
 GET /bag-items staff,intake,customer_service,delivery
+GET /contracts staff,intake,customer_service,delivery
 GET /customer-packages customer_service
 GET /customer-packages/:id customer_service
 GET /customers intake,customer_service,delivery

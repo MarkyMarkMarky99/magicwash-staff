@@ -47,6 +47,17 @@ departments. Retrying the completion closes records that are still open.
 - Build success and error envelopes only through `ok`, `created`, `okPaged`, and `ApiError`; do not
   create parallel envelope types.
 
+## API contract catalogue
+
+AI staff read the catalogue at `GET /api/contracts`. The gateway authenticates the caller
+and the catalogue lists only routes allowed by their role in `permissionRows`. Paths are
+relative to `/api`. Each entry has a summary and the existing query, body, and response
+schemas as JSON Schema. Response schemas follow the existing contracts, which commonly
+describe the payload or list row. A slot is null when it has no existing schema.
+
+Add a catalogue entry whenever a route is added to `permissionRows`. The API contracts
+dry test enforces one entry per method and path.
+
 ## Modules, mapping, and reads
 
 Routes use `createCrudRoutes(service, api)` unless the flow is genuinely nonstandard. Modules own
