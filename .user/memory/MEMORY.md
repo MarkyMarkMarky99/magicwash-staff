@@ -5,6 +5,7 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
+- **`feat/assignment-photos`** — assignment photo thumbnails and signed URLs; waits for MagicwashAI `feat/assignments-supabase` cut-over; see `.user/memory/feat-assignment-photos.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.

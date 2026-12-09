@@ -10,6 +10,12 @@ async function adminOnly(fallback: RouteLocationRaw) {
   return authStore.isAdmin ? true : fallback
 }
 
+async function adminOrEmployee(fallback: RouteLocationRaw) {
+  const authStore = useAuthStore()
+  await authStore.ready()
+  return authStore.isAdmin || isEmployeeRole(authStore.role) ? true : fallback
+}
+
 export const agentRoutes: RouteRecordRaw[] = [
   {
     path: '/agents/dm/:conversationId',
@@ -56,7 +62,7 @@ export const agentRoutes: RouteRecordRaw[] = [
     name: 'personal-assignments',
     component: () => import('./pages/PersonalAssignmentsPage.vue'),
     meta: { parent: 'agent-list' },
-    beforeEnter: () => adminOnly({ name: 'agent-list', replace: true }),
+    beforeEnter: () => adminOrEmployee({ name: 'agent-list', replace: true }),
   },
   {
     path: '/agents/:agentId',

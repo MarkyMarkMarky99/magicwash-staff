@@ -2,14 +2,17 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
+import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import ListPageLayout from '@/shared/layouts/ListPageLayout.vue'
 import ConfirmOverlay from '@/shared/layouts/ConfirmOverlay.vue'
 import ListContainer from '@/shared/components/ListContainer.vue'
 import GenericTabs from '@/shared/components/GenericTabs.vue'
 import PullToRefresh from '@/shared/components/PullToRefresh.vue'
 import AssignmentCard from '@/shared/components/AssignmentCard.vue'
+import AssignmentPhotos from '@/shared/components/AssignmentPhotos.vue'
 import InlineNotice from '@/shared/components/InlineNotice.vue'
 import { useAuthStore } from '@/data/auth/auth.store'
+import { resolveAssignmentPhotoUrls } from '@/data/team-agent/assignment-photo-urls'
 import { usePersonalAssignmentsStore } from '@/data/team-agent/personal-assignments.store'
 import type { TeamAgentAssignment } from '@/data/team-agent/team-agent.service'
 
@@ -34,9 +37,10 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const store = usePersonalAssignmentsStore()
-const { isAdmin, status: authStatus } = storeToRefs(authStore)
+const { isAdmin, role, status: authStatus } = storeToRefs(authStore)
 const { items, loading, error, cancellingId, cancelError } = storeToRefs(store)
 
+const canView = computed(() => isAdmin.value || isEmployeeRole(role.value))
 const activeTab = computed<TabKey>(() => {
   const raw = route.query.status
   const first = Array.isArray(raw) ? raw[0] : raw
@@ -67,20 +71,20 @@ async function confirmCancel(): Promise<void> {
   if (cancelled) target.value = null
 }
 
-watch([authStatus, isAdmin], () => {
-  if (authStatus.value !== 'loading' && !isAdmin.value) void router.replace({ name: 'agent-list' })
+watch([authStatus, canView], () => {
+  if (authStatus.value !== 'loading' && !canView.value) void router.replace({ name: 'agent-list' })
 }, { immediate: true })
 
 // Every status is loaded once; the tabs filter in memory so their counts stay correct.
-watch(isAdmin, () => {
-  if (isAdmin.value) void store.load('all')
+watch(canView, () => {
+  if (canView.value) void store.load('all')
 }, { immediate: true })
 
 onBeforeUnmount(() => store.reset())
 </script>
 
 <template>
-  <ListPageLayout v-if="isAdmin">
+  <ListPageLayout v-if="canView">
     <template #filters>
       <GenericTabs :tabs="tabs" :active-key="activeTab" @select="changeTab" />
     </template>
@@ -119,7 +123,7 @@ onBeforeUnmount(() => store.reset())
           </div>
           <ul class="grid gap-2.5 px-3">
             <AssignmentCard v-for="assignment in visible" :key="assignment.id" :assignment="assignment">
-              <template v-if="assignment.status === 'open'" #action>
+              <template v-if="isAdmin && assignment.status === 'open'" #action>
                 <button
                   type="button"
                   class="flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-[10px] bg-error-container font-label text-[9px] font-extrabold uppercase text-on-error-container focus-visible:outline-2 focus-visible:outline-lime active:opacity-80 disabled:opacity-50"
@@ -129,6 +133,9 @@ onBeforeUnmount(() => store.reset())
                 >
                   <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>Cancel
                 </button>
+              </template>
+              <template v-if="assignment.photos.length" #photos>
+                <AssignmentPhotos :photos="assignment.photos" :resolve-urls="resolveAssignmentPhotoUrls" />
               </template>
             </AssignmentCard>
             <li v-if="visible.length === 0" class="px-1 py-4 text-sm italic text-on-surface-variant">{{ TAB_EMPTY_TEXT[activeTab] }}</li>

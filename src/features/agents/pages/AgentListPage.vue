@@ -143,7 +143,7 @@ function openAgent(agentId: AgentId): void {
           <AgentRow :agent="agent" :unread="unreadByAgent[agent.id] ?? 0" @open="openAgent(agent.id)" />
         </li>
       </ul>
-      <button v-if="isAdmin" type="button" class="mx-3 mt-2.5 grid min-h-[56px] w-[calc(100%-1.5rem)] grid-cols-[56px_minmax(0,1fr)_20px] items-center gap-3 rounded-[14px] bg-white py-2 pl-3 pr-2 text-left shadow-[0_1px_0_color-mix(in_srgb,var(--color-on-surface)_5%,transparent)] transition-transform active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-lime" @click="router.push({ name: 'personal-assignments' })">
+      <button v-if="isAdmin || isEmployeeRole(role)" type="button" class="mx-3 mt-2.5 grid min-h-[56px] w-[calc(100%-1.5rem)] grid-cols-[56px_minmax(0,1fr)_20px] items-center gap-3 rounded-[14px] bg-white py-2 pl-3 pr-2 text-left shadow-[0_1px_0_color-mix(in_srgb,var(--color-on-surface)_5%,transparent)] transition-transform active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-lime" @click="router.push({ name: 'personal-assignments' })">
         <span class="material-symbols-outlined justify-self-center text-[28px] text-primary" aria-hidden="true">assignment</span>
         <span class="min-w-0">
           <span class="block font-body text-sm font-extrabold leading-snug">Assignments</span>

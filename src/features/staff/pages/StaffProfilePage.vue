@@ -8,6 +8,7 @@ import AppLayout from '@/shared/layouts/AppLayout.vue'
 import PullToRefresh from '@/shared/components/PullToRefresh.vue'
 import BaseDropdown from '@/shared/components/BaseDropdown.vue'
 import AssignmentCard from '@/shared/components/AssignmentCard.vue'
+import AssignmentPhotos from '@/shared/components/AssignmentPhotos.vue'
 import ReportBarChart from '@/shared/components/reports/ReportBarChart.vue'
 import ReportBreakdownCard from '@/shared/components/reports/ReportBreakdownCard.vue'
 import ReportCard from '@/shared/components/reports/ReportCard.vue'
@@ -27,6 +28,7 @@ import { changePercent, formatCount, shortDate, tileLabel } from '@/shared/utils
 import { useAuthStore } from '@/data/auth/auth.store'
 import { useStaffStore } from '@/data/staff/staff.store'
 import { useCan } from '@/data/auth/use-can'
+import { resolveAssignmentPhotoUrls } from '@/data/team-agent/assignment-photo-urls'
 import { useStaffOpenAssignmentsStore } from '@/data/team-agent/staff-open-assignments.store'
 import { listWorkTransactions, type WorkTransactionDto } from '@/data/work-transactions/work-transaction.service'
 import {
@@ -321,7 +323,11 @@ watch([assignmentTarget, () => props.staffId], () => {
             :show-assignee="false"
             :tappable="isAdmin"
             @select="openAssignmentsPage"
-          />
+          >
+            <template v-if="assignment.photos.length" #photos>
+              <AssignmentPhotos :photos="assignment.photos" :resolve-urls="resolveAssignmentPhotoUrls" />
+            </template>
+          </AssignmentCard>
         </ul>
       </ReportCard>
       <p v-else-if="assignmentsError" class="mx-4 mt-3 text-[13px] text-on-primary/60" role="status">

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { TeamAgentCard } from '@/data/team-agent/team-agent.service'
 import PhotoViewer from '@/shared/components/PhotoViewer.vue'
-import { useQueryPhotoRoute } from '../composables/useQueryPhotoRoute'
+import { useQueryPhotoRoute } from '@/shared/composables/use-query-photo-route'
 import AgentCardFrame from './AgentCardFrame.vue'
 import AgentFlexPart, { type FlexBodyPart } from './AgentFlexPart.vue'
 

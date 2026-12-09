@@ -64,5 +64,8 @@ const showHead = computed(() => props.showAssignee || overdue.value || showStatu
       </div>
       <slot name="action" />
     </component>
+    <div v-if="$slots.photos" class="px-3 pb-2.5">
+      <slot name="photos" />
+    </div>
   </li>
 </template>

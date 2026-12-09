@@ -2,6 +2,7 @@ import { AiGatewayError } from '@shared/ai-gateway/ai-gateway.errors'
 import {
   cancelPersonalAssignment,
   cancelTeamAgentReminder,
+  fetchAssignmentPhotoUrls,
   getTeamAgentHistory,
   getTeamAgentImage,
   getTeamAgentNotes,
@@ -22,6 +23,9 @@ import { aiGatewayBaseUrl, aiGatewayToken } from '@/shared/ai-gateway/ai-gateway
 export type {
   TeamAgentAccepted,
   TeamAgentAssignment,
+  TeamAgentAssignmentPhoto,
+  TeamAgentAssignmentPhotoStage,
+  TeamAgentAssignmentPhotoUrl,
   TeamAgentAssignmentStatus,
   TeamAgentCard,
   TeamAgentEvent,
@@ -93,6 +97,10 @@ export function fetchPersonalAssignments(status: TeamAgentAssignmentStatus, staf
 
 export function cancelAssignment(id: string) {
   return cancelPersonalAssignment({ ...gatewayAccess(), id })
+}
+
+export function fetchAssignmentPhotoSignedUrls(photoIds: string[]) {
+  return fetchAssignmentPhotoUrls({ ...gatewayAccess(), photoIds })
 }
 
 export function fetchPushKey(signal?: AbortSignal) {

@@ -11,6 +11,8 @@ const HISTORY_MAX_LIMIT = 500
 const MAX_IMAGES = 3
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
+const assignmentPhotoStageSchema = z.enum(['brief', 'proof'])
+
 const eventSchema = z.object({
   id: z.coerce.string(),
   at: z.string(),
@@ -20,6 +22,11 @@ const eventSchema = z.object({
   proposal: billingDraftSchema.nullish().catch(null),
   card: agentCardSchema.nullish().catch(null),
   images: z.array(z.object({ id: z.coerce.string(), name: z.string(), type: z.string() })).nullish(),
+  assignmentPhotos: z.array(z.object({
+    assignmentId: z.string(),
+    photoId: z.string(),
+    stage: assignmentPhotoStageSchema,
+  })).nullish().catch(null),
   action: z.object({
     type: z.enum([
       'create', 'reschedule', 'cancel', 'link-orders', 'complete-order', 'complete-appointment', 'change-due', 'remind', 'reminder-cancelled', 'close', 'reopen',
@@ -37,6 +44,14 @@ const reminderSchema = z.object({
   createdAt: z.string(),
   status: z.string(),
 })
+
+const assignmentPhotoSchema = z.object({
+  id: z.string(),
+  stage: assignmentPhotoStageSchema,
+  caption: z.string().nullish(),
+})
+
+const assignmentPhotoUrlSchema = z.object({ id: z.string(), url: z.string(), expiresAt: z.string() })
 
 const assignmentSchema = z.object({
   id: z.coerce.string(),
@@ -56,6 +71,7 @@ const assignmentSchema = z.object({
   status: z.enum(['open', 'done', 'cancelled']),
   dueNotified: z.boolean().nullish(),
   failedDeliveries: z.coerce.number().nullish(),
+  photos: z.array(assignmentPhotoSchema).default([]),
 })
 
 const acceptedSchema = z.object({ accepted: z.literal(true), turnId: z.coerce.string(), eventId: z.coerce.string() })
@@ -70,6 +86,7 @@ const historySchema = z.object({
 const remindersSchema = z.object({ reminders: z.array(reminderSchema) })
 const cancelledReminderSchema = z.object({ reminder: reminderSchema })
 const assignmentsSchema = z.object({ assignments: z.array(assignmentSchema) })
+const assignmentPhotoUrlsSchema = z.array(assignmentPhotoUrlSchema)
 const cancelledAssignmentSchema = z.object({ assignment: assignmentSchema })
 const pushKeySchema = z.object({ publicKey: z.string().regex(/^[A-Za-z0-9_-]+={0,2}$/) })
 const emptyResultSchema = z.object({}).strict()
@@ -83,6 +100,9 @@ export type TeamAgentEventImage = NonNullable<TeamAgentEvent['images']>[number]
 export type TeamAgentReminder = z.infer<typeof reminderSchema>
 export type TeamAgentNote = z.infer<typeof notesSchema>['files'][number]
 export type TeamAgentAssignment = z.infer<typeof assignmentSchema>
+export type TeamAgentAssignmentPhoto = z.infer<typeof assignmentPhotoSchema>
+export type TeamAgentAssignmentPhotoStage = TeamAgentAssignmentPhoto['stage']
+export type TeamAgentAssignmentPhotoUrl = z.infer<typeof assignmentPhotoUrlSchema>
 export type TeamAgentAssignmentStatus = TeamAgentAssignment['status'] | 'all'
 export type TeamAgentAccepted = z.infer<typeof acceptedSchema>
 export type TeamAgentHistory = z.infer<typeof historySchema>
@@ -185,6 +205,17 @@ export async function cancelPersonalAssignment(
 ): Promise<TeamAgentAssignment> {
   const path = `/agents/personal/assignments/${encodeURIComponent(id)}/cancel`
   return (await readEndpoint(access, 'POST', path, cancelledAssignmentSchema)).assignment
+}
+
+export const MAX_ASSIGNMENT_PHOTO_URLS = 20
+
+export async function fetchAssignmentPhotoUrls(
+  { photoIds, ...access }: PersonalAssignmentsAccess & { photoIds: string[] },
+): Promise<TeamAgentAssignmentPhotoUrl[]> {
+  if (!photoIds.length || photoIds.length > MAX_ASSIGNMENT_PHOTO_URLS) {
+    throw new AiGatewayError('INVALID_INPUT', `Request between 1 and ${MAX_ASSIGNMENT_PHOTO_URLS} photos at a time`)
+  }
+  return readEndpoint(access, 'POST', '/agents/personal/assignments/photo-urls', assignmentPhotoUrlsSchema, { photoIds })
 }
 
 export async function getTeamAgentPushKey(access: TeamAgentGatewayAccess): Promise<string> {

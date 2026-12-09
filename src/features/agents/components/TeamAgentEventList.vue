@@ -2,8 +2,10 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ScrollRegion from '@/shared/components/ScrollRegion.vue'
 import type { PendingTeamAgentMessage, TeamAgentImageState } from '@/data/team-agent/team-agent.store'
-import type { TeamAgentEvent } from '@/data/team-agent/team-agent.service'
+import type { TeamAgentAssignmentPhoto, TeamAgentEvent } from '@/data/team-agent/team-agent.service'
 import type { AgentInfo } from '../agents'
+import { resolveAssignmentPhotoUrls } from '@/data/team-agent/assignment-photo-urls'
+import AssignmentPhotos from '@/shared/components/AssignmentPhotos.vue'
 import { formatEventTime } from '../utils/format-event-time'
 import type { BillingDraft } from '@contracts/ai-gateway/billing-draft.schema'
 import type { RouteLocationRaw } from 'vue-router'
@@ -98,6 +100,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => region.value?.el?.removeEventListener('scroll', onScroll))
 
+function systemPhotos(event: TeamAgentEvent): TeamAgentAssignmentPhoto[] {
+  return (event.assignmentPhotos ?? []).map(photo => ({ id: photo.photoId, stage: photo.stage, caption: null }))
+}
+
 function loadOlder(): void {
   heightBeforeOlder = region.value?.el?.scrollHeight ?? null
   emit('loadOlder')
@@ -147,9 +153,12 @@ watch(() => [props.events.length, props.pending.length, props.busy, props.loadin
           <span class="shrink-0 font-label text-[10px] font-bold">{{ formatEventTime(event.at) }}</span>
         </div>
 
-        <p v-else-if="event.kind === 'system'" class="px-4 text-center font-body text-xs leading-snug text-on-surface-variant [overflow-wrap:anywhere]">
-          <b class="font-label text-[10px] font-extrabold uppercase tracking-[0.08em]">System</b> · {{ event.text }} · {{ formatEventTime(event.at) }}
-        </p>
+        <div v-else-if="event.kind === 'system'" class="flex flex-col items-center gap-1.5 px-4">
+          <p class="text-center font-body text-xs leading-snug text-on-surface-variant [overflow-wrap:anywhere]">
+            <b class="font-label text-[10px] font-extrabold uppercase tracking-[0.08em]">System</b> · {{ event.text }} · {{ formatEventTime(event.at) }}
+          </p>
+          <AssignmentPhotos v-if="event.assignmentPhotos?.length" :photos="systemPhotos(event)" :resolve-urls="resolveAssignmentPhotoUrls" />
+        </div>
 
         <div v-else-if="event.kind === 'agent' && agent" class="flex items-end gap-2">
           <span class="self-start"><AgentAvatar :agent-id="agent.id" :size="32" /></span>

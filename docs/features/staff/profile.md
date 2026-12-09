@@ -42,7 +42,7 @@ A card "Open assignments" closes both views, listing the member's open assignmen
 and pass the profile's `staffId`; a staff viewer sees it only on their own profile and calls without
 `staffId` (the gateway rejects another id); other viewers and every `device` account see nothing, and
 no request is made. The section is hidden when there are no open assignments; a failed read shows a
-quiet "Could not load assignments" line with Retry. Each item is the shared `AssignmentCard` without
+quiet "Could not load assignments" line with Retry. Each item is the shared `AssignmentCard`, with its photo thumbnails (`AssignmentPhotos`) when it has any, without
 the assignee line. For admins a tap opens the Assignments page (`personal-assignments`); for staff the
 cards are not tappable. Visibility rules live in `assignmentAccess` (`src/features/staff/utils/staff-report.ts`).
 

@@ -4,6 +4,7 @@ import { billingDraftSchema } from '../../../contracts/ai-gateway/billing-draft.
 import {
   cancelPersonalAssignment,
   cancelTeamAgentReminder,
+  fetchAssignmentPhotoUrls,
   getTeamAgentImage,
   getTeamAgentNotes,
   getTeamAgentHistory,
@@ -333,4 +334,49 @@ test('assignments list and cancel use the personal admin endpoints', async () =>
     (error: unknown) => error instanceof AiGatewayError && error.code === 'INVALID_RESPONSE')
   await assert.rejects(listPersonalAssignments({ baseUrl: access.baseUrl, getToken: access.getToken, status: 'all', fetchImpl: async () => Response.json({ ok: false, requestId: null, task: null, error: { code: 'FORBIDDEN', message: 'Admins only' } }, { status: 403 }) }),
     (error: unknown) => error instanceof AiGatewayError && error.code === 'FORBIDDEN')
+})
+
+test('assignments carry photos, defaulting to none for older responses', async () => {
+  const photo = { id: '5b0c1d0e-0000-4000-8000-000000000001', stage: 'brief', caption: null }
+  const listed = await listPersonalAssignments({ baseUrl: access.baseUrl, getToken: access.getToken, status: 'all', fetchImpl: async () => Response.json({ assignments: [
+    assignment,
+    { ...assignment, id: 'as2', photos: [photo, { id: 'p2', stage: 'proof', caption: 'Done' }] },
+  ] }) })
+  assert.deepEqual(listed[0]!.photos, [])
+  assert.deepEqual(listed[1]!.photos, [photo, { id: 'p2', stage: 'proof', caption: 'Done' }])
+  const cancelled = await cancelPersonalAssignment({ baseUrl: access.baseUrl, getToken: access.getToken, id: 'as2', fetchImpl: async () => Response.json({ assignment: { ...assignment, status: 'cancelled', photos: [photo] } }) })
+  assert.deepEqual(cancelled.photos, [photo])
+  await assert.rejects(listPersonalAssignments({ baseUrl: access.baseUrl, getToken: access.getToken, status: 'all', fetchImpl: async () => Response.json({ assignments: [{ ...assignment, photos: [{ id: 'p', stage: 'other' }] }] }) }),
+    (error: unknown) => error instanceof AiGatewayError && error.code === 'INVALID_RESPONSE')
+})
+
+test('system events carry assignment photo references and drop an invalid list', async () => {
+  const reference = { assignmentId: 'as1', photoId: 'p1', stage: 'proof' }
+  const history = await getTeamAgentHistory({ ...access, fetchImpl: async () => Response.json({ busy: false, events: [
+    { ...event, id: 'e1', kind: 'system', assignmentPhotos: [reference] },
+    { ...event, id: 'e2', kind: 'system', assignmentPhotos: [{ assignmentId: 'as1', photoId: 'p1', stage: 'nope' }] },
+    { ...event, id: 'e3', kind: 'system' },
+  ] }) })
+  assert.deepEqual(history.events[0]!.assignmentPhotos, [reference])
+  assert.equal(history.events[1]!.assignmentPhotos, null)
+  assert.equal(history.events[2]!.assignmentPhotos, undefined)
+})
+
+test('photo urls post the ids once and validate the batch size', async () => {
+  const urls = [{ id: 'p1', url: 'https://storage.invalid/p1?token=a', expiresAt: '2026-12-10T10:10:00.000Z' }]
+  const result = await fetchAssignmentPhotoUrls({ baseUrl: access.baseUrl, getToken: access.getToken, photoIds: ['p1'], fetchImpl: async (url, init) => {
+    assert.equal(url, 'http://stub.invalid/agents/personal/assignments/photo-urls')
+    assert.equal(init?.method, 'POST')
+    assert.deepEqual(JSON.parse(init!.body as string), { photoIds: ['p1'] })
+    assert.equal((init!.headers as Record<string, string>).Authorization, 'Bearer token-1')
+    return Response.json(urls)
+  } })
+  assert.deepEqual(result, urls)
+  const noRequest = async () => { throw new Error('no request') }
+  for (const photoIds of [[], Array.from({ length: 21 }, (_, index) => `p${index}`)]) {
+    await assert.rejects(fetchAssignmentPhotoUrls({ baseUrl: access.baseUrl, getToken: access.getToken, photoIds, fetchImpl: noRequest }),
+      (error: unknown) => error instanceof AiGatewayError && error.code === 'INVALID_INPUT')
+  }
+  await assert.rejects(fetchAssignmentPhotoUrls({ baseUrl: access.baseUrl, getToken: access.getToken, photoIds: ['p1'], fetchImpl: async () => Response.json([{ id: 'p1' }]) }),
+    (error: unknown) => error instanceof AiGatewayError && error.code === 'INVALID_RESPONSE')
 })
