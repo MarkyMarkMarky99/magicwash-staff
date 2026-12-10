@@ -1,4 +1,5 @@
 import type { TeamAgentAssignment } from '@/data/team-agent/team-agent.service'
+import type { BadgeTone } from '@/shared/components/BaseBadge.vue'
 import { assignmentDue, assignmentOverdue } from '@/shared/utils/assignment-display'
 import { formatSheetDateTime, sheetTimestampMs } from '@/shared/utils/sheet-date'
 
@@ -18,11 +19,11 @@ export interface TaskLogLine {
 }
 
 const STATE_LABELS: Record<TaskState, string> = { due: 'Due', overdue: 'Overdue', done: 'Done', cancelled: 'Cancelled' }
-const STATE_TONES: Record<TaskState, string> = {
-  due: 'text-secondary',
-  overdue: 'text-warning',
-  done: 'text-success',
-  cancelled: 'text-on-surface-variant',
+const STATE_TONES: Record<TaskState, BadgeTone> = {
+  due: 'info',
+  overdue: 'warning',
+  done: 'success',
+  cancelled: 'neutral',
 }
 
 export function taskState(task: Pick<TeamAgentAssignment, 'status' | 'dueAt'>, now: number): TaskState {
@@ -35,7 +36,7 @@ export function taskStateLabel(task: Pick<TeamAgentAssignment, 'status' | 'dueAt
   return state === 'due' && !task.dueAt ? 'Open' : STATE_LABELS[state]
 }
 
-export function taskStateTone(state: TaskState): string {
+export function taskStateTone(state: TaskState): BadgeTone {
   return STATE_TONES[state]
 }
 
