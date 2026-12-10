@@ -280,7 +280,7 @@ onUnmounted(() => {
     </ListContainer>
 
     <PullToRefresh v-else inline :refresh="refreshList">
-      <div class="pb-4">
+      <div class="bg-surface pb-4">
         <TaskSection
           v-for="(section, index) in sections"
           :key="section.key"
