@@ -128,6 +128,12 @@ admins create tasks and staff mark their own tasks done, with optional photos.
 ### Page
 
 - Same route `/agents/personal-assignments`, same guard (admin or employee), same Agent list entry. Title "Tasks".
+- Entry from the staff profile (`/staff/:staffId`, owner request 2026-12-10): a "Tasks" button in the header of
+  the profile's assignments card opens `/agents/personal-assignments?staff=<staffId>`. It shows wherever the card's
+  `assignmentAccess` allows (admins on any profile, staff on their own) and stays visible when there are no open
+  tasks (the card then shows only its header and the button, instead of hiding). Staff land on their own tasks
+  (the server scopes them; the `?staff` key is ignored for employees). Profile cards that admins tap open the same
+  filtered page.
   Built in `src/features/agents/`, following WashQueue's look; WashQueue files are neither copied nor changed.
 - `ListPageLayout` + `GenericTabs`: Open (default, no query key), Done, All, each with a count; `?tab=` with
   `router.replace`. The list loads `status=all` and filters on the client.
