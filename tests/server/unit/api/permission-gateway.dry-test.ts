@@ -120,6 +120,9 @@ for (const headers of [{ 'x-service-key': 'retired-key' }, { 'x-secretary-key': 
   assert.equal((await call('GET', '/customers', { ...headers, ...await google('staff') })).status, 403)
 }
 const staffBearer = await google('staff')
+for (const path of ['/customers', '/work-orders', '/work-orders/sample-id']) {
+  assert.equal((await call('GET', path, staffBearer)).status, 403, `staff GET ${path}`)
+}
 assert.equal((await call('GET', '/customers', { ...staffBearer, 'x-operator-id': 'admin' })).status, 403)
 assert.equal((await call('GET', '/staff/sample-id/secretary-status', await google('admin'))).status, 404)
 assert.equal((await call('PATCH', '/staff/secretary/admin', await google('admin'))).status, 404)

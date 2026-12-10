@@ -152,14 +152,22 @@ test('JobTickets service wiring maps all physical columns', async () => {
   ])
 
   await withMockFetch(
-    async () => response(body),
+    async (url) => {
+      const params = new URL(url).searchParams
+      if (params.get('sheet') === 'Customers') {
+        assert.equal(params.get('tq'), 'select B, D, C')
+        return response(gvizBody(['B', 'D', 'C'], ['customer-1', 'Customer One', 42]))
+      }
+      assert.equal(params.get('sheet'), 'JobTickets')
+      return response(body)
+    },
     async (calls) => {
       const result = await (await productionJobTicketService()).list({
         orderId: 'order-1',
         page: 1,
         perPage: 1,
       })
-      assert.equal(calls.length, 1)
+      assert.equal(calls.length, 2)
       assert.deepEqual(result.items[0], {
         id: 'WSH-order-1-tag-1-WSH-STANDARD',
         orderId: 'order-1',
@@ -169,6 +177,8 @@ test('JobTickets service wiring maps all physical columns', async () => {
         department: 'Washing',
         stepNo: 1,
         customerId: 'customer-1',
+        customerName: 'Customer One',
+        customerIndex: '42',
         orderName: 'Order one',
         dueDate: '2026-09-30',
         specialInstructions: 'Delicate',

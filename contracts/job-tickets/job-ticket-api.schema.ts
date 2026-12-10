@@ -223,11 +223,16 @@ export const jobTicketStartOrderResponseSchema = z.discriminatedUnion('kind', [
   }),
 ])
 
+export const jobTicketListItemResponseSchema = jobTicketResponseSchema.extend({
+  customerName: z.string().nullable(),
+  customerIndex: z.string().nullable(),
+})
+
 export const jobTicketApiContract = {
   query: { list: jobTicketListQuerySchema },
   request: { create: z.never(), update: jobTicketUpdateSchema },
   response: {
-    list: jobTicketResponseSchema,
+    list: jobTicketListItemResponseSchema,
     detail: jobTicketResponseSchema,
     update: jobTicketResponseSchema,
   },

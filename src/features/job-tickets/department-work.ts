@@ -174,6 +174,20 @@ export interface OrderInfo {
   customerIndex: string | null
 }
 
+export function buildOrderInfo(tickets: readonly JobTicketDto[]): Map<string, OrderInfo> {
+  const orders = new Map<string, OrderInfo>()
+  for (const ticket of tickets) {
+    if (orders.has(ticket.orderId)) continue
+    orders.set(ticket.orderId, {
+      dueDate: ticket.dueDate ?? null,
+      customerId: ticket.customerId,
+      customerName: ticket.customerName ?? ticket.orderId,
+      customerIndex: ticket.customerIndex ?? '-',
+    })
+  }
+  return orders
+}
+
 export interface DepartmentOrder extends OrderInfo {
   orderId: string
   tickets: JobTicketDto[]

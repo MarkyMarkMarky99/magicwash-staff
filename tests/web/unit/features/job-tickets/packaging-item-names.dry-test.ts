@@ -1,76 +1,95 @@
 import assert from 'node:assert/strict'
-import { createPinia, setActivePinia } from 'pinia'
-import { buildItemNames, FALLBACK_ITEM_NAME, itemNameFor } from '@/features/job-tickets/packaging-item-names'
-import { loadItemNames } from '@/features/job-tickets/packaging-bag-source'
-import { useWorkOrderStore } from '@/data/work-orders/work-order.store'
+import { readFileSync } from 'node:fs'
+import { createPinia, disposePinia, setActivePinia } from 'pinia'
+import { computed, effectScope, ref, watch } from 'vue'
+import { transpileModule, ScriptTarget } from 'typescript'
+import { useItemsStore } from '@/data/items/items.store'
+import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
+import { loadPackagingOrder } from '@/features/job-tickets/packaging-bag-source'
+import * as packaging from '@/features/job-tickets/packaging-bags'
+import { indexItems, ticketItemLabel } from '@/features/job-tickets/ticket-item-type'
 import { invalidate } from '@/shared/api/response-cache'
 
-const items = [
-  { orderItemId: 'oi-1', description: 'เสื้อเชิ้ต' },
-  { orderItemId: 'oi-2', description: '  กางเกง  ' },
-  { orderItemId: 'oi-3', description: null },
-  { orderItemId: 'oi-4', description: '   ' },
-]
-const names = buildItemNames([
-  { itemId: 'tag-1', orderItemId: 'oi-1' },
-  { itemId: 'tag-1', orderItemId: 'oi-2' },
-  { itemId: 'tag-2', orderItemId: 'oi-2' },
-  { itemId: 'tag-3', orderItemId: 'oi-3' },
-  { itemId: 'tag-4', orderItemId: 'oi-4' },
-  { itemId: 'tag-5', orderItemId: 'missing' },
-  { itemId: 'CAT-shirt', orderItemId: 'oi-1' },
-], items)
-assert.equal(names.get('tag-1'), 'เสื้อเชิ้ต')
-assert.equal(names.get('tag-2'), 'กางเกง')
-for (const tag of ['tag-3', 'tag-4', 'tag-5', 'tag-9']) assert.equal(itemNameFor(names, tag), FALLBACK_ITEM_NAME)
-assert.equal(FALLBACK_ITEM_NAME, 'Item')
-assert.equal(itemNameFor(names, 'tag-1'), 'เสื้อเชิ้ต')
-assert.equal(buildItemNames([], items).size, 0)
+const source = readFileSync(new URL('../../../../../src/features/job-tickets/composables/usePackagingBags.ts', import.meta.url), 'utf8')
+const script = source.replace(/^import[\s\S]*?from ['"][^'"]+['"]\r?\n/gm, '').replace('export function', 'function')
+const code = transpileModule(script, { compilerOptions: { target: ScriptTarget.ES2022 } }).outputText
+const noop = () => {}
+const dependencies = {
+  ...packaging, computed, ref, watch, useItemsStore, useJobTicketStore, loadPackagingOrder, indexItems, ticketItemLabel,
+  onActivated: noop, onDeactivated: noop, onBeforeUnmount: noop,
+  localStorage: { getItem: () => null },
+}
+const usePackagingBags = new Function(...Object.keys(dependencies), code + '\nreturn usePackagingBags;')(
+  ...Object.values(dependencies),
+) as typeof import('@/features/job-tickets/composables/usePackagingBags').usePackagingBags
 
-setActivePinia(createPinia())
-const calls: string[] = []
-let failWorkOrder = false
+const ticket = (tagId: string, itemId: string | null) => ({
+  id: tagId, orderId: 'order-1', department: 'Packaging', scope: 'ITEM', laundryItemId: tagId, itemId, deletedAt: null,
+})
+const tickets = [ticket('tag-known', 'shirt'), ticket('tag-null', null), ticket('tag-unresolved', 'missing')]
 const originalFetch = globalThis.fetch
-const photo = (itemId: unknown, orderItemId: string | null) => ({ laundryPhotoId: `p-${calls.length}-${String(itemId)}`, orderId: 'order-1', orderItemId, itemId, imageUrl: 'https://x/y.jpg' })
-globalThis.fetch = (async (input) => {
-  const url = new URL(String(input), 'http://localhost')
-  calls.push(url.pathname)
-  if (url.pathname === '/api/laundry-photos') return Response.json({ success: true, data: [photo('tag-1', 'oi-1'), photo(12345, 'oi-2'), photo('CAT-1', 'oi-1'), photo('tag-x', null)], meta: { pagination: { page: 1, perPage: 500 } } })
-  if (url.pathname === '/api/work-orders/order-1') {
-    if (failWorkOrder) return Response.json({ success: false, error: { code: 'INTERNAL', message: 'boom' }, meta: { timestamp: new Date().toISOString() } }, { status: 500 })
-    return Response.json({ success: true, data: { orderId: 'order-1', items }, meta: {} })
+for (const catalogFirst of [false, true]) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  invalidate()
+  const scope = effectScope()
+  const calls: string[] = []
+  const releases = new Map<string, () => void>()
+  const catalog = [
+    { id: 'shirt', itemType: 'Clothing', displayNameTh: '\u0e40\u0e2a\u0e37\u0e49\u0e2d' },
+    ...Array.from({ length: 999 }, (_, index) => ({ id: 'item-' + index, itemType: 'Clothing', displayNameTh: 'Other' })),
+  ]
+  const responses = new Map([
+    ['/api/job-tickets', { data: tickets, perPage: 500 }],
+    ['/api/items', { data: catalog, perPage: 1000 }],
+    ['/api/bag-items', { data: [], perPage: 500 }],
+  ])
+  globalThis.fetch = (async input => {
+    const url = new URL(String(input), 'http://localhost')
+    calls.push(url.pathname)
+    const response = responses.get(url.pathname)
+    assert.ok(response, 'Unexpected endpoint ' + url.pathname)
+    if (url.pathname !== '/api/bag-items') {
+      assert.equal(url.searchParams.get('perPage'), String(response.perPage))
+      await new Promise<void>(resolve => { releases.set(url.pathname, resolve) })
+    }
+    return Response.json({ success: true, data: response.data, meta: { pagination: { page: 1, perPage: response.perPage } } })
+  }) as typeof fetch
+  try {
+    const items = useItemsStore()
+    const jobs = useJobTicketStore()
+    assert.equal(items.items.length, 0)
+    assert.deepEqual(jobs.orderTickets('order-1'), [])
+    const state = scope.run(() => usePackagingBags(() => 'order-1'))!
+    const pending = state.load()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual([...calls].sort(), ['/api/bag-items', '/api/items', '/api/job-tickets'])
+    assert.equal(state.nameOf('tag-known'), 'Item')
+    const catalogLoaded = items.load()
+    if (catalogFirst) {
+      releases.get('/api/items')!()
+      await catalogLoaded
+      assert.equal(items.truncated, true)
+      assert.equal(state.nameOf('tag-known'), 'Item')
+      releases.get('/api/job-tickets')!()
+      await pending
+    } else {
+      releases.get('/api/job-tickets')!()
+      await pending
+      assert.equal(state.order.value?.garments.length, 3)
+      assert.equal(state.nameOf('tag-known'), 'Item')
+      releases.get('/api/items')!()
+      await catalogLoaded
+    }
+    assert.equal(state.order.value?.garments.length, 3)
+    assert.equal(state.nameOf('tag-known'), catalog[0].displayNameTh)
+    assert.equal(state.nameOf('tag-null'), 'Item')
+    assert.equal(state.nameOf('tag-unresolved'), 'Item')
+    assert.deepEqual([...calls].sort(), ['/api/bag-items', '/api/items', '/api/job-tickets'])
+  } finally {
+    scope.stop()
+    disposePinia(pinia)
+    globalThis.fetch = originalFetch
+    invalidate()
   }
-  throw new Error(`Unexpected endpoint ${url.pathname}`)
-}) as typeof fetch
-
-try {
-  invalidate()
-  const loaded = await loadItemNames('order-1')
-  assert.deepEqual(calls.toSorted(), ['/api/laundry-photos', '/api/work-orders/order-1'])
-  assert.equal(loaded.get('tag-1'), 'เสื้อเชิ้ต')
-  assert.equal(loaded.get('00012345'), 'กางเกง')
-  assert.equal(loaded.has('tag-x'), false)
-  // The fetched detail lands in the work-order store, so other pages reuse it.
-  assert.equal(useWorkOrderStore().currentOrder?.orderId, 'order-1')
-
-  // A work order already in the store is reused: only the photo rows are requested.
-  const store = useWorkOrderStore()
-  store.clearDetail()
-  invalidate()
-  calls.length = 0
-  store.currentOrder = { orderId: 'order-1', items: [{ orderItemId: 'oi-1', description: 'จากสโตร์' }] } as typeof store.currentOrder
-  assert.equal((await loadItemNames('order-1')).get('tag-1'), 'จากสโตร์')
-  assert.deepEqual(calls, ['/api/laundry-photos'])
-
-  // A seeded detail without items is not reusable, and a failed read leaves every garment on the fallback.
-  invalidate()
-  calls.length = 0
-  failWorkOrder = true
-  store.currentOrder = { orderId: 'order-1', items: [] } as typeof store.currentOrder
-  const failed = await loadItemNames('order-1')
-  assert.equal(calls.length, 2)
-  assert.equal(failed.size, 0)
-  console.log('packaging-item-names.dry-test: OK')
-} finally {
-  globalThis.fetch = originalFetch
 }

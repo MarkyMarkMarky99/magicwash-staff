@@ -3,7 +3,6 @@ import { computed, onActivated, onDeactivated, onBeforeUnmount, ref, watch } fro
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { listOrderImages, type OrderImageDto } from '@/data/order-images/order-image.service'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
-import { useCustomerStore } from '@/data/customers/customer.store'
 import { filterTickets } from '../department-work'
 import { currentActor } from '@/shared/config/actor'
 import { feedback, primeFeedbackAudio } from '@/shared/utils/scan-feedback'
@@ -13,7 +12,6 @@ import { normalizeSheetTimestamp } from '@shared/utils/bangkok-datetime'
 export function useLogisticsBags(orderId: () => string) {
   const route = useRoute()
   const router = useRouter()
-  const customerStore = useCustomerStore()
   const images = ref<OrderImageDto[]>([])
   const ticketStore = useJobTicketStore()
   const tickets = computed(() => filterTickets(ticketStore.orderTickets(orderId(), 'Logistics'), 'ALL', 'Logistics'))
@@ -26,8 +24,9 @@ export function useLogisticsBags(orderId: () => string) {
   const submitting = ref(false)
   const notice = ref<{ message: string; success: boolean } | null>(null)
   const scannerOpen = computed(() => route.name === 'logistics-order-bags' && route.params.orderId === orderId() && route.query.scan === '1')
-  const customerId = computed(() => tickets.value.find(ticket => ticket.customerId)?.customerId ?? '')
-  const customer = computed(() => customerStore.customers.find(row => row.customerId === customerId.value))
+  const customerTicket = computed(() => tickets.value.find(ticket => ticket.customerId))
+  const customerName = computed(() => customerTicket.value?.customerName ?? orderId())
+  const customerIndex = computed(() => customerTicket.value?.customerIndex ?? '—')
   const bags = computed(() => {
     const weights = new Map(images.value.map(image => [image.orderImageId, image.quantity]))
     const prefix = `LOG-${orderId()}-`
@@ -164,5 +163,5 @@ export function useLogisticsBags(orderId: () => string) {
     return false
   })
 
-  return { load, bags, tickets, customer, customerId, scannedTicketIds, scannedCount, totalWeight, complete, handleScan, confirmScans, openScanner, closeScanner, scannerOpen, notice, submitting, loading, error }
+  return { load, bags, tickets, customerName, customerIndex, scannedTicketIds, scannedCount, totalWeight, complete, handleScan, confirmScans, openScanner, closeScanner, scannerOpen, notice, submitting, loading, error }
 }

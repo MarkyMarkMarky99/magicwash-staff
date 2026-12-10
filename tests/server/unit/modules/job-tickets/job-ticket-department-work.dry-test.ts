@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict'
 import type { z } from 'zod'
-import { jobTicketResponseSchema } from '../../../../../contracts/job-tickets/job-ticket-api.schema.js'
+import { getCustomersRepository } from '../../../../../server/sheets/Customers/Customers.repository.js'
+import { invalidateCustomerLabelCache } from '../../../../../server/shared/customers/customer-label-lookup.js'
+import { jobTicketListItemResponseSchema } from '../../../../../contracts/job-tickets/job-ticket-api.schema.js'
 import { JobTicketDepartmentWorkService, selectDepartmentWork } from '../../../../../server/modules/job-tickets/job-ticket-department-work.service.js'
 import { jobTicketsRowSchema } from '../../../../../server/sheets/JobTickets/JobTickets.db-contract.js'
 import { deriveGVizColumns, GVizQueryBuilder } from '../../../../../server/shared/repositories/utils/gviz-query.builder.js'
 
 type JobTicketDbRow = z.infer<typeof jobTicketsRowSchema>
+process.env.CUSTOMERS_SPREADSHEET_ID = 'dry-customers'
+const customers = getCustomersRepository()
+customers.read = async () => [{ CustomerID: 'customer-1', CustomerName: 'Customer One', CustomerIndex: '42' }]
+
 const today = '2026-10-17'
 const pending: Partial<JobTicketDbRow> = { id: 'pending', order_id: 'open', status: 'Pending', deleted_at: null, item_id: null }
 const older: Partial<JobTicketDbRow> = { id: 'older', order_id: 'open', status: 'Completed', completed_at: '2026-10-16 10:00:00', deleted_at: '', item_id: null }
@@ -37,7 +43,7 @@ assert.equal(selectDepartmentWork(regression, today).length, 74)
 
 let reads = 0
 let builders = 0
-const source = { ...pending, department: 'Washing' as const, laundry_item_id: '09305753', item_id: 'catalog-item-1', work_minutes: 4, unexpected: 'hidden' }
+const source = { ...pending, department: 'Washing' as const, customer_id: 'customer-1', laundry_item_id: '09305753', item_id: 'catalog-item-1', work_minutes: 4, unexpected: 'hidden' }
 const columns = deriveGVizColumns(jobTicketsRowSchema)
 const service = new JobTicketDepartmentWorkService({
   repository: () => ({
@@ -58,12 +64,13 @@ const response = await service.list({ department: 'Washing', id: 'department-wor
 assert.equal(reads, 1)
 assert.equal(builders, 1)
 assert.deepEqual(response.map(row => row.id), ['pending', 'older'])
-assert.deepEqual(Object.keys(response[0]), Object.keys(jobTicketResponseSchema.shape))
+assert.deepEqual(Object.keys(response[0]), Object.keys(jobTicketListItemResponseSchema.shape))
 assert.equal(response[0].orderId, 'open')
 assert.equal(response[0].laundryItemId, '09305753')
 assert.equal(response[0].itemId, 'catalog-item-1')
 assert.equal(response[1].itemId, null)
 assert.equal(response[0].workMinutes, 4)
+assert.deepEqual(response.map(({ customerName, customerIndex }) => [customerName, customerIndex]), [['Customer One', '42'], [null, null]])
 assert.ok(!('unexpected' in response[0]))
 await assert.rejects(service.list({ department: 'washing' }), { status: 422 })
 assert.equal(reads, 1, 'invalid query never reaches the repository')
@@ -73,7 +80,7 @@ const bangkokService = new JobTicketDepartmentWorkService({
   now: () => new Date('2026-10-16T18:00:00Z'),
 })
 assert.deepEqual(await bangkokService.list({ department: 'Washing' }), [], 'today uses the Bangkok day')
-const packDay = { ...pending, id: 'pack-day', scope: 'ITEM' as const, due_date: 'Date(2026,9,18)' }
+const packDay = { ...pending, id: 'pack-day', customer_id: 'customer-1', scope: 'ITEM' as const, due_date: 'Date(2026,9,18)' }
 const historical = { ...older, id: 'historical', order_id: 'history', scope: 'ITEM' as const, completed_at: 'Date(2026,9,17,23,0,0)' }
 const started = { ...packDay, id: 'started', order_id: 'started', status: 'In Progress' as const, due_date: null, started_at: 'Date(2026,9,17,1,0,0)' }
 const dayRows: Array<Partial<JobTicketDbRow>> = [
@@ -103,8 +110,15 @@ for (const date of ['2026-02-29', '2026-10-32', '2026-10-7']) {
   await assert.rejects(dayService.list({ department: 'Packaging', date }), { status: 422 })
 }
 assert.equal(dayReads, 0)
-assert.deepEqual((await dayService.list({ department: 'Packaging', date: today })).map(row => row.id),
-  ['sibling', 'pack-day', 'historical', 'started'])
+const dayResult = await dayService.list({ department: 'Packaging', date: today })
+assert.deepEqual(dayResult.map(row => row.id), ['sibling', 'pack-day', 'historical', 'started'])
+assert.deepEqual(dayResult.map(({ customerName, customerIndex }) => [customerName, customerIndex]),
+  [[null, null], ['Customer One', '42'], [null, null], ['Customer One', '42']])
 assert.equal(dayReads, 1)
+invalidateCustomerLabelCache()
+customers.read = async () => { throw new Error('Customers offline') }
+const offline = await dayService.list({ department: 'Packaging', date: today })
+assert.deepEqual(offline.map(({ id, customerName, customerIndex }) => [id, customerName, customerIndex]),
+  dayResult.map(({ id }) => [id, null, null]))
 
 console.log('job-ticket-department-work.dry-test: OK (selection, 74-ticket regression, one query, projection, validation, Bangkok date)')

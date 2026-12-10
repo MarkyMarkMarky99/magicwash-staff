@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
-import { ADVANCE_BATCH_LIMIT, AUTO_SUBMIT_IDLE_MS, AUTO_SUBMIT_SCAN_COUNT, advanceSummary, autoSubmitDecision, completionPercentage, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, packedDate, presentGunScan, readDay, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusForFilter, stepDayMonth, taskLabel, ticketSelectLabel, toggleTicketSelection } from '@/features/job-tickets/department-work'
+import { ADVANCE_BATCH_LIMIT, AUTO_SUBMIT_IDLE_MS, AUTO_SUBMIT_SCAN_COUNT, advanceSummary, autoSubmitDecision, buildOrderInfo, completionPercentage, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, packedDate, presentGunScan, readDay, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusForFilter, stepDayMonth, taskLabel, ticketSelectLabel, toggleTicketSelection } from '@/features/job-tickets/department-work'
 import { presentScanPopup } from '@/features/job-tickets/scan-result'
 import { normalizeGarmentTagId } from '@/shared/utils/garment-tag-id'
 
 function ticket(id: string, orderId: string, status: JobTicketDto['status'], completedAt: string | null = null): JobTicketDto {
   return {
     id, orderId, laundryItemId: id, scope: 'ITEM', taskCode: 'WSH-STANDARD', department: 'Washing', stepNo: 1,
-    customerId: 'customer-1', orderName: null, dueDate: null, specialInstructions: null, notes: null,
+    customerId: 'customer-1', customerName: null, customerIndex: null, orderName: null, dueDate: null, specialInstructions: null, notes: null,
     status, startedAt: null, completedAt, scannedBy: null, photoEvidenceUrl: null,
     createdAt: null, createdBy: null, updatedAt: null, updatedBy: null, deletedAt: null, deletedBy: null,
   }
@@ -28,6 +28,15 @@ assert.equal(readGrouper('unknown'), 'order')
 assert.equal(statusForFilter('ALL'), null)
 assert.equal(statusForFilter('PENDING'), 'Pending')
 const selectionTicket = ticket('tag-a', 'order-1', 'Pending')
+const labeled = { ...ticket('tag-labeled', 'order-2', 'Pending'), customerName: 'Ticket customer', customerIndex: '42' }
+const orderLabels = buildOrderInfo([selectionTicket, labeled])
+assert.deepEqual(orderLabels.get('order-1'), {
+  dueDate: null, customerId: 'customer-1', customerName: 'order-1', customerIndex: '-',
+})
+assert.equal(presentGunScan('tag-a', selectionTicket, orderLabels.get('order-1'), 'Queued', 'success').scan?.customerIndex, '-')
+assert.deepEqual(orderLabels.get('order-2'), {
+  dueDate: null, customerId: 'customer-1', customerName: 'Ticket customer', customerIndex: '42',
+})
 const selected = toggleTicketSelection(new Set<string>(), selectionTicket, 'Pending')
 assert.deepEqual([...selected], ['tag-a'])
 assert.deepEqual([...toggleTicketSelection(selected, selectionTicket, 'Pending')], [])

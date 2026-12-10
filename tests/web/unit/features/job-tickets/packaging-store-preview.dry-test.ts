@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { computed, effectScope, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, effectScope, nextTick, ref, watch } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { transpileModule, ScriptTarget, ModuleKind } from 'typescript'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
-import { loadItemNames, loadPackagingOrder } from '@/features/job-tickets/packaging-bag-source'
-import { itemNameFor } from '@/features/job-tickets/packaging-item-names'
+import { loadPackagingOrder } from '@/features/job-tickets/packaging-bag-source'
+import { indexItems, ticketItemLabel } from '@/features/job-tickets/ticket-item-type'
 import * as packaging from '@/features/job-tickets/packaging-bags'
 import { invalidate } from '@/shared/api/response-cache'
 
@@ -15,7 +15,7 @@ const code = transpileModule(script, { compilerOptions: { target: ScriptTarget.E
 setActivePinia(createPinia())
 const store = useJobTicketStore()
 const job = (id: string, department = 'Packaging', status = 'Pending', stepNo = 3) => ({
-  id, orderId: 'order-1', customerId: 'customer-1', laundryItemId: id === 'blocked' ? 'tag-1' : id,
+  id, orderId: 'order-1', customerId: 'customer-1', customerName: 'Ticket customer', customerIndex: '42', laundryItemId: id === 'blocked' ? 'tag-1' : id,
   scope: 'ITEM', department, status, stepNo, deletedAt: null, photoEvidenceUrl: null,
 })
 store.rows.set('tag-2', job('tag-2') as any)
@@ -46,7 +46,8 @@ globalThis.fetch = (async input => {
 const memory = new Map<string, string>([['magicwash.packaging-bags.order-1', JSON.stringify([{ id: 'bag-a', garmentTagIds: [], photoUrl: 'https://photo/a', weight: '2.5' }])]])
 const confirmedPayloads: unknown[] = []
 const dependencies = {
-  ...packaging, computed, ref, shallowRef, watch, useJobTicketStore, loadPackagingOrder, loadItemNames, itemNameFor,
+  ...packaging, computed, ref, watch, useJobTicketStore, loadPackagingOrder, indexItems, ticketItemLabel,
+  useItemsStore: () => ({ items: [], loading: false, load: async () => {} }),
   generateShortId: () => 'bag-new',
   uploadToStorage: async () => 'https://photo/upload', confirmPackagingBags: async (payload: unknown) => { confirmedPayloads.push(payload); return { bags: [] } }, currentActor: () => 'staff-1',
   onBeforeUnmount: (callback: () => void) => { unmount = callback }, onActivated: (callback: () => void) => { activate = callback }, onDeactivated: (callback: () => void) => { deactivate = callback },
@@ -57,6 +58,8 @@ const state = scope.run(() => new Function(...Object.keys(dependencies), `${code
 try {
   const pending = state.load()
   assert.deepEqual(state.order.value.garments.map((row: any) => row.tagId), ['tag-1', 'tag-2'])
+  assert.equal(state.order.value.customerName, 'Ticket customer')
+  assert.equal(state.order.value.customerIndex, '42')
   assert.equal(state.loading.value, true)
   assert.equal(state.ticketsLoading.value, true)
   state.toggle('bag-a', 'tag-2')

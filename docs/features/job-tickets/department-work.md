@@ -22,7 +22,7 @@ counts, rings, selection, and scan queues are derived. Their ORDER tickets, incl
 Packaging credit, are hidden. Logistics keeps only non-deleted ORDER-scope Logistics LOG-BAG tickets.
 Loaded garment tags are normalized to strings, with numeric tags padded to eight digits and missing tags retained as null so those tickets remain visible.
 
-The `status` query selects ALL, PENDING, IN PROGRESS, or COMPLETED. Tab counts and sorting use the loaded list in memory. For the four garment departments, the `group` query selects `item` for a flat garment grid or defaults to `order` for order cards. Both controls replace the current URL entry. Orders sort by nearest due date. Each order card shows customer, order ID, due date, a completion ring, and counts for the three statuses. The ring starts at 12 o'clock; its head is a second, thinner stroke of fixed length on the same circle, locked to the arc end, carrying the completed percentage and moving with the arc when the value changes. The ring centre shows the customer's `customerIndex` from the preloaded customer store, or `-` when none is found. Tapping the card body expands it to show only garments matching the active tab. Garments use the shared square image card in its tile form, showing photo evidence when present: three columns at every width with a 2 px gap and 3 px corners, like the order gallery, and the flat grid has no outer padding. Image cards show the image and status badge; their text labels are omitted. A selected card gets an inset lime ring and a check mark at the top-right. An ITEM ticket whose `itemId` matches an item of the catalog (`/api/items`) shows that item's Thai display name in a label spanning the bottom of the card, wrapping to at most two lines; a ticket with a null or unmatched `itemId` shows no chip, and the task code is never shown on the card. The card's accessible name reads `Select tag <tag>, task <taskCode>; current status <status>`; a ticket without a task code shows no task in its name. A garment with several tasks in the department appears as one card per task, ordered by `stepNo` then `taskCode`, in both the flat grid and an expanded order card.
+The `status` query selects ALL, PENDING, IN PROGRESS, or COMPLETED. Tab counts and sorting use the loaded list in memory. For the four garment departments, the `group` query selects `item` for a flat garment grid or defaults to `order` for order cards. Both controls replace the current URL entry. Orders sort by nearest due date. Each order card shows customer, order ID, due date, a completion ring, and counts for the three statuses. The ring starts at 12 o'clock; its head is a second, thinner stroke of fixed length on the same circle, locked to the arc end, carrying the completed percentage and moving with the arc when the value changes. The ring centre shows the ticket's `customerIndex`, or `-` when none is found. Tapping the card body expands it to show only garments matching the active tab. Garments use the shared square image card in its tile form, showing photo evidence when present: three columns at every width with a 2 px gap and 3 px corners, like the order gallery, and the flat grid has no outer padding. Image cards show the image and status badge; their text labels are omitted. A selected card gets an inset lime ring and a check mark at the top-right. An ITEM ticket whose `itemId` matches an item of the catalog (`/api/items`) shows that item's Thai display name in a label spanning the bottom of the card, wrapping to at most two lines; a ticket with a null or unmatched `itemId` shows no chip, and the task code is never shown on the card. The card's accessible name reads `Select tag <tag>, task <taskCode>; current status <status>`; a ticket without a task code shows no task in its name. A garment with several tasks in the department appears as one card per task, ordered by `stepNo` then `taskCode`, in both the flat grid and an expanded order card.
 
 On the four garment department pages, the item/order grouping buttons are icon-only at every screen width. Their accessible names remain `By item` and `By order`.
 
@@ -46,7 +46,10 @@ The day loads with `loadDay` when the date changes, when the page is reactivated
 
 The whole-order Start button shows only on the Pending tab in by-day mode, and is hidden on All. Admin Complete is unchanged. When every candidate ticket of an order is Completed, its card shows `Packed <date>` on its own line under the due date, using the latest completion date.
 
-Order due dates and customer IDs come directly from the loaded tickets. Names come from the preloaded customer list, falling back to customer ID. The department page does not fetch work-order details.
+Order due dates and customer IDs come from the loaded tickets. Both the current queue and the
+date-filtered department-work response include nullable `customerName` and `customerIndex`.
+The cards and scanner-gun notice use the ticket labels, with the order ID as the name fallback and
+`-` as the index fallback.
 
 In the four garment departments, the Pending tab selects jobs to move to In Progress, and the In Progress tab selects jobs to complete. Tapping an eligible image toggles its selection and marks it with a lime ring and check badge. The action button shows the selected count and opens the confirmation dialog. Confirm sends the pending scans and manual selections immediately, in batches of up to 200 jobs. All and Completed tabs omit the scanner and selection controls.
 
@@ -151,8 +154,9 @@ Logistics and Packaging share one order bag page, `OrderBagsPage.vue`, which key
 by department. Both departments use the same summary card (`OrderBagSummary.vue`) and bag row
 (`OrderBagRow.vue`); the department only selects the workflow composable (`useLogisticsBags` or
 `usePackagingBags`), the wording, and the bottom action (Scan or Confirm). Neither shows an
-order-status badge; the customer comes from the order's tickets. Only Packaging reads the work order,
-and only for item names (below).
+order-status badge. Both bag pages use `customerName` and `customerIndex` from the order's
+`GET /api/job-tickets` list items, including cached ticket previews. Missing names fall back to the
+order ID and missing indexes show `—`.
 
 The Logistics bag page loads all pages of that order's Logistics tickets and its order images
 through the data layer. Tickets use `loadOrder(orderId, 'Logistics')` in the resource store;
@@ -196,20 +200,13 @@ define garments. Packaging Confirm's earlier-step gate identifies the earliest u
 photo is its Packaging ticket's `photoEvidenceUrl`, as on the department page. Garments sort by tag ID, independent of preview or full-load ticket order. BagItems defines
 confirmed assignments, bag counts, and the earliest timestamp for each bag. A confirmed bag photo
 comes from the matching `LOG-<orderId>-<bagId>-LOG-BAG` Logistics ticket’s `photoEvidenceUrl`,
-or is null when the ticket is absent. Packaging does not read OrderImages. The customer comes from the tickets' `customerId` and the preloaded
-customer store. The summary card shows the bag count and garments packed; the page shows no order
-status.
+or is null when the ticket is absent. The summary card shows the bag count and garments packed.
 
-Staff cannot read tag codes, so the page never shows a garment tag: it shows the garment's item name
-instead. `loadItemNames` in `packaging-bag-source.ts` joins two reads once per order when the page
-opens, in parallel and without blocking the garment list: the order's LaundryPhotos rows, which map a
-tag (the row's `itemId`) to an `orderItemId`, and the work-order detail (`/api/work-orders/:id`),
-whose order items map `orderItemId` to `description`. The photo read uses the same cached request as
-the gallery; a work order already held by the work-order store is reused without a request. Rows
-whose `itemId` is not a garment tag are ignored, as are
-links to unknown order items. `buildItemNames` in `packaging-item-names.ts` is the pure join. A name
-that cannot be resolved, or a failed read, shows the neutral name “Item”. Reloading the same order
-(for example after Confirm) does not read the names again.
+Packaging shows each garment's current Thai catalog name. It loads the Items store in the
+background when empty and resolves each Packaging ITEM ticket's `itemId` to `displayNameTh` using
+`ticketItemLabel`. Names appear as soon as both the ticket and its catalog row are available.
+Approval copies the linked order line's catalog ID onto garment tickets. A missing ID or an ID
+absent from the loaded 1,000-row catalog page displays “Item”.
 
 New bag IDs use the browser-safe short-ID generator. IDs, garment tags, photo URLs, and the typed weight are kept
 per order in localStorage. Taking a photo immediately uploads to `order-images/<orderId>` in

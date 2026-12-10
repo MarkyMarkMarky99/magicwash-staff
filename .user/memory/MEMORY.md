@@ -5,6 +5,8 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
+- **`feat/staff-task-page`** — Tasks page commit in worktree `C:\MagicwashGemini\webapp-vue-tasks`, another session; no branch-memory file yet.
+- **`fix/staff-display-labels`** — group A permission gaps (points 1–4) committed, not deployed or staff-tested; see `.user/memory/fix-staff-display-labels.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.
@@ -55,8 +57,7 @@
   - Package detail hero card: low-credit badge threshold (20%) was Claude's pick, not confirmed by user.
   - Package Add transaction form: browser-check each type; voiding a past credit-add can still drive the balance negative.
   - Transfer phase 2 not built: server must write paired −N/+N rows and define partial-failure handling; Transfer Save is disabled.
-  - Review raw service-code labels, browser-check the service picker, and decide deletion of the unverified live `CustomerPackageView` sheet.
-  - Customer-package pager deferred; `okPaged` carries no total, invoices use `paginatedBody`.
+  - Review raw service-code labels, browser-check the service picker, and decide deletion of the unverified live `CustomerPackageView` sheet; customer-package pager deferred (`okPaged` has no total).
 - **Customer detail and visual system**
   - Open browser/phone checks and decisions: see `.user/memory/customer-detail-visual-checks.md`.
   - Undecided: Book Delivery and package usage in the order sheet.
@@ -141,10 +142,9 @@
   - Resume held comment-cleanup decisions after a canonical cache convention exists; see `.user/memory/doc-comment-docs-work.md`.
 - **Verification and cleanup**
   - Browser-verify appointment creation without a customer location in Preview.
-  - Decide whether to delete `src/features/orders/utils/order-price-list-items.ts` (no caller) and its unit test.
-  - Decide whether `output/price-list-images/generated/*.jpg` belong in the repo or `.gitignore`.
+  - Decide: delete `src/features/orders/utils/order-price-list-items.ts` (no caller) + test; `output/price-list-images/generated/*.jpg` in repo or `.gitignore`.
+  - Delete `docs/plans/scroll-region.md` and `docs/plans/overlay-frame.md` once unreferenced.
   - Two allowlisted cross-feature imports remain (`PriceListItemPicker` in invoices and orders); reopen only when a third feature needs it.
   - `ListContainer` collapsible header is a non-focusable `div` without `aria-expanded`.
   - Browser-check ListContainer search, theme consistency, and the order-detail dropdown at the bottom edge.
-  - Delete `docs/plans/scroll-region.md` and `docs/plans/overlay-frame.md` once unreferenced.
   - Delete sheet test data: `Items` `ITM-0099` / `2e6b91d2`; `OrderForm` `246fde2b`, `cc4d375e`, `f68ae08d`; `LaundryPhotos` `QK0H9DT1`, `a260b2b1`, `1b7649ba`; `AfterPhoto` `0aacd052`; soft-deleted live-test rows `OrderGarments` `8f88c37d`, `LaundryItemPhotos` `ad0806c7`, `LaundryItems` `ZZTEST02`–`ZZTEST05`.

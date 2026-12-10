@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import * as vue from 'vue'
 import { laundryTagIdSchema } from '@contracts/laundry-tag-prints/laundry-tag-print.schema'
-import { laundryItemResponseSchema } from '@contracts/laundry-items/laundry-item-api.schema'
+import { laundryItemDetailResponseSchema, laundryItemResponseSchema } from '@contracts/laundry-items/laundry-item-api.schema'
 
 const source = readFileSync(new URL('../../../../../src/features/laundry-items/composables/useLaundryItemDetail.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
 type Detail = ReturnType<typeof import('@/features/laundry-items/composables/useLaundryItemDetail').useLaundryItemDetail>
-const row = (id = 'Ab12Cd34') => laundryItemResponseSchema.parse({ id, customerId: 'customer', itemId: null, washProgram: null, notes: null, imageUrl: null, createdAt: '2026-10-27 09:00:00', createdBy: 'staff', updatedAt: null, updatedBy: null, deletedAt: null, deletedBy: null })
+const row = (id = 'Ab12Cd34') => laundryItemDetailResponseSchema.parse({ id, customerName: 'Customer One', customerId: 'customer', itemId: null, washProgram: null, notes: null, imageUrl: null, createdAt: '2026-10-27 09:00:00', createdBy: 'staff', updatedAt: null, updatedBy: null, deletedAt: null, deletedBy: null })
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (reason: Error) => void
@@ -24,15 +24,13 @@ function setup(initial = true, referencesLoaded = true, prefetch = false) {
   const items = vue.reactive({ items: referencesLoaded ? [{ id: 'item' }] : [], error: null, load: async () => { calls.push('items') } })
   const programs = { items: [], error: null, load: async () => { if (!referencesLoaded) calls.push('programs') } }
   const staff = { directoryLoaded: referencesLoaded, directoryError: null, loadDirectory: async () => { calls.push('staff') } }
-  const customers = { customers: [], loadCustomers: () => { throw new Error('Customers must come from preload') } }
   const modules: Record<string, unknown> = {
     vue,
     '@contracts/laundry-tag-prints/laundry-tag-print.schema': { laundryTagIdSchema },
-    '@/data/laundry-items/laundry-item.service': { getLaundryItem: () => { calls.push('garment'); return garment.promise }, updateLaundryItem: async () => row() },
+    '@/data/laundry-items/laundry-item.service': { getLaundryItem: () => { calls.push('garment'); return garment.promise }, updateLaundryItem: async () => laundryItemResponseSchema.parse({ ...row(), itemId: 'shirt' }) },
     '@/data/laundry-item-photos/laundry-item-photo.service': { listLaundryItemPhotos: () => { calls.push('photos'); return photos.promise } },
     '@/data/job-tickets/job-ticket.store': { useJobTicketStore: () => ({ loadGarment: () => { calls.push('tickets'); return tickets.promise } }) },
     '@/data/items/items.store': { useItemsStore: () => items },
-    '@/data/customers/customer.store': { useCustomerStore: () => customers },
     '@/data/wash-programs/wash-programs.store': { useWashProgramsStore: () => programs },
     '@/data/staff/staff.store': { useStaffStore: () => staff },
   }
@@ -50,6 +48,10 @@ function setup(initial = true, referencesLoaded = true, prefetch = false) {
   const t = setup()
   assert.deepEqual(t.calls, ['photos', 'tickets'])
   assert.equal(t.detail.garment.value?.id, 'Ab12Cd34')
+  assert.equal(t.detail.customerName.value, 'Customer One')
+  assert.equal(await t.detail.changeType('shirt'), true)
+  assert.equal(t.detail.garment.value?.itemId, 'shirt')
+  assert.equal(t.detail.customerName.value, 'Customer One')
   assert.equal(t.detail.loading.value, false)
   assert.equal(t.detail.photosLoaded.value, false)
   assert.equal(t.detail.ticketsLoaded.value, false)
@@ -84,9 +86,10 @@ function setup(initial = true, referencesLoaded = true, prefetch = false) {
   t.tag.value = 'Zz12Cd34'
   await vue.nextTick()
   assert.equal(t.calls.filter(call => call === 'garment').length, 1, 'a supplied row for a different tag must not be reused')
-  t.garment.resolve(row('Zz12Cd34'))
+  t.garment.resolve({ ...row('Zz12Cd34'), customerName: null })
   await tick()
   assert.equal(t.detail.garment.value?.id, 'Zz12Cd34')
+  assert.equal(t.detail.customerName.value, '–')
   t.scope.stop()
   t.photos.resolve([])
   t.tickets.resolve([])

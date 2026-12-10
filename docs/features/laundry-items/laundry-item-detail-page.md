@@ -117,7 +117,9 @@ No OrderGarments or OrderForm reads are made.
 
 Items load only when the Items store is empty. Wash programs use their store's existing loaded and
 in-flight guards; staff load only when `!staff.loaded`. Their failures appear as separate InlineNotices.
-Customers come from the preloaded store. Request ids prevent stale garment, photo and ticket responses
+The garment detail response supplies `customerName` for the page and the app-wide scan overlay.
+A missing name displays `–`. Changing garment type preserves the displayed name when applying the PATCH
+response. Request ids prevent stale garment, photo and ticket responses
 from updating a different tag or a disposed view.
 
 Pure derivations are covered by `tests/web/unit/features/laundry-items/utils/laundry-item-detail.dry-test.ts`.

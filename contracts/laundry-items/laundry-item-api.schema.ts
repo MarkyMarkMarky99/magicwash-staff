@@ -49,12 +49,16 @@ export const laundryItemUpdateSchema = z.object({
   message: 'At least one of itemId, washProgram, notes or imageUrl is required',
 })
 
+export const laundryItemDetailResponseSchema = laundryItemResponseSchema.extend({
+  customerName: z.string().nullable(),
+})
+
 export const laundryItemApiContract = {
   query: { list: laundryItemListQuerySchema },
   request: { create: laundryItemCreateSchema, update: laundryItemUpdateSchema },
   response: {
     list: laundryItemResponseSchema,
-    detail: laundryItemResponseSchema,
+    detail: laundryItemDetailResponseSchema,
     create: laundryItemResponseSchema,
     update: laundryItemResponseSchema,
   },

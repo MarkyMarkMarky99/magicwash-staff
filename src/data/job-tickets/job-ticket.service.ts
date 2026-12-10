@@ -1,10 +1,10 @@
 import { usesDepartmentRouteSync } from '@shared/job-tickets/department-work'
 import { z } from 'zod'
-import { jobTicketCompleteOrderRequestSchema, jobTicketCompleteOrderResponseSchema, jobTicketAdvanceRequestSchema, jobTicketAdvanceResponseSchema, jobTicketDepartmentWorkQuerySchema, jobTicketListQuerySchema, jobTicketResponseSchema, jobTicketStartOrderRequestSchema, jobTicketStartOrderResponseSchema } from '@contracts/job-tickets/job-ticket-api.schema'
+import { jobTicketCompleteOrderRequestSchema, jobTicketCompleteOrderResponseSchema, jobTicketAdvanceRequestSchema, jobTicketAdvanceResponseSchema, jobTicketDepartmentWorkQuerySchema, jobTicketListItemResponseSchema, jobTicketListQuerySchema, jobTicketStartOrderRequestSchema, jobTicketStartOrderResponseSchema } from '@contracts/job-tickets/job-ticket-api.schema'
 import { apiGet, apiGetList, apiPost, type ListResult } from '@/shared/api/api-client'
 import { normalizeGarmentTagId } from '@/shared/utils/garment-tag-id'
 
-export type JobTicketDto = Omit<z.infer<typeof jobTicketResponseSchema>, 'laundryItemId'> & { laundryItemId: string | null }
+export type JobTicketDto = z.infer<typeof jobTicketListItemResponseSchema>
 export type JobTicketListQuery = z.infer<typeof jobTicketListQuerySchema>
 export type JobTicketStartOrderPayload = z.infer<typeof jobTicketStartOrderRequestSchema>
 export type JobTicketStartOrderResult = z.infer<typeof jobTicketStartOrderResponseSchema>
@@ -17,7 +17,7 @@ const ENDPOINT = '/api/job-tickets'
 export const MAX_DEPARTMENT_TICKETS = 10_000
 
 export async function listJobTickets(query: Partial<JobTicketListQuery>): Promise<ListResult<JobTicketDto>> {
-  const result = await apiGetList<z.infer<typeof jobTicketResponseSchema>>(ENDPOINT, { query, querySchema: jobTicketListQuerySchema })
+  const result = await apiGetList<JobTicketDto>(ENDPOINT, { query, querySchema: jobTicketListQuerySchema })
   return { ...result, items: result.items.map(ticket => ({ ...ticket, laundryItemId: normalizeGarmentTagId(ticket.laundryItemId) })) }
 }
 
@@ -78,6 +78,6 @@ export function advanceJobTickets(payload: JobTicketAdvancePayload): Promise<Job
 export async function loadDepartmentWork(department: JobTicketListQuery['department'] & string, date?: string): Promise<JobTicketDto[]> {
   jobTicketDepartmentWorkQuerySchema.parse({ department, date })
   const dateQuery = date === undefined ? '' : `&date=${encodeURIComponent(date)}`
-  const tickets = await apiGet<z.infer<typeof jobTicketResponseSchema>[]>(`${ENDPOINT}/department-work?department=${encodeURIComponent(department)}${dateQuery}`)
+  const tickets = await apiGet<JobTicketDto[]>(`${ENDPOINT}/department-work?department=${encodeURIComponent(department)}${dateQuery}`)
   return tickets.map(ticket => ({ ...ticket, laundryItemId: normalizeGarmentTagId(ticket.laundryItemId) }))
 }

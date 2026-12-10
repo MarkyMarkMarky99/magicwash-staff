@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict'
 import type { z } from 'zod'
-import { laundryItemApiContract } from '../../../../../contracts/laundry-items/laundry-item-api.schema.js'
-import { createLaundryItemService } from '../../../../../server/modules/laundry-items/laundry-item.module.js'
+import { getCustomersRepository } from '../../../../../server/sheets/Customers/Customers.repository.js'
+import { invalidateCustomerLabelCache } from '../../../../../server/shared/customers/customer-label-lookup.js'
+import { laundryItemDetailResponseSchema, laundryItemResponseSchema } from '../../../../../contracts/laundry-items/laundry-item-api.schema.js'
+import { createLaundryItemRoutes, createLaundryItemService } from '../../../../../server/modules/laundry-items/laundry-item.module.js'
 import type { laundryItemsRowSchema } from '../../../../../server/sheets/LaundryItems/LaundryItems.db-contract.js'
 import type { ReadQueryDTO } from '../../../../../server/shared/dtos/read-query.dto.js'
 import { ApiError } from '../../../../../server/shared/http/api-error.js'
-import { createCrudRoutes } from '../../../../../server/shared/http/crud-routes.js'
 import type { ApiHandlerRequest } from '../../../../../server/shared/http/api-handler.js'
 import { laundryItemsDbContract } from '../../../../../server/sheets/LaundryItems/LaundryItems.db-contract.js'
 import { SheetRepository } from '../../../../../server/shared/repositories/sheet.repository.js'
 import { buildSheetHeaderMap } from '../../../../../server/shared/repositories/sheet-header-map.js'
 import { SheetsApiClient, type SheetsApiValue } from '../../../../../server/shared/repositories/sheets-api.client.js'
+
+process.env.CUSTOMERS_SPREADSHEET_ID = 'dry-customers'
+const customers = getCustomersRepository()
+customers.read = async () => [{ CustomerID: 'customer-1', CustomerName: 'Customer One', CustomerIndex: '42' }]
 
 type Row = z.infer<typeof laundryItemsRowSchema>
 const row: Row = {
@@ -53,7 +58,7 @@ const service = createLaundryItemService(() => ({
     return { ...rows.find((item) => item.id === id)!, ...patch }
   },
 }))
-const routes = createCrudRoutes(service, laundryItemApiContract, { create: ['createdBy'], update: ['updatedBy'] })
+const routes = createLaundryItemRoutes(service)
 const request = (method: string, body: unknown = {}, id = row.id): ApiHandlerRequest => ({
   method, body, query: {}, params: { id }, headers: {},
   staff: { staffId: 'session-staff', email: 'staff@example.test', name: 'Staff', role: 'staff', departments: [] },
@@ -67,10 +72,18 @@ assert.deepEqual(reads[0]?.where, { customer_id: 'customer-1' })
 assert.equal((await service.list({ keyword: 'silk' })).items.length, 3)
 assert.equal((await service.list({ keyword: 'absent' })).items.length, 0)
 assert.deepEqual(reads[0]?.search?.fields, ['id', 'customer_id', 'item_id', 'wash_program', 'notes'])
-assert.deepEqual(await service.getById(row.id), {
-  id: row.id, customerId: row.customer_id, itemId: row.item_id, washProgram: row.wash_program, notes: row.notes,
+const detail = await routes.item!.handleRequest(request('GET'))
+assert.equal(detail.status, 200)
+assert.deepEqual(laundryItemDetailResponseSchema.parse((detail.body as { data: unknown }).data), {
+  id: row.id, customerId: row.customer_id, customerName: 'Customer One', itemId: row.item_id, washProgram: row.wash_program, notes: row.notes,
   createdAt: row.created_at, createdBy: row.created_by, updatedAt: null, updatedBy: null, deletedAt: null, deletedBy: null, imageUrl: null,
 })
+invalidateCustomerLabelCache()
+customers.read = async () => { throw new Error('Customers offline') }
+const offline = await routes.item!.handleRequest(request('GET'))
+assert.equal(offline.status, 200)
+assert.equal(laundryItemDetailResponseSchema.parse((offline.body as { data: unknown }).data).customerName, null)
+customers.read = async () => []
 await assert.rejects(service.getById('missing0'), (error: unknown) => error instanceof ApiError && error.status === 404)
 await assert.rejects(service.getById('bad'), (error: unknown) => error instanceof ApiError && error.status === 422)
 
@@ -92,6 +105,8 @@ assert.equal(appends.length, 1, 'id must never be generated')
 
 const patched = await routes.item!.handleRequest(request('PATCH', { itemId: null, washProgram: 'cold', notes: '', updatedBy: 'payload-staff' }))
 assert.equal(patched.status, 200)
+const patchData = (patched.body as { data: unknown }).data
+assert.deepEqual(patchData, laundryItemResponseSchema.parse(patchData), 'PATCH keeps the base shape')
 assert.deepEqual(updates[0], { id: row.id, patch: { item_id: null, wash_program: 'cold', notes: '', updated_by: 'session-staff' } })
 for (const body of [{ updatedBy: 'staff' }, { id: 'newID004', notes: 'bad' }, { customerId: 'bad', notes: 'bad' }, { createdBy: 'bad', notes: 'bad' }]) {
   assert.equal((await routes.item!.handleRequest(request('PATCH', body))).status, 422)

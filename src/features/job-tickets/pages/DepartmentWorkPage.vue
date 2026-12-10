@@ -22,15 +22,14 @@ import ConfirmOverlay from '@/shared/layouts/ConfirmOverlay.vue'
 import { useCan } from '@/data/auth/use-can'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
-import { useCustomerStore } from '@/data/customers/customer.store'
 import { useItemsStore } from '@/data/items/items.store'
 import { currentActor } from '@/shared/config/actor'
 import { usesDepartmentRouteSync } from '@shared/job-tickets/department-work'
 import { ApiError } from '@/shared/api/api-client'
 import { feedback, primeFeedbackAudio } from '@/shared/utils/scan-feedback'
 import { formatSheetDate, getSheetDateCalendar, todaySheetDate } from '@/shared/utils/sheet-date'
-import { AUTO_SUBMIT_IDLE_MS, advanceSummary, autoSubmitDecision, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, nextAdvanceBatch, packedDate, presentGunScan, readDay, readSavedScanQueue, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, scanGarmentCount, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, stepDayMonth, ticketSelectLabel, toggleTicketSelection } from '../department-work'
-import type { AdvanceStatus, Department, Grouper, OrderInfo, ScanQueueEntry, TicketStatus } from '../department-work'
+import { AUTO_SUBMIT_IDLE_MS, advanceSummary, autoSubmitDecision, buildOrderInfo, countDayStatuses, countDepartmentStatuses, filterAlreadyAdvanced, filterTickets, filterTicketsForDay, groupDepartmentOrders, mergeReturnedBatch, mergeTicketsById, nextAdvanceBatch, packedDate, presentGunScan, readDay, readSavedScanQueue, readDepartment, readGrouper, readStatusFilter, recordScan, resolveScanTag, restoreScanQueue, scanGarmentCount, sortDepartmentTickets, sortOrdersByScan, sortScannedFirst, statusFilters, statusForFilter, stepDayMonth, ticketSelectLabel, toggleTicketSelection } from '../department-work'
+import type { AdvanceStatus, Department, Grouper, ScanQueueEntry, TicketStatus } from '../department-work'
 import { presentStartOrderResult, type ScanDisplay } from '../scan-result'
 import { useScanNotice } from '../composables/useScanNotice'
 import { useScannerGunInput } from '@/shared/composables/useScannerGunInput'
@@ -40,7 +39,6 @@ import { ALL_TYPES, buildTypeChips, filterByType, indexItems, readTypeFilter, ti
 const route = useRoute()
 const router = useRouter()
 const ticketStore = useJobTicketStore()
-const customerStore = useCustomerStore()
 const itemsStore = useItemsStore()
 const can = useCan()
 const completeOrderId = ref<string | null>(null)
@@ -48,7 +46,6 @@ const department = computed(() => readDepartment(route.params.department))
 const activeFilter = computed(() => readStatusFilter(route.query.status))
 const isLogistics = computed(() => department.value?.code === 'Logistics')
 const showCompleteOrder = computed(() => can('POST', '/job-tickets/complete-orders') && activeFilter.value === 'IN PROGRESS')
-const showCustomers = computed(() => can('GET', '/customers'))
 const isPackaging = computed(() => department.value?.code === 'Packaging')
 const dayDate = computed(() => isPackaging.value ? readDay(route.query.date) : null)
 const dayCalendar = computed(() => getSheetDateCalendar(dayDate.value))
@@ -95,21 +92,7 @@ const listError = computed(() => ticketStore.error ?? (dayDate.value && ticketSt
 const counts = computed(() => dayDate.value ? countDayStatuses(departmentTickets.value, dayDate.value) : countDepartmentStatuses(departmentTickets.value))
 const tabs = computed(() => statusFilters.map(key => ({ key, label: filterLabels[key], count: counts.value[key] })))
 
-const orderInfo = computed(() => {
-  const customers = new Map((showCustomers.value ? customerStore.customers : []).map(customer => [customer.customerId, customer]))
-  const info = new Map<string, OrderInfo>()
-  for (const ticket of departmentTickets.value) {
-    if (info.has(ticket.orderId)) continue
-    const customerId = ticket.customerId
-    info.set(ticket.orderId, {
-      dueDate: ticket.dueDate ?? null,
-      customerId,
-      customerName: (customerId && customers.get(customerId)?.customerName) || (showCustomers.value ? customerId : null) || ticket.orderId,
-      customerIndex: (customerId && customers.get(customerId)?.customerIndex) || null,
-    })
-  }
-  return info
-})
+const orderInfo = computed(() => buildOrderInfo(departmentTickets.value))
 const statusTickets = computed(() => sortDepartmentTickets(dayDate.value ? filterTicketsForDay(departmentTickets.value, activeFilter.value, dayDate.value) : filterTickets(departmentTickets.value, activeFilter.value, department.value?.code), orderInfo.value))
 const catalog = computed(() => indexItems(itemsStore.items))
 const typeChips = computed(() => buildTypeChips(statusTickets.value, catalog.value))

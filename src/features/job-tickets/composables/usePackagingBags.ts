@@ -1,11 +1,12 @@
-import { computed, onActivated, onDeactivated, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onActivated, onDeactivated, onBeforeUnmount, ref, watch } from 'vue'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
+import { useItemsStore } from '@/data/items/items.store'
 import { generateShortId } from '@shared/utils/id'
 import { uploadToStorage } from '@/shared/api/firebase-storage'
 import { confirmPackagingBags } from '@/data/packaging-bags/packaging-bag.service'
 import { currentActor } from '@/shared/config/actor'
-import { loadItemNames, loadPackagingOrder } from '../packaging-bag-source'
-import { itemNameFor } from '../packaging-item-names'
+import { loadPackagingOrder } from '../packaging-bag-source'
+import { indexItems, ticketItemLabel } from '../ticket-item-type'
 import {
   bagNumber, bagWeightKg, canConfirm, garmentsInNewBags, restoreBags, scanGarment, toggleGarment, unassignedCount,
   type BagScanOutcome, type NewBag, type PackagingOrder,
@@ -33,13 +34,23 @@ function writeStoredBags(orderId: string, bags: readonly NewBag[]): void {
 
 export function usePackagingBags(orderId: () => string) {
   const ticketStore = useJobTicketStore()
+  const itemsStore = useItemsStore()
   let releaseOrder: (() => void) | undefined
   let rebuild: (() => PackagingOrder) | undefined
   const ticketsReady = ref(false)
   const ticketsLoading = computed(() => !ticketsReady.value || ticketStore.orderView(orderId()).loading || !!ticketStore.orderView(orderId()).error)
   const order = ref<PackagingOrder | null>(null)
-  const itemNames = shallowRef<ReadonlyMap<string, string>>(new Map())
-  let namesOrderId: string | null = null
+  const catalog = computed(() => indexItems(itemsStore.items))
+  const itemNames = computed(() => {
+    const names = new Map<string, string>()
+    for (const ticket of ticketStore.orderTickets(orderId(), 'Packaging')) {
+      const tagId = ticket.laundryItemId
+      if (ticket.deletedAt || !tagId || names.has(tagId)) continue
+      const name = ticketItemLabel(ticket, catalog.value)
+      if (name) names.set(tagId, name)
+    }
+    return names
+  })
   const bags = ref<NewBag[]>([])
   const pageLoading = ref(true)
   const pageError = ref<string | null>(null)
@@ -78,11 +89,7 @@ export function usePackagingBags(orderId: () => string) {
     const id = orderId()
     pageLoading.value = true
     pageError.value = null
-    if (namesOrderId !== id) {
-      namesOrderId = id
-      itemNames.value = new Map()
-      void loadItemNames(id).then(names => { if (namesOrderId === id) itemNames.value = names })
-    }
+    if (!itemsStore.items.length && !itemsStore.loading) void itemsStore.load()
     try {
       const loaded = await loadPackagingOrder(id, (preview, builder) => {
         if (sequence !== loadSequence) return
@@ -170,7 +177,7 @@ export function usePackagingBags(orderId: () => string) {
   }
 
   function nameOf(tagId: string): string {
-    return itemNameFor(itemNames.value, tagId)
+    return itemNames.value.get(tagId) ?? 'Item'
   }
 
   function numberOf(bagId: string): number {

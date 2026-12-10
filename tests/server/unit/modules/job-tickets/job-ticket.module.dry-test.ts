@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { getCustomersRepository } from '../../../../../server/sheets/Customers/Customers.repository.js'
+import { invalidateCustomerLabelCache } from '../../../../../server/shared/customers/customer-label-lookup.js'
+import { getJobTicketsRepository } from '../../../../../server/sheets/JobTickets/JobTickets.repository.js'
+import { jobTicketListItemResponseSchema } from '../../../../../contracts/job-tickets/job-ticket-api.schema.js'
 import { stubClearStockTake } from '../../stock-take-freeze.fixture.js'
 
 stubClearStockTake()
@@ -203,3 +207,37 @@ try {
 }
 
 console.log('job-ticket module dry test passed')
+
+process.env.JOB_TICKETS_SPREADSHEET_ID = 'dry-job-tickets'
+process.env.CUSTOMERS_SPREADSHEET_ID = 'dry-customers'
+const customers = getCustomersRepository()
+customers.read = async () => [{ CustomerID: 'customer-1', CustomerName: 'Customer One', CustomerIndex: '42' }]
+const tickets = getJobTicketsRepository()
+tickets.read = async query => {
+  assert.deepEqual(query?.where, { order_id: 'order-1', department: 'Logistics' })
+  const bag = {
+    id: 'bag-ticket', order_id: 'order-1', customer_id: 'customer-1', department: 'Logistics' as const,
+    scope: 'ORDER' as const, laundry_item_id: null, task_code: 'LOG-BAG', step_no: 1, order_name: null,
+    due_date: null, special_instructions: null, notes: null, status: 'Pending' as const, started_at: null,
+    completed_at: null, scanned_by: null, photo_evidence_url: null, created_at: null, created_by: null,
+    updated_at: null, updated_by: null, deleted_at: null, deleted_by: null, work_minutes: null,
+    started_by: null, item_id: null,
+  }
+  return [bag, { ...bag, id: 'missing-customer', customer_id: 'absent' }]
+}
+const listRequest = { ...request(''), method: 'GET', params: {}, query: { orderId: 'order-1', department: 'Logistics', perPage: '10' } }
+const list = await jobTicketRoutes.collection.handleRequest(listRequest)
+assert.equal(list.status, 200)
+const listBody = list.body as { data: unknown[]; meta: { pagination: unknown } }
+assert.deepEqual(listBody.meta.pagination, { page: 1, perPage: 10 })
+assert.deepEqual(listBody.data.map(ticket => {
+  const { id, customerName, customerIndex } = jobTicketListItemResponseSchema.parse(ticket)
+  return [id, customerName, customerIndex]
+}), [['bag-ticket', 'Customer One', '42'], ['missing-customer', null, null]])
+invalidateCustomerLabelCache()
+customers.read = async () => { throw new Error('Customers offline') }
+const offline = await jobTicketRoutes.collection.handleRequest(listRequest)
+assert.equal(offline.status, 200)
+assert.deepEqual((offline.body as typeof listBody).data, listBody.data.map(ticket => ({
+  ...(ticket as object), customerName: null, customerIndex: null,
+})))

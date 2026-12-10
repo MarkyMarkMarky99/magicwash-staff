@@ -1,19 +1,18 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { laundryTagIdSchema } from '@contracts/laundry-tag-prints/laundry-tag-print.schema'
-import { getLaundryItem, updateLaundryItem, type LaundryItemDto } from '@/data/laundry-items/laundry-item.service'
+import { getLaundryItem, updateLaundryItem, type LaundryItemDetailDto } from '@/data/laundry-items/laundry-item.service'
 import { createLaundryItemPhoto, listLaundryItemPhotos, type LaundryItemPhotoDto } from '@/data/laundry-item-photos/laundry-item-photo.service'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import { useItemsStore } from '@/data/items/items.store'
-import { useCustomerStore } from '@/data/customers/customer.store'
 import { useWashProgramsStore } from '@/data/wash-programs/wash-programs.store'
 import { useStaffStore } from '@/data/staff/staff.store'
 import type { GarmentPhotoSave } from './useLaundryItemPhotoCapture'
 
 export type GarmentPrefetch = { photos: Promise<LaundryItemPhotoDto[]>, tickets: Promise<JobTicketDto[]> }
 
-export function useLaundryItemDetail(tag: () => string, changed: (itemId: string) => void, initialGarment: () => LaundryItemDto | null | undefined = () => null, initialLoads: () => GarmentPrefetch | null | undefined = () => null) {
-  const garment = ref<LaundryItemDto | null>(null)
+export function useLaundryItemDetail(tag: () => string, changed: (itemId: string) => void, initialGarment: () => LaundryItemDetailDto | null | undefined = () => null, initialLoads: () => GarmentPrefetch | null | undefined = () => null) {
+  const garment = ref<LaundryItemDetailDto | null>(null)
   const photos = ref<LaundryItemPhotoDto[]>([])
   const tickets = ref<JobTicketDto[]>([])
   const photosLoaded = ref(false)
@@ -25,7 +24,6 @@ export function useLaundryItemDetail(tag: () => string, changed: (itemId: string
   const saving = ref(false)
   const saveError = ref<string | null>(null)
   const items = useItemsStore()
-  const customers = useCustomerStore()
   const programs = useWashProgramsStore()
   const staff = useStaffStore()
   const jobTickets = useJobTicketStore()
@@ -81,14 +79,15 @@ export function useLaundryItemDetail(tag: () => string, changed: (itemId: string
     saving.value = true
     saveError.value = null
     const currentTag = garment.value.id
+    const request = requestId
     try {
       const updated = await updateLaundryItem(currentTag, { itemId })
-      if (tag() !== currentTag) return false
-      garment.value = updated
+      if (request !== requestId || tag() !== currentTag) return false
+      garment.value = { ...updated, customerName: garment.value.customerName }
       changed(itemId)
       return true
     } catch (reason) {
-      if (tag() === currentTag) saveError.value = reason instanceof Error ? reason.message : 'Unable to change type'
+      if (request === requestId && tag() === currentTag) saveError.value = reason instanceof Error ? reason.message : 'Unable to change type'
       return false
     } finally { saving.value = false }
   }
@@ -109,7 +108,7 @@ export function useLaundryItemDetail(tag: () => string, changed: (itemId: string
   }
 
   const item = computed(() => items.items.find(item => item.id === garment.value?.itemId) ?? null)
-  const customerName = computed(() => customers.customers.find(customer => customer.customerId === garment.value?.customerId)?.customerName ?? '–')
+  const customerName = computed(() => garment.value?.customerName ?? '–')
   const programName = computed(() => programs.items.find(program => program.id === garment.value?.washProgram)?.name ?? '–')
   watch(tag, () => { void load() }, { immediate: true })
   onScopeDispose(() => { requestId += 1 })

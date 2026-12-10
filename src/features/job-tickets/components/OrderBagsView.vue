@@ -76,8 +76,8 @@ const summary = computed<Summary | null>(() => {
     if (!bags.length && loading.value) return null
     const left = bags.length - logistics.scannedCount.value
     return {
-      customerIndex: String(logistics.customer.value?.customerIndex ?? '—'),
-      customerName: logistics.customer.value?.customerName ?? logistics.customerId.value,
+      customerIndex: logistics.customerIndex.value,
+      customerName: logistics.customerName.value,
       metricLabel: 'Total weight', metricValue: logistics.totalWeight.value, metricUnit: 'kg',
       progressLabel: 'Bags scanned',
       segments: bags.map(bag => bag.scanned ? 'done' : 'empty'),

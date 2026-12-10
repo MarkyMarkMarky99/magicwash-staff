@@ -1,12 +1,8 @@
 import type { JobTicketDto } from '@/data/job-tickets/job-ticket.service'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import { listBagItems, type BagItemDto } from '@/data/bag-items/bag-item.service'
-import { useCustomerStore } from '@/data/customers/customer.store'
-import { listLaundryPhotoItemLinks } from '@/data/laundry-photos/laundry-photo.service'
-import { useWorkOrderStore } from '@/data/work-orders/work-order.store'
 import { findEarlierJobTicket } from '@shared/utils/job-ticket-gating'
 import { normalizeSheetTimestamp } from '@shared/utils/bangkok-datetime'
-import { buildItemNames } from './packaging-item-names'
 import type { PackagingOrder } from './packaging-bags'
 
 async function allPages<T>(fetchPage: (page: number) => Promise<{ items: T[] }>): Promise<T[]> {
@@ -34,26 +30,9 @@ export async function loadPackagingOrder(orderId: string, onPreview?: (order: Pa
   return rebuild()
 }
 
-// Item names are a display aid: a failed read leaves the garment on its fallback name. Two requests at
-// most: the order's photo rows and its work-order detail, which the work-order store may already hold.
-export async function loadItemNames(orderId: string): Promise<Map<string, string>> {
-  try {
-    const store = useWorkOrderStore()
-    const held = () => store.currentOrder?.orderId === orderId && store.currentOrder.items.length ? store.currentOrder.items : null
-    const [links, items] = await Promise.all([
-      listLaundryPhotoItemLinks(orderId).catch(() => []),
-      held() ?? store.loadDetail(orderId).then(() => held() ?? []),
-    ])
-    return buildItemNames(links, items)
-  } catch {
-    return new Map()
-  }
-}
-
 function buildPackagingOrder(orderId: string, jobs: JobTicketDto[], items: BagItemDto[]): PackagingOrder {
   const tickets = jobs.filter(ticket => ticket.orderId === orderId && !ticket.deletedAt)
-  const customerId = tickets.find(ticket => ticket.customerId)?.customerId ?? ''
-  const customer = useCustomerStore().customers.find(row => row.customerId === customerId)
+  const customerTicket = tickets.find(ticket => ticket.customerId)
   const packaging = tickets.filter(ticket => ticket.department === 'Packaging' && ticket.scope === 'ITEM' && ticket.laundryItemId)
   const confirmedBagIds = new Map(items.map(item => [item.laundryItemId, item.bagId]))
   const bagPhotos = new Map(tickets.filter(ticket => ticket.department === 'Logistics').map(ticket => [ticket.id, ticket.photoEvidenceUrl]))
@@ -64,8 +43,8 @@ function buildPackagingOrder(orderId: string, jobs: JobTicketDto[], items: BagIt
   }
   return {
     orderId,
-    customerName: customer?.customerName ?? customerId,
-    customerIndex: String(customer?.customerIndex ?? '—'),
+    customerName: customerTicket?.customerName ?? orderId,
+    customerIndex: customerTicket?.customerIndex ?? '—',
     garments: [...new Set(packaging.map(ticket => ticket.laundryItemId!))].sort((a, b) => a.localeCompare(b)).map(tagId => {
       const blocker = packaging.filter(ticket => ticket.laundryItemId === tagId)
         .map(ticket => findEarlierJobTicket(ticket, tickets)).find(ticket => ticket !== undefined)

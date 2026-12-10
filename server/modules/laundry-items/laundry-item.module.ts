@@ -9,7 +9,7 @@ import { generateShortId } from '../../shared/utils/id.js'
 import { formatBangkokTimestamp } from '../../shared/utils/bangkok-timestamp.js'
 import { LaundryItemRegistrationService } from './laundry-item-registration.service.js'
 import { triggerLaundryItemClassification } from './magicwash-ai-classify-client.js'
-import { laundryItemApiContract } from '../../../contracts/laundry-items/laundry-item-api.schema.js'
+import { laundryItemApiContract, laundryItemResponseSchema } from '../../../contracts/laundry-items/laundry-item-api.schema.js'
 import { laundryTagIdSchema } from '../../../contracts/laundry-tag-prints/laundry-tag-print.schema.js'
 import type { laundryItemsRowSchema } from '../../sheets/LaundryItems/LaundryItems.db-contract.js'
 import { getLaundryItemsRepository } from '../../sheets/LaundryItems/LaundryItems.repository.js'
@@ -20,6 +20,7 @@ import { parseOrThrow } from '../../shared/http/validate.js'
 import type { ApiRowFromFieldMap } from '../../shared/repositories/base.repository.js'
 import type { SheetRepositoryContract } from '../../shared/repositories/sheet-repository.contract.js'
 import { BaseCrudService } from '../../shared/services/base-crud.service.js'
+import { getCustomerLabelLookup } from '../../shared/customers/customer-label-lookup.js'
 
 type LaundryItemsDbRow = z.infer<typeof laundryItemsRowSchema>
 
@@ -50,7 +51,9 @@ class LaundryItemService extends BaseCrudService<
   LaundryItemsDbRow, typeof laundryItemFieldMap
 > {
   override async getById(id: string) {
-    return super.getById(parseOrThrow(laundryTagIdSchema, id))
+    const garment = await super.getById(parseOrThrow(laundryTagIdSchema, id))
+    const labels = await getCustomerLabelLookup()
+    return { ...garment, customerName: labels(garment.customerId).customerName }
   }
 
   override async update(id: string, payload: unknown) {
@@ -84,7 +87,7 @@ export function createLaundryItemService(
 
   return new LaundryItemService({
     repository,
-    api: laundryItemApiContract,
+    api: { ...laundryItemApiContract, response: { ...laundryItemApiContract.response, detail: laundryItemResponseSchema } },
     searchFields: ['id', 'customerId', 'itemId', 'washProgram', 'notes'],
     fieldMap: laundryItemFieldMap,
   })

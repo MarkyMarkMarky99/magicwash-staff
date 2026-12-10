@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { jobTicketDepartmentWorkQuerySchema, jobTicketResponseSchema } from '../../../contracts/job-tickets/job-ticket-api.schema.js'
+import { jobTicketDepartmentWorkQuerySchema, jobTicketListItemResponseSchema, jobTicketResponseSchema } from '../../../contracts/job-tickets/job-ticket-api.schema.js'
 import { ticketMatchesDay } from '../../../shared/job-tickets/department-day.js'
 import { bangkokToday, normalizeSheetDate } from '../../../shared/utils/bangkok-datetime.js'
 import type { jobTicketsRowSchema } from '../../sheets/JobTickets/JobTickets.db-contract.js'
@@ -9,9 +9,11 @@ import { Mapper } from '../../shared/repositories/base.repository.js'
 import type { SheetRepositoryContract } from '../../shared/repositories/sheet-repository.contract.js'
 import { mapDbRowToApi } from '../../shared/services/base-crud.service.js'
 import { jobTicketFieldMap } from './job-ticket.field-map.js'
+import { getCustomerLabelLookup } from '../../shared/customers/customer-label-lookup.js'
 
 type JobTicketDbRow = z.infer<typeof jobTicketsRowSchema>
 type JobTicketResponse = z.infer<typeof jobTicketResponseSchema>
+type JobTicketListItemResponse = z.infer<typeof jobTicketListItemResponseSchema>
 
 export function selectDepartmentWork(rows: ReadonlyArray<Partial<JobTicketDbRow>>, today: string, date?: string): Array<Partial<JobTicketDbRow>> {
   const liveRows = rows.filter(row => row.deleted_at == null || row.deleted_at === '')
@@ -47,17 +49,21 @@ export class JobTicketDepartmentWorkService {
     this.now = options.now ?? (() => new Date())
   }
 
-  async list(query: unknown): Promise<JobTicketResponse[]> {
+  async list(query: unknown): Promise<JobTicketListItemResponse[]> {
     const { department, date } = parseOrThrow(jobTicketDepartmentWorkQuerySchema, query)
     const repository = this.repository()
     const q = repository.queryBuilder()
     const rows = await repository.readRaw(`select * where ${q.col('department')} = ${q.lit('department', department)}`)
+    const selected = selectDepartmentWork(rows, bangkokToday(this.now()), date)
+    if (selected.length === 0) return []
+    const labels = await getCustomerLabelLookup()
     const mapper = new Mapper(jobTicketFieldMap)
-    return selectDepartmentWork(rows, bangkokToday(this.now()), date).map(row => {
+    return selected.map(row => {
       const source = mapDbRowToApi(row, mapper, {})
       const output: Record<string, unknown> = {}
       for (const field of Object.keys(jobTicketResponseSchema.shape)) output[field] = source[field]
-      return output as JobTicketResponse
+      const ticket = output as JobTicketResponse
+      return { ...ticket, ...labels(ticket.customerId) }
     })
   }
 }

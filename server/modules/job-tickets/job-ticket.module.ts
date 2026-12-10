@@ -2,6 +2,7 @@ import { bodyWithSessionActor, requireStaffDepartment, requireStaffId } from '..
 import { z } from 'zod'
 import {
   jobTicketApiContract,
+  jobTicketResponseSchema,
   jobTicketDepartmentSchema,
   jobTicketAdvanceResponseSchema,
   jobTicketStartOrderResponseSchema,
@@ -23,6 +24,7 @@ import { JobTicketStartService } from './job-ticket-start.service.js'
 import { JobTicketDepartmentWorkService } from './job-ticket-department-work.service.js'
 import { parseOrThrow } from '../../shared/http/validate.js'
 import { jobTicketFieldMap } from './job-ticket.field-map.js'
+import { getCustomerLabelLookup } from '../../shared/customers/customer-label-lookup.js'
 
 export { jobTicketFieldMap } from './job-ticket.field-map.js'
 
@@ -31,11 +33,11 @@ type JobTicketDbRow = z.infer<typeof jobTicketsRowSchema>
 type JobTicketApiRow = ApiRowFromFieldMap<JobTicketDbRow, typeof jobTicketFieldMap>
 type JobTicketListQuery = z.infer<typeof jobTicketApiContract.query.list>
 type JobTicketUpdate = z.infer<typeof jobTicketApiContract.request.update>
-type JobTicketResponse = z.infer<typeof jobTicketApiContract.response.list>
+type JobTicketResponse = z.infer<typeof jobTicketResponseSchema>
 type JobTicketStartOrderResponse = z.infer<typeof jobTicketStartOrderResponseSchema>
 type JobTicketAdvanceResponse = z.infer<typeof jobTicketAdvanceResponseSchema>
 
-export const jobTicketService = new BaseCrudService<
+class JobTicketService extends BaseCrudService<
   JobTicketApiRow,
   JobTicketListQuery,
   never,
@@ -46,9 +48,18 @@ export const jobTicketService = new BaseCrudService<
   JobTicketResponse,
   JobTicketDbRow,
   typeof jobTicketFieldMap
->({
+> {
+  override async list(query: unknown) {
+    const result = await super.list(query)
+    if (result.items.length === 0) return { ...result, items: [] }
+    const labels = await getCustomerLabelLookup()
+    return { ...result, items: result.items.map(ticket => ({ ...ticket, ...labels(ticket.customerId) })) }
+  }
+}
+
+export const jobTicketService = new JobTicketService({
   repository: getJobTicketsRepository,
-  api: jobTicketApiContract,
+  api: { ...jobTicketApiContract, response: { ...jobTicketApiContract.response, list: jobTicketResponseSchema } },
   searchFields: ['id', 'orderId', 'laundryItemId', 'orderName'],
   fieldMap: jobTicketFieldMap,
   transformer: {

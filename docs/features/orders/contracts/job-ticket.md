@@ -25,7 +25,9 @@ The generic list query accepts `keyword`, `page`, `perPage`, `sortBy`, and `sort
 exact filters for `orderId`, `laundryItemId`, `department`, and `status`.
 `sortBy` accepts `createdAt`, `stepNo`, `dueDate`, or `completedAt`; `completedAt` maps to the physical `completed_at` column.
 
-The response exposes all physical columns in camelCase. `taskCode` is nullable: a ticket created
+Each list item exposes the physical columns in camelCase and includes nullable `customerName` and
+`customerIndex` display labels from the server's Customers lookup. Missing customer IDs and label
+lookup failures return null labels. `taskCode` is nullable: a ticket created
 before task codes existed and not yet backfilled returns `null`, and the API never derives a task from
 an old service code. Audit, scan, completion, evidence, and soft-delete fields are nullable strings.
 The response carries no task display name; clients show `taskCode` itself.
@@ -49,9 +51,9 @@ before task codes keep their id `XXX-<orderId>-<laundryItemId>`, which is never 
 
 ## `GET /api/job-tickets/department-work?department=X`
 
-Requires a valid JobTicket `department`. Unknown query keys are ignored. One GViz query reads that
-department's JobTickets rows with no pagination, limit, joins, or extra reads. The success envelope
-contains an array of the same camelCase ticket fields as the generic list.
+Requires a valid JobTicket `department`. Unknown query keys are ignored. One unpaginated GViz query
+reads that department's JobTickets rows. The success envelope contains the same list items as the
+generic list, with customer display labels supplied by the shared lookup.
 
 Without a date, an order qualifies when any live ticket in that department is Pending or In
 Progress, or was Completed on or after today in Bangkok. The response includes all live,

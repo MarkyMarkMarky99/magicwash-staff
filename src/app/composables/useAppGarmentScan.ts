@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
-import { getLaundryItem, type LaundryItemDto } from '@/data/laundry-items/laundry-item.service'
+import { getLaundryItem, type LaundryItemDetailDto } from '@/data/laundry-items/laundry-item.service'
 import { listLaundryItemPhotos } from '@/data/laundry-item-photos/laundry-item-photo.service'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
 import type { GarmentPrefetch } from '@/features/laundry-items/composables/useLaundryItemDetail'
@@ -16,7 +16,7 @@ export function useAppGarmentScan(signedIn: () => boolean) {
     const raw = route.query.scannedGarment
     return enabled.value && laundryTagIdSchema.safeParse(raw).success ? raw as string : null
   })
-  const scannedRow = ref<LaundryItemDto | null>(null)
+  const scannedRow = ref<LaundryItemDetailDto | null>(null)
   const initialGarment = computed(() => scannedRow.value?.id === tagId.value ? scannedRow.value : null)
   const scannedLoads = ref<GarmentPrefetch | null>(null)
   const initialLoads = computed(() => initialGarment.value ? scannedLoads.value : null)

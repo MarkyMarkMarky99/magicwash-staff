@@ -27,10 +27,18 @@ allowlist reader also uses authenticated Sheets API reads, limited to A:J. The r
 `Credentials` tab in the same workbook uses authenticated reads and RAW writes for its four
 columns `StaffId`, `KeyHash`, `IssuedAt`, and `IssuedBy`.
 
+The Staff allowlist in `server/shared/auth/staff-list.ts` and the customer label lookup in
+`server/shared/customers/customer-label-lookup.ts` each share concurrent reads and cache successful
+results for 60 seconds. Invalidation prevents an in-flight read from restoring either cache.
+The label lookup reads only `CustomerID`, `CustomerName`, and `CustomerIndex` in one unpaginated
+Customers query. Ticket lists and garment detail use it for display labels. Missing IDs yield null
+labels until the next refresh. A failed lookup logs the error and returns null labels for that
+read. The next request retries.
+
 Portal live projections use module-owned whole-sheet GViz readers with selected columns
 located by database contract key order. Only `server/modules/portal/` caches those reads:
 60 seconds per sheet after a successful read, sharing concurrent in-flight requests.
-Other modules continue reading live through their repositories. GViz suppresses minority
+Other repository reads run live unless a caller caches the result. GViz suppresses minority
 cell types in mixed columns; the portal source parity check reports these losses against
 an explicitly captured grid-reader baseline rather than recovering missing values.
 

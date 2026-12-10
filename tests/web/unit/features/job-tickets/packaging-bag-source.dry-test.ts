@@ -2,21 +2,18 @@ import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 import { loadPackagingOrder } from '@/features/job-tickets/packaging-bag-source'
 import { useJobTicketStore } from '@/data/job-tickets/job-ticket.store'
-import { useCustomerStore } from '@/data/customers/customer.store'
 import { confirmPackagingBags } from '@/data/packaging-bags/packaging-bag.service'
 import { invalidate, readCache, writeCache } from '@/shared/api/response-cache'
 import { generateShortId } from '@shared/utils/id'
 import { packagingBagConfirmRequestSchema } from '@contracts/packaging-bags/packaging-bag-api.schema'
 
 setActivePinia(createPinia())
-const customers = useCustomerStore()
-customers.customers = [{ customerId: 'customer-1', customerName: 'Real customer', customerIndex: '42' }] as typeof customers.customers
 const calls: URL[] = []
 const originalFetch = globalThis.fetch
 let failConfirm = false
 const photos: Record<string, string> = { 'tag-1': 'https://storage.example/one.jpg', 'tag-2': 'https://storage.example/two.jpg' }
 const job = (id: string, tag: string, department = 'Packaging', status = 'Pending', stepNo = 3) => ({
-  id, orderId: 'order-1', customerId: 'customer-1', laundryItemId: tag, scope: 'ITEM', department, status, stepNo, deletedAt: null,
+  id, orderId: 'order-1', customerId: 'customer-1', customerName: 'Real customer', customerIndex: '42', laundryItemId: tag, scope: 'ITEM', department, status, stepNo, deletedAt: null,
   photoEvidenceUrl: department === 'Packaging' ? photos[tag] ?? null : null,
 })
 globalThis.fetch = (async (input, init) => {
@@ -73,6 +70,12 @@ try {
   assert.equal(rebuildWithoutPhoto().confirmedBags[0]?.photoUrl, null)
   store.rows.set(bagTicket.id, bagTicket)
   assert.equal(rebuildWithoutPhoto().confirmedBags[0]?.photoUrl, 'https://storage.example/bag.jpg')
+  for (const row of store.rows.values()) {
+    row.customerName = null
+    row.customerIndex = null
+  }
+  assert.equal(rebuildWithoutPhoto().customerName, 'order-1')
+  assert.equal(rebuildWithoutPhoto().customerIndex, '—')
   const tagOrder = order.garments.map(row => row.tagId)
   const reverseRows = [...store.rows.values()].reverse()
   setActivePinia(createPinia())

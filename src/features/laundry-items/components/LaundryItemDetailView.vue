@@ -14,10 +14,10 @@ import { useLaundryItemDetail, type GarmentPrefetch } from '../composables/useLa
 import { useLaundryItemDetailOverlayRoute } from '../composables/useLaundryItemDetailOverlayRoute'
 import { useLaundryItemPhotoCapture } from '../composables/useLaundryItemPhotoCapture'
 import { garmentAlbum, garmentCurrentPlace, garmentDate, garmentInOrder, garmentLastSeen, garmentOrderRows, garmentPhotoPreview, garmentPhotoTypeOptions, garmentSharedHistory, garmentTimeline } from '../utils/laundry-item-detail'
-import type { LaundryItemDto } from '@/data/laundry-items/laundry-item.service'
+import type { LaundryItemDetailDto } from '@/data/laundry-items/laundry-item.service'
 import type { ItemDto } from '@/data/items/items.service'
 
-const props = withDefaults(defineProps<{ tagId: string, orderId?: string | null, readonly?: boolean, initialGarment?: LaundryItemDto | null, initialLoads?: GarmentPrefetch | null }>(), { orderId: null, readonly: false })
+const props = withDefaults(defineProps<{ tagId: string, orderId?: string | null, readonly?: boolean, initialGarment?: LaundryItemDetailDto | null, initialLoads?: GarmentPrefetch | null }>(), { orderId: null, readonly: false })
 const emit = defineEmits<{ typeChanged: [itemId: string] }>()
 const detail = useLaundryItemDetail(() => props.tagId, itemId => emit('typeChanged', itemId), () => props.initialGarment, () => props.initialLoads)
 const { garment, loading, error, saving, saveError, item, customerName, programName } = detail

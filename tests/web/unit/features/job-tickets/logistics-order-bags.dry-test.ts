@@ -17,7 +17,9 @@ const { filterTickets } = await import('@/features/job-tickets/department-work')
 async function harness(options: { cached?: boolean; wait?: Promise<void> } = {}) {
   const scope = effectScope()
   const route = reactive({ name: 'logistics-order-bags', params: { orderId: 'order-1' }, query: { scan: '1', keep: 'yes' } as Record<string, string> })
-  const job = (id: string, status = 'Pending') => ({ id: `LOG-order-1-${id}-LOG-BAG`, orderId: 'order-1', scope: 'ORDER', department: 'Logistics', taskCode: 'LOG-BAG', deletedAt: null, status, photoEvidenceUrl: `https://tickets/${id}`, startedAt: null })
+  const job = (id: string, status = 'Pending') => ({
+    customerId: 'customer-1', customerName: options.cached ? 'Ticket customer' : null,
+    customerIndex: options.cached ? '42' : null, id: `LOG-order-1-${id}-LOG-BAG`, orderId: 'order-1', scope: 'ORDER', department: 'Logistics', taskCode: 'LOG-BAG', deletedAt: null, status, photoEvidenceUrl: `https://tickets/${id}`, startedAt: null })
   let serverTickets = [job('bag-a'), job('bag-b'), job('bag-done', 'In Progress'),
     { ...job('deleted'), deletedAt: '2026-10-08' }, { ...job('wrong-task'), taskCode: 'OTHER' },
     { ...job('wrong-scope'), scope: 'ITEM' }, { ...job('wrong-order'), orderId: 'order-2' }]
@@ -56,10 +58,9 @@ async function harness(options: { cached?: boolean; wait?: Promise<void> } = {})
       replace: async ({ query }: any) => { replacements += 1; route.query = query ?? {} },
       back: () => { backs += 1; route.query = { keep: 'yes' } },
     }),
-    useCustomerStore: () => ({ customers: [] }), currentActor: () => 'staff-1',
+    currentActor: () => 'staff-1',
     feedback: () => {}, primeFeedbackAudio: () => {}, filterTickets, normalizeSheetTimestamp, readScanCode,
     invalidate: (path: string) => { invalidations.push(path) },
-    getWorkOrder: async () => ({ orderId: 'order-1', customerId: 'customer-1' }),
     listOrderImages: async () => ({ items: [
       { orderImageId: 'bag-a', imageType: 'BELONGING', quantity: 2.5, imagePath: 'https://images/not-evidence' },
       { orderImageId: 'orphan', imageType: 'WEIGHT', quantity: 99 },
@@ -81,6 +82,8 @@ async function harness(options: { cached?: boolean; wait?: Promise<void> } = {})
 let finishCachedLoad!: () => void
 const cached = await harness({ cached: true, wait: new Promise<void>(resolve => { finishCachedLoad = resolve }) })
 assert.equal(cached.page.loading.value, true)
+assert.equal(cached.page.customerName.value, 'Ticket customer')
+assert.equal(cached.page.customerIndex.value, '42')
 assert.deepEqual(cached.page.bags.value.map((bag: any) => bag.orderImageId), ['bag-a'])
 cached.page.handleScan('bag-a')
 assert.equal(cached.page.scannedTicketIds.value.size, 0)
@@ -100,6 +103,8 @@ for (const code of ['bag-a', 'MWB-bag-a', 'mwb-bag-a', 'https://host/b/bag-a']) 
 }
 
 const local = await harness()
+assert.equal(local.page.customerName.value, 'order-1')
+assert.equal(local.page.customerIndex.value, '—')
 assert.deepEqual(local.page.bags.value.map((bag: any) => bag.orderImageId), ['bag-a', 'bag-b', 'bag-done'])
 assert.equal(local.page.bags.value[0].weight, 2.5)
 assert.equal(local.page.bags.value[1].weight, null)
