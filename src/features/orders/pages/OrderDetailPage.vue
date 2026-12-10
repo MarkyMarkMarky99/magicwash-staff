@@ -433,11 +433,13 @@ function saveRegistration(): void {
         void refreshLaundryPhotos(targetOrderId)
       }
     })
-    .catch(() => {
+    .catch((reason: unknown) => {
       if (orderId.value === targetOrderId) {
         pendingRegistrationTags.value.delete(tag)
         sessionRegistrationTags.value.delete(tag)
-        registrationErrors.value.push(`Could not upload tag ${tag}. Try again`)
+        registrationErrors.value.push(reason instanceof ApiError && reason.status === 403
+          ? `Could not save tag ${tag}: ${reason.message}`
+          : `Could not upload tag ${tag}. Try again`)
       }
     })
 }

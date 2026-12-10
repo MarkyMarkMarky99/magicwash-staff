@@ -403,9 +403,11 @@ function handleCameraClose() {
             >
               <div
                 v-if="img.status === 'error'"
-                class="w-full h-full bg-surface-variant flex items-center justify-center"
+                class="w-full h-full bg-surface-variant flex flex-col items-center justify-center gap-1 px-1.5 text-center"
+                role="alert"
               >
                 <span class="material-symbols-outlined text-on-surface-variant text-[22px]">close</span>
+                <span v-if="img.errorMsg" class="line-clamp-3 font-body text-[11px] leading-tight text-on-surface-variant">{{ img.errorMsg }}</span>
               </div>
 
               <template v-else>

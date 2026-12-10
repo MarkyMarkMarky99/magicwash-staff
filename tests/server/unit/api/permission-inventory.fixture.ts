@@ -81,7 +81,7 @@ PATCH /payments/:id -
 PATCH /price-list/:id -
 PATCH /staff/:id -
 PATCH /wash-queue/:id -
-PATCH /work-orders/:id customer_service
+PATCH /work-orders/:id intake,customer_service
 POST /after-photos intake
 POST /after-photos/reassign intake
 POST /appointments customer_service,delivery
@@ -115,7 +115,7 @@ POST /order-intakes/:id/cancel intake
 POST /order-intakes/:id/garments intake
 POST /order-items intake
 POST /order-items/reassign-quantities intake
-POST /package-transactions -
+POST /package-transactions customer_service
 POST /packages -
 POST /packaging-bags/confirm staff,intake,customer_service,delivery
 POST /payments -

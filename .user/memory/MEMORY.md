@@ -6,7 +6,7 @@
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
 - **`feat/staff-task-page`** — Tasks page commit in worktree `C:\MagicwashGemini\webapp-vue-tasks`, another session; no branch-memory file yet.
-- **`fix/staff-display-labels`** — group A permission gaps (points 1–4) committed, not deployed or staff-tested; see `.user/memory/fix-staff-display-labels.md`.
+- **`fix/staff-display-labels`** — permission gaps: group A points 1–4, role table v13 and 403 messages committed, not deployed or staff-tested; see `.user/memory/fix-staff-display-labels.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.

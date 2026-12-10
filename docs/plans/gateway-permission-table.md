@@ -14,7 +14,7 @@ Status: step 3 parts A+B implemented on feat/permission-enforcement; not deploye
   (service account). Who holds the key — a person's script or an AI — is not the webapp's concern.
 - The backend has no "human approved this" check; the table is the control.
 - Enforce immediately on release (no log-only period).
-- Table source: artifact "Magicwash permissions by role", db doc `permissions/v4` version 11 (2026-12-08: owner opened `GET /staff` and `GET /staff/:id` to every role; stock-take stays admin-only)
+- Table source: artifact "Magicwash permissions by role", db doc `permissions/v4` version 13 (2026-12-08: owner opened `GET /staff` and `GET /staff/:id` to every role; stock-take stays admin-only; 2026-12-11: owner granted `POST /package-transactions` to Customer Service and `PATCH /work-orders/:id` to Intake)
   (slug b7242a99-9f17-4cf6-975e-632e007f14df). The implementation commits the exact export of that
   version plus a small mapping from its labels (e.g. `POST /stock-takes/:id (preview/finish/...)`,
   intake paths) to the concrete handler paths and role values; the artifact is never read at runtime.
