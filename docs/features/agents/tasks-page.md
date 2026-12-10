@@ -5,15 +5,14 @@
 ## Data
 
 - All reads and writes go through the AI gateway (`@shared/ai-gateway/tasks/team-agent`, `src/data/team-agent/team-agent.service.ts`) and `usePersonalAssignmentsStore`. Statuses are `open`, `done` and `cancelled`. Response fields are parsed leniently.
-- The list loads `status=all` once and the tabs filter in memory, so their counts stay correct. `GET /agents/personal/assignments` also takes `staffId` (admins may pass any id; a staff caller gets only their own and the page never sends one for staff). The staff profile reads `status=open&staffId=<id>` through `useStaffOpenAssignmentsStore` (see [Staff profile](../staff/profile.md)).
+- The list loads `status=all` once and splits it into sections in memory. `GET /agents/personal/assignments` also takes `staffId` (admins may pass any id; a staff caller gets only their own and the page never sends one for staff). The staff profile reads `status=open&staffId=<id>` through `useStaffOpenAssignmentsStore` (see [Staff profile](../staff/profile.md)).
 - The store loads with the staff filter (`load('all', staffId)`), creates (`create`), completes (`complete`) and cancels (`cancel`); a returned row replaces or inserts by id when it matches the active filter and keeps the previous failed-delivery count. Changing filters clears the rows before loading. A failed refresh for a loaded filter keeps the list and shows a notice. Older list responses are ignored after a newer load or a successful write.
 - Each task carries `photos: [{ id, stage: 'brief' | 'proof', caption }]` and `log: [{ at, by, change }]`. Signed photo URLs come from `POST /agents/personal/assignments/photo-urls` through `resolveAssignmentPhotoUrls` (`src/data/team-agent/assignment-photo-urls.ts`): ids requested in the same tick share one call and a cached URL is reused until 30 s before it expires.
 - Draft photos are prepared in the browser by `prepareAssignmentPhoto` (`src/utils/prepare-assignment-photo.ts`) and sent as padded base64 JPEG without a data URL prefix, up to 3 per request. The browser applies image orientation and re-encodes at a maximum of 1600 pixels per side, starting at JPEG quality 0.8 and stepping down to 0.5 to fit within 1 MiB per image.
 
 ## Layout
 
-- `GenericTabs`: Open (default, no query key), Done and All, each with a count; the tab lives in `?tab=` (`done` or `all`) and changes with `router.replace`, keeping other query keys.
-- Sections use `TaskSection`, a copy of the WashQueue section header (lime left bar, title, small uppercase subtitle, the action sticker beside the title block rather than centred on it). Open (soonest due first, no due last) is shown on Open and All; Done on Done and, when not empty, on All; Cancelled only on All when not empty. Done and Cancelled sort by their last log time, newest first. In All, Done and Cancelled are collapsible. An empty Open or Done section keeps its header and a one-line empty message.
+- Sections use `TaskSection`, a copy of the WashQueue section header (lime left bar, title, small uppercase subtitle, the action sticker beside the title block rather than centred on it). There are no tabs: one list shows Open (soonest due first, so overdue tasks lead and no due comes last), then Done and Cancelled when not empty. Done and Cancelled sort by their last log time, newest first, and are collapsible. An empty Open section keeps its header and a one-line empty message.
 - The admin "New" `StickerFab` sits in the header of the topmost section.
 - Admins see a floating pill at the bottom (`TaskStaffFilter`, same position and safe-area inset as the WashQueue mode switch) showing "Everyone" or a staff name. It opens a dropdown (`BaseDropdown`) of active staff from the staff directory. The choice lives in `?staff=<StaffId>` and is passed to the list call. Employees see no pill and the page ignores `?staff` for them.
 - The page notice shows a failed refresh for an already loaded list. An initial or changed-filter load that is pending or fails shows the `ListContainer` placeholder titled "Tasks" with "Try again". Pull-to-refresh reloads the list.
@@ -49,7 +48,7 @@ Both sheets use `useTaskSubmit`. The `requestId` is a `crypto.randomUUID()` made
 - Success: the store applies the returned row, the sheet closes and the draft is gone.
 - Definite rejection (a 4xx except 408 and 409, for example `INVALID_INPUT`, `FORBIDDEN`, 413): a tinted notice in the sheet, the draft stays editable and the next submit uses a new `requestId`.
 - Ambiguous failure (network error, timeout, 408, 5xx or `INVALID_RESPONSE`): the draft locks read-only and the warning notice offers Retry (the identical payload and `requestId`) or Discard; the payload is never edited and resent under the same key. The list also reloads in the background.
-- 409 on Done (closed elsewhere, or the same key with a different payload): the sheet closes, the list reloads, and the message shows on the row, or at the top of the list when the row left the current tab. If a background reload shows the task done while the Done sheet is locked, that counts as success.
+- 409 on Done (closed elsewhere, or the same key with a different payload): the sheet closes, the list reloads, and the message shows on the row, or at the top of the list when the row is no longer listed. If a background reload shows the task done while the Done sheet is locked, that counts as success.
 - 409 on New (the same key with a different payload, only possible through a bug): the notice shows in the sheet, the draft unlocks, the next submit uses a new `requestId` and the list reloads.
 
 ## Refresh
@@ -58,7 +57,7 @@ The list reloads every 30 s while the page is mounted (skipped while a write is 
 
 ## Files
 
-- `src/features/agents/pages/PersonalAssignmentsPage.vue` owns loading, tabs, the staff filter, row actions and the overlays.
+- `src/features/agents/pages/PersonalAssignmentsPage.vue` owns loading, the sections, the staff filter, row actions and the overlays.
 - `src/features/agents/components/`: `TaskRow`, `TaskSection`, `TaskStaffFilter`, `TaskSheet`, `TaskTabField`, `TaskPhotoField`, `TaskNewSheet`, `TaskDoneSheet`, `TaskDetailSheet`.
 - `src/features/agents/composables/`: `useTaskOverlay`, `useTaskSubmit`, `useTaskDraftPhotos`, `useTaskPhotos`.
 - `src/features/agents/utils/`: `task-display.ts`, `task-due.ts`, `task-submit.ts`.

@@ -7,7 +7,6 @@ import { isEmployeeRole } from '@contracts/staff/staff-api.schema'
 import ListPageLayout from '@/shared/layouts/ListPageLayout.vue'
 import ConfirmOverlay from '@/shared/layouts/ConfirmOverlay.vue'
 import ListContainer from '@/shared/components/ListContainer.vue'
-import GenericTabs from '@/shared/components/GenericTabs.vue'
 import PullToRefresh from '@/shared/components/PullToRefresh.vue'
 import InlineNotice from '@/shared/components/InlineNotice.vue'
 import PhotoViewer from '@/shared/components/PhotoViewer.vue'
@@ -26,8 +25,6 @@ import TaskRow from '../components/TaskRow.vue'
 import TaskSection from '../components/TaskSection.vue'
 import TaskStaffFilter from '../components/TaskStaffFilter.vue'
 
-type TabKey = 'open' | 'done' | 'all'
-
 interface SectionView {
   key: 'open' | 'done' | 'cancelled'
   title: string
@@ -37,7 +34,6 @@ interface SectionView {
   tasks: TeamAgentAssignment[]
 }
 
-const TAB_KEYS: readonly TabKey[] = ['open', 'done', 'all']
 const REFRESH_MS = 30_000
 const ROW_ERROR_MS = 6_000
 
@@ -66,11 +62,6 @@ let timer: ReturnType<typeof setInterval> | undefined
 
 const canView = computed(() => isAdmin.value || isEmployeeRole(role.value))
 const viewerId = computed(() => auth.staff?.staffId ?? null)
-const activeTab = computed<TabKey>(() => {
-  const raw = route.query.tab
-  const first = Array.isArray(raw) ? raw[0] : raw
-  return TAB_KEYS.find(key => key === first) ?? 'open'
-})
 const staffFilter = computed<string | null>(() => {
   if (!isAdmin.value) return null
   const raw = route.query.staff
@@ -86,21 +77,14 @@ const filterLabel = computed(() => staffFilter.value ? staff.nameOf(staffFilter.
 const openTasks = computed(() => items.value.filter(task => task.status === 'open').sort(compareOpenTasks))
 const doneTasks = computed(() => items.value.filter(task => task.status === 'done').sort(compareClosedTasks))
 const cancelledTasks = computed(() => items.value.filter(task => task.status === 'cancelled').sort(compareClosedTasks))
-const tabs = computed(() => [
-  { key: 'open', label: 'Open', count: openTasks.value.length },
-  { key: 'done', label: 'Done', count: doneTasks.value.length },
-  { key: 'all', label: 'All', count: items.value.length },
-])
 const sections = computed<SectionView[]>(() => {
-  const tab = activeTab.value
-  const list: SectionView[] = []
-  if (tab !== 'done') {
-    list.push({ key: 'open', title: 'Open', subtitle: 'Soonest due first', empty: 'No open tasks.', collapsible: false, tasks: openTasks.value })
+  const list: SectionView[] = [
+    { key: 'open', title: 'Open', subtitle: 'Soonest due first', empty: 'No open tasks.', collapsible: false, tasks: openTasks.value },
+  ]
+  if (doneTasks.value.length) {
+    list.push({ key: 'done', title: 'Done', subtitle: 'Newest first', empty: '', collapsible: true, tasks: doneTasks.value })
   }
-  if (tab === 'done' || (tab === 'all' && doneTasks.value.length)) {
-    list.push({ key: 'done', title: 'Done', subtitle: 'Newest first', empty: 'No finished tasks.', collapsible: tab === 'all', tasks: doneTasks.value })
-  }
-  if (tab === 'all' && cancelledTasks.value.length) {
+  if (cancelledTasks.value.length) {
     list.push({ key: 'cancelled', title: 'Cancelled', subtitle: 'Cancelled by an admin', empty: '', collapsible: true, tasks: cancelledTasks.value })
   }
   return list
@@ -114,14 +98,6 @@ const viewerOpen = computed(() => photos.activePhoto.value !== null && detail.id
 
 function isMine(task: TeamAgentAssignment): boolean {
   return viewerId.value !== null && task.assigneeStaffId === viewerId.value
-}
-
-function changeTab(key: string): void {
-  if (!TAB_KEYS.includes(key as TabKey)) return
-  const query: LocationQueryRaw = { ...route.query }
-  if (key === 'open') delete query.tab
-  else query.tab = key
-  void router.replace({ query })
 }
 
 function changeStaff(staffId: string | null): void {
@@ -251,10 +227,6 @@ onUnmounted(() => {
 
 <template>
   <ListPageLayout v-if="canView">
-    <template #filters>
-      <GenericTabs :tabs="tabs" :active-key="activeTab" @select="changeTab" />
-    </template>
-
     <div v-if="notice || (isAdmin && staff.directoryError)" class="space-y-2 px-4 pt-3">
       <InlineNotice v-if="notice" tone="error" size="sm" :dismissible="Boolean(errorMessage)" @dismiss="errorMessage = null">{{ notice }}</InlineNotice>
       <InlineNotice v-if="isAdmin && staff.directoryError" tone="warning" size="sm">Could not load staff names.</InlineNotice>
