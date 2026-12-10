@@ -88,7 +88,7 @@ watch(() => props.task.status, (status) => {
       <TaskPhotoField
         label="Proof photos" :photos="draftPhotos.photos.value" :preparing="draftPhotos.preparing.value" :full="draftPhotos.full.value"
         :error="draftPhotos.error.value" :max="MAX_TASK_PHOTOS"
-        @camera="shoot.open('proof')" @files="draftPhotos.add($event)" @remove="draftPhotos.remove($event)"
+        @camera="shoot.open('proof')" @remove="draftPhotos.remove($event)"
       />
       <div>
         <p class="font-label text-xs font-bold text-on-surface">Task</p>

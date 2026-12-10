@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import PhotoCapturePanel from '@/shared/components/PhotoCapturePanel.vue'
-import StickerFab from '@/shared/components/StickerFab.vue'
 import type { TaskDraftPhoto } from '../composables/useTaskDraftPhotos'
 
 defineProps<{
@@ -12,16 +10,7 @@ defineProps<{
   error: string | null
   max: number
 }>()
-const emit = defineEmits<{ camera: []; files: [files: File[]]; remove: [id: string] }>()
-
-const gallery = ref<HTMLInputElement | null>(null)
-
-function chosen(event: Event): void {
-  const input = event.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  input.value = ''
-  if (files.length) emit('files', files)
-}
+const emit = defineEmits<{ camera: []; remove: [id: string] }>()
 </script>
 
 <template>
@@ -43,14 +32,6 @@ function chosen(event: Event): void {
       </li>
     </ul>
     <PhotoCapturePanel v-else photo-url="" :uploading="false" title="No photo yet" hint="Optional. Tap to take one." alt="" tappable @capture="emit('camera')" />
-    <div class="flex items-center justify-end gap-3 pr-1">
-      <p class="mr-auto font-label text-[11px] tabular-nums text-on-surface-variant">{{ photos.length }} / {{ max }}</p>
-      <button type="button" class="font-label text-xs font-bold text-primary underline focus-visible:outline-2 focus-visible:outline-lime disabled:opacity-35" :disabled="full || preparing" @click="gallery?.click()">From gallery</button>
-      <StickerFab size="field" label="Photo" aria-label="Take photo" :disabled="full || preparing" @click="emit('camera')">
-        <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">photo_camera</span>
-      </StickerFab>
-      <input ref="gallery" type="file" accept="image/*" multiple class="hidden" tabindex="-1" aria-hidden="true" @change="chosen">
-    </div>
     <p v-if="error" class="font-body text-xs font-semibold text-error" role="alert">{{ error }}</p>
   </div>
 </template>

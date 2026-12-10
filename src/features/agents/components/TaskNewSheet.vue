@@ -108,7 +108,7 @@ watch(saving, value => emit('saving', value), { immediate: true })
       <TaskPhotoField
         label="Brief photos" :photos="draftPhotos.photos.value" :preparing="draftPhotos.preparing.value" :full="draftPhotos.full.value"
         :error="draftPhotos.error.value" :max="MAX_TASK_PHOTOS"
-        @camera="shoot.open('brief')" @files="draftPhotos.add($event)" @remove="draftPhotos.remove($event)"
+        @camera="shoot.open('brief')" @remove="draftPhotos.remove($event)"
       />
       <TaskTabField label="Assignee">
         <FormPicker id="task-new-assignee" label="Assignee" :model-value="assignee" :options="options" placeholder="Choose staff" search-placeholder="Search staff" empty-text="No active staff." @update:model-value="assignee = $event" />
