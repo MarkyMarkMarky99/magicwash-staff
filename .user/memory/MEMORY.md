@@ -18,7 +18,7 @@
 - **Agent chat (`/agents`)** — pending items in `.user/memory/agent-chat.md`; prod chats need MagicwashAI running on this PC.
   - Secretary (plan `docs/plans/personal-secretary.md`): batch `close-orders` untested on real tickets; every staff member has one (personal retired 2026-12-06); assign, via-secretary DM and notice push not yet tried in real chats; all share one Codex login.
   - Secretary generic API (plan `docs/plans/ai-api-contracts.md`): shipped 2026-12-09; retire the fixed webapp ops once proven in chat.
-  - Assignments in Supabase with photos (plan `docs/plans/assignments-supabase.md`): live 2026-12-10; assign and done with photos passed a real chat test (owner self-assignment).
+  - Staff task page (plan `docs/plans/staff-task-page.md`, advisor PASS 2026-12-10): not started; MagicwashAI web create/done first, then the webapp page.
   - Chats DMs (plan `docs/plans/direct-chat.md`): translation is now on demand (Translate button, one Sol batch), not yet tried by staff on a phone; DM push live (sender name), not checked on a phone; empty divider under Secretary switch when off.
   - Billing assistant น้องออกบิล (plan `docs/plans/billing-assistant.md`): live, AI composes lines freely; card photo thumbnails not yet checked with real photos on a phone; MagicwashAI commits unpushed (live in local Docker).
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
