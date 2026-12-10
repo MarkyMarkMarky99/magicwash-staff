@@ -179,8 +179,8 @@ function refresh(): Promise<void> {
   return Promise.all([load(), loadAssignments()]).then(() => undefined)
 }
 
-function openAssignmentsPage(): void {
-  void router.push({ name: 'personal-assignments' })
+function openTasksPage(): void {
+  void router.push({ name: 'personal-assignments', query: { staff: props.staffId } })
 }
 
 // The page stays cached; re-read on every visit so new scores and a new Bangkok day show up.
@@ -314,26 +314,35 @@ watch([assignmentTarget, () => props.staffId], () => {
         </ReportCard>
       </template>
 
-      <ReportCard v-if="openAssignments.length" title="Open assignments" :hint="`${openAssignments.length} open`" heading-id="profile-open-assignments">
-        <ul class="grid gap-2.5">
+      <section v-if="access.visible" class="mx-4 mt-3 flex flex-col gap-2.5 rounded-[20px] border border-on-primary/10 bg-on-primary/5 p-4" aria-labelledby="profile-open-assignments">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex min-w-0 items-baseline gap-2">
+            <h3 id="profile-open-assignments" class="text-[15px] font-bold">Open assignments</h3>
+            <span v-if="openAssignments.length" class="text-[12px] text-on-primary/60">{{ openAssignments.length }} open</span>
+          </div>
+          <button type="button" class="relative flex h-8 flex-none items-center gap-1 rounded-full bg-lime px-3 text-[12px] font-bold text-primary after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime" aria-label="Open tasks" @click="openTasksPage">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">task_alt</span>Tasks
+          </button>
+        </div>
+        <ul v-if="openAssignments.length" class="grid gap-2.5">
           <AssignmentCard
             v-for="assignment in openAssignments"
             :key="assignment.id"
             :assignment="assignment"
             :show-assignee="false"
             :tappable="isAdmin"
-            @select="openAssignmentsPage"
+            @select="openTasksPage"
           >
             <template v-if="assignment.photos.length" #photos>
               <AssignmentPhotos :photos="assignment.photos" :resolve-urls="resolveAssignmentPhotoUrls" />
             </template>
           </AssignmentCard>
         </ul>
-      </ReportCard>
-      <p v-else-if="assignmentsError" class="mx-4 mt-3 text-[13px] text-on-primary/60" role="status">
-        {{ assignmentsError }}
-        <button type="button" class="ml-1 min-h-11 font-bold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime" @click="loadAssignments()">Retry</button>
-      </p>
+        <p v-else-if="assignmentsError" class="text-[13px] text-on-primary/60" role="status">
+          {{ assignmentsError }}
+          <button type="button" class="ml-1 min-h-11 font-bold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime" @click="loadAssignments()">Retry</button>
+        </p>
+      </section>
 
       <StaffPreferredLanguageSection v-if="showAdminSettings" :staff-id="staffId" />
     </PullToRefresh>

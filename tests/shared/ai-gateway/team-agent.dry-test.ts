@@ -4,6 +4,8 @@ import { billingDraftSchema } from '../../../contracts/ai-gateway/billing-draft.
 import {
   cancelPersonalAssignment,
   cancelTeamAgentReminder,
+  completePersonalAssignment,
+  createPersonalAssignment,
   fetchAssignmentPhotoUrls,
   getTeamAgentImage,
   getTeamAgentNotes,
@@ -334,6 +336,89 @@ test('assignments list and cancel use the personal admin endpoints', async () =>
     (error: unknown) => error instanceof AiGatewayError && error.code === 'INVALID_RESPONSE')
   await assert.rejects(listPersonalAssignments({ baseUrl: access.baseUrl, getToken: access.getToken, status: 'all', fetchImpl: async () => Response.json({ ok: false, requestId: null, task: null, error: { code: 'FORBIDDEN', message: 'Admins only' } }, { status: 403 }) }),
     (error: unknown) => error instanceof AiGatewayError && error.code === 'FORBIDDEN')
+})
+
+const createdLogEntry = { ...assignment.log[0]!, by: { kind: 'admin', staffId: 'S1', name: 'Boss' } }
+
+test('create posts the assignment input and reads the enveloped row with brief photos and log', async () => {
+  const input = {
+    requestId: '507f6e32-ffff-4faa-8aaa-000000000001',
+    assigneeStaffId: 'S2',
+    detail: assignment.detail,
+    dueAt: null,
+    photos: [{ data: 'YWJj' }],
+  }
+  const photos = [{ id: 'p1', stage: 'brief', caption: null }]
+  const created = await createPersonalAssignment({ ...access, fetchImpl: async (url, init) => {
+    assert.equal(url, 'http://stub.invalid/agents/personal/assignments')
+    assert.equal(init?.method, 'POST')
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer token-1')
+    assert.equal(new Headers(init?.headers).get('Content-Type'), 'application/json')
+    assert.deepEqual(JSON.parse(String(init?.body)), input)
+    return Response.json({
+      ok: true, requestId: 'r', task: 'chat', taskVersion: 1, ms: 0,
+      result: { assignment: { ...assignment, dueAt: null, failedDeliveries: undefined, photos, log: [{ ...createdLogEntry, digest: 'digest' }] } },
+    })
+  } }, input)
+  assert.equal(created.id, assignment.id)
+  assert.equal(created.status, 'open')
+  assert.equal(created.dueAt, null)
+  assert.equal(created.failedDeliveries, undefined)
+  assert.deepEqual(created.photos, photos)
+  assert.deepEqual(created.log, [createdLogEntry])
+})
+
+test('complete posts to the encoded done path and reads the enveloped row with all photos and log', async () => {
+  const input = { requestId: '507f6e32-ffff-4faa-8aaa-000000000002', note: 'Coats finished', photos: [{ data: 'ZGVm' }] }
+  const doneEntry = { at: '2026-11-19T09:30:00+07:00', by: { staffId: 'S2', name: 'Mali' }, change: 'done: Coats finished' }
+  const photos = [{ id: 'p1', stage: 'brief', caption: null }, { id: 'p2', stage: 'proof', caption: null }]
+  const done = await completePersonalAssignment({ ...access, fetchImpl: async (url, init) => {
+    assert.equal(url, 'http://stub.invalid/agents/personal/assignments/as%2F1/done')
+    assert.equal(init?.method, 'POST')
+    assert.deepEqual(JSON.parse(String(init?.body)), input)
+    return Response.json({
+      ok: true, requestId: 'r', task: 'chat', taskVersion: 1, ms: 0,
+      result: { assignment: { ...assignment, id: 'as/1', status: 'done', failedDeliveries: undefined, photos, log: [createdLogEntry, doneEntry] } },
+    })
+  } }, 'as/1', input)
+  assert.equal(done.id, 'as/1')
+  assert.equal(done.status, 'done')
+  assert.deepEqual(done.photos, photos)
+  assert.deepEqual(done.log, [createdLogEntry, doneEntry])
+})
+
+test('create and complete give the gateway 45 seconds', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const requestId = '507f6e32-ffff-4faa-8aaa-000000000003'
+  for (const write of [
+    (gateway: typeof access) => createPersonalAssignment(gateway, { requestId, assigneeStaffId: 'S2', detail: assignment.detail, dueAt: null }),
+    (gateway: typeof access) => completePersonalAssignment(gateway, 'as1', { requestId }),
+  ]) {
+    let signal: AbortSignal | null | undefined
+    const gateway = { ...access, fetchImpl: async (_url: unknown, init?: RequestInit) => {
+      signal = init?.signal
+      return new Promise<Response>(() => {})
+    } }
+    const rejected = assert.rejects(write(gateway), { name: 'AiGatewayError', code: 'CLIENT_TIMEOUT' })
+    await Promise.resolve()
+    assert.ok(signal)
+    t.mock.timers.tick(44_999)
+    assert.equal(signal.aborted, false)
+    t.mock.timers.tick(1)
+    assert.equal(signal.aborted, true)
+    await rejected
+  }
+})
+
+test('assignment logs tolerate missing data, malformed logs and legacy entries', async () => {
+  const rows = await listPersonalAssignments({ ...access, status: 'all', fetchImpl: async () => Response.json({
+    assignments: [
+      { ...assignment, log: undefined },
+      { ...assignment, log: null },
+      { ...assignment, log: [createdLogEntry, null, ...assignment.log] },
+    ],
+  }) })
+  assert.deepEqual(rows.map(row => row.log), [[], [], [createdLogEntry]])
 })
 
 test('assignments carry photos, defaulting to none for older responses', async () => {

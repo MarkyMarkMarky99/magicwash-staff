@@ -5,7 +5,7 @@ The side menu entry "Chats" (route `/agents`) opens the Chats page: AI helpers s
 ## Screens and routes
 
 - `/agents` (`agent-list`, page title "Chats") lists the available agents and direct conversations.
-  Appointments, Washing, Ironing and Secretary are available to all Staff roles. Billing is available to admins. The Assignments entry
+  Appointments, Washing, Ironing and Secretary are available to all Staff roles. Billing is available to admins. The Tasks entry
   shows for admins and employees. Catalog entries with role lists use those lists for both discovery and route access.
 - `/agents/:agentId` (`agent-chat`, `meta.parent = agent-list`): a full page with its own top bar (back, avatar, name, role, "End"). Back returns to the list through `useGoBack`. An unknown `agentId` replaces the route with the list. The page is excluded from `KeepAlive`; the history lives in the store, not the component.
 - UI text is English; only staff messages, agent replies, agent names, greetings and suggestion chips stay in Thai. The not-saved notice shows once per device (localStorage `agent-chat-notice-seen`) and hides itself after 6 seconds. The thinking bubble reads "Thinking… (may take up to a few min)". The composer textarea hides its scrollbar.
@@ -94,16 +94,11 @@ store. Target requests include the target `staffId`. Read positions use
 local to the viewer and target pair. Changing the signed-in identity resets the store's chat state.
 Background polling and badges use only the viewer's own Secretary.
 
-### Assignments page
+### Tasks page
 
-The shared gateway accepts assignment records with an optional, nullable string `orderId`.
-For department-agent assignments, `createdBy` can carry `kind: 'agent'`, an `agentId`,
-and the initiating admin's `staffId` when present. Department-agent closures use the
-`assignment-closed` history action (icon `task_alt`) and a `done` assignment status.
+`/agents/personal-assignments` is the Tasks page, where admins create tasks and staff mark their own done. See [Tasks page](tasks-page.md).
 
-`/agents/personal-assignments` (`personal-assignments`, admin or employee; redirected to `/agents` for anyone else) lists work admins assigned through assistants. An employee sees only their own assignments, in every status (the gateway scopes the list; the page never passes a `staffId` for staff), and has no Cancel button; cancelling is admin-only. The list calls `GET /agents/personal/assignments?status=open|all` through `usePersonalAssignmentsStore`; the filter lives in the route query (`?status=all`, absent means Open). Each card shows the assignee, a status badge (Open, Done, Cancelled), an Overdue badge for an open assignment past `dueAt`, a failed-deliveries badge when `failedDeliveries > 0`, the detail, the due time (Bangkok display, prefixed with `Order <orderId>` when the assignment has an order) and who created it (for `createdBy.kind === 'agent'` the agent's catalog name, e.g. น้องซักผ้า, instead of an admin name). The card is the shared `AssignmentCard`. `GET /agents/personal/assignments` also takes `staffId` (admins may pass any id; a staff caller must omit it and gets only their own); the staff profile uses `status=open&staffId=<id>` for its Open assignments section (see `docs/features/staff/profile.md`) through `useStaffOpenAssignmentsStore`, and `listPersonalAssignments` / `fetchPersonalAssignments` take an optional `staffId`. Open cards have a Cancel button; it opens a confirm overlay, then `POST /agents/personal/assignments/:id/cancel` replaces the row with the returned assignment. The list supports pull-to-refresh. Response fields are parsed leniently (optional fields are nullish).
-
-Each assignment carries `photos: [{ id, stage: 'brief' | 'proof', caption }]` (default `[]`, also on the cancel result). Cards with photos show them through `AssignmentPhotos` in the card's `photos` slot, grouped Brief and Proof. Signed URLs come from `POST /agents/personal/assignments/photo-urls { photoIds }` (max 20, valid 10 minutes) through `resolveAssignmentPhotoUrls` (`src/data/team-agent/assignment-photo-urls.ts`): ids requested in the same tick share one call, and a cached URL is reused until 30 s before `expiresAt`. A tap renews an expired URL before opening the shared `PhotoViewer`, and a thumbnail that fails to load renews the URLs once per 5 s. The open photo is route-owned as `?assignmentPhoto=<photoId>` (`useQueryPhotoRoute`). A `system` chat event may carry `assignmentPhotos: [{ assignmentId, photoId, stage }]`; `TeamAgentEventList` shows them as the same thumbnails under the system line (an invalid list is dropped).
+A `system` chat event may carry `assignmentPhotos: [{ assignmentId, photoId, stage }]`; `TeamAgentEventList` shows them as thumbnails under the system line through `AssignmentPhotos` (an invalid list is dropped).
 
 ## Push notifications
 

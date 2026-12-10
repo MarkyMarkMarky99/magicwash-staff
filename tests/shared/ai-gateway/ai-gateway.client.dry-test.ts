@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { callAiTask, checkAiGatewayHealth } from '../../../shared/ai-gateway/ai-gateway.client.js'
+import { callAiGatewayEndpoint, callAiTask, checkAiGatewayHealth } from '../../../shared/ai-gateway/ai-gateway.client.js'
 import { AiGatewayError } from '../../../shared/ai-gateway/ai-gateway.errors.js'
 import { jsonResponse, successEnvelope } from './read-slip.fixture.js'
 
@@ -48,6 +48,21 @@ for (const [status, code] of [[400, 'INVALID_INPUT'], [503, 'BUSY'], [401, 'UNAU
     await assert.rejects(callAiTask({ ...options, fetchImpl: async () => jsonResponse({
       ok: false, requestId: null, task: null, error: { code, message: 'Gateway message' },
     }, status) }), errorIs(code, status))
+  })
+}
+
+for (const [status, code, message] of [
+  [409, 'CONFLICT', 'assignment is no longer open'],
+  [413, 'PAYLOAD_TOO_LARGE', 'assignment request exceeds 5 MB'],
+] as const) {
+  test(`${status} ${code} preserves the assignment gateway error and server message`, async () => {
+    await assert.rejects(callAiGatewayEndpoint({
+      baseUrl: options.baseUrl,
+      method: 'POST',
+      path: '/agents/personal/assignments/as1/done',
+      getToken: options.getToken,
+      fetchImpl: async () => jsonResponse({ ok: false, requestId: null, task: 'chat', error: { code, message } }, status),
+    }), { name: 'AiGatewayError', code, status, message })
   })
 }
 

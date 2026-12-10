@@ -2,6 +2,8 @@ import { AiGatewayError } from '@shared/ai-gateway/ai-gateway.errors'
 import {
   cancelPersonalAssignment,
   cancelTeamAgentReminder,
+  completePersonalAssignment,
+  createPersonalAssignment,
   fetchAssignmentPhotoUrls,
   getTeamAgentHistory,
   getTeamAgentImage,
@@ -13,6 +15,8 @@ import {
   sendTeamAgentMessage,
   subscribeTeamAgentPush,
   unsubscribeTeamAgentPush,
+  type CompletePersonalAssignmentInput,
+  type CreatePersonalAssignmentInput,
   type TeamAgentAccess,
   type TeamAgentAssignmentStatus,
   type TeamAgentGatewayAccess,
@@ -21,6 +25,8 @@ import {
 import { aiGatewayBaseUrl, aiGatewayToken } from '@/shared/ai-gateway/ai-gateway.config'
 
 export type {
+  CompletePersonalAssignmentInput,
+  CreatePersonalAssignmentInput,
   TeamAgentAccepted,
   TeamAgentAssignment,
   TeamAgentAssignmentPhoto,
@@ -93,6 +99,14 @@ export function fetchNotes(agentId: TeamAgentId, staffId?: string) {
 /** `staffId` filters to one assignee and is admin-only; a staff viewer omits it and gets their own. */
 export function fetchPersonalAssignments(status: TeamAgentAssignmentStatus, staffId?: string) {
   return listPersonalAssignments({ ...gatewayAccess(), status, ...(staffId ? { staffId } : {}) })
+}
+
+export function createAssignment(input: CreatePersonalAssignmentInput) {
+  return createPersonalAssignment(gatewayAccess(), input)
+}
+
+export function completeAssignment(id: string, input: CompletePersonalAssignmentInput) {
+  return completePersonalAssignment(gatewayAccess(), id, input)
 }
 
 export function cancelAssignment(id: string) {
