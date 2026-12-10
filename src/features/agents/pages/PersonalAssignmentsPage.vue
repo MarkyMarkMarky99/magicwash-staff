@@ -79,7 +79,7 @@ const doneTasks = computed(() => items.value.filter(task => task.status === 'don
 const cancelledTasks = computed(() => items.value.filter(task => task.status === 'cancelled').sort(compareClosedTasks))
 const sections = computed<SectionView[]>(() => {
   const list: SectionView[] = [
-    { key: 'open', title: 'Open', subtitle: 'Soonest due first', empty: 'No open tasks.', collapsible: false, tasks: openTasks.value },
+    { key: 'open', title: 'Tasks', subtitle: isAdmin.value ? filterLabel.value : (viewerId.value ? staff.nameOf(viewerId.value) : ''), empty: 'No open tasks.', collapsible: false, tasks: openTasks.value },
   ]
   if (doneTasks.value.length) {
     list.push({ key: 'done', title: 'Done', subtitle: 'Newest first', empty: '', collapsible: true, tasks: doneTasks.value })
@@ -261,6 +261,9 @@ onUnmounted(() => {
           :collapsible="section.collapsible"
           :framed="section.key === 'open' && section.tasks.some(task => taskState(task, now) === 'overdue')"
         >
+          <template v-if="section.key === 'open' && isAdmin" #subtitle>
+            <TaskStaffFilter :staff-id="staffFilter" :options="staffOptions" :label="filterLabel" @select="changeStaff" />
+          </template>
           <template v-if="index === 0 && isAdmin" #action>
             <StickerFab size="sm" label="New" aria-label="New task" :disabled="sheetSaving" @click="newOverlay.open('1')">
               <span class="material-symbols-outlined text-[22px]" aria-hidden="true">add_task</span>
@@ -288,9 +291,7 @@ onUnmounted(() => {
         </TaskSection>
       </div>
     </PullToRefresh>
-    <div class="h-12" aria-hidden="true" />
 
-    <TaskStaffFilter v-if="isAdmin" :staff-id="staffFilter" :options="staffOptions" :label="filterLabel" @select="changeStaff" />
 
     <TaskDetailSheet v-if="detailTask" :open="true" :task="detailTask" :now="now" @close="detail.close" />
     <TaskDoneSheet
