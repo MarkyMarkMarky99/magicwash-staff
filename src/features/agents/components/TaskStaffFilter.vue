@@ -24,13 +24,13 @@ const entries = computed(() => [{ staffId: null as string | null, name: 'Everyon
         :ref="setTrigger"
         v-bind="triggerAttrs"
         type="button"
-        class="mt-0.5 flex w-full items-center gap-0.5 text-left font-label text-[10px] font-extrabold uppercase tracking-[0.08em] text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+        class="mt-1 flex w-full items-center gap-0.5 text-left font-label leading-none text-[10px] font-extrabold uppercase tracking-[0.08em] text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
         aria-haspopup="listbox"
         :aria-label="`Staff filter: ${label}. Change`"
         @click="toggle"
       >
         <span class="min-w-0 truncate">{{ label }}</span>
-        <span class="material-symbols-outlined shrink-0 text-[14px] transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+        <span class="material-symbols-outlined shrink-0 text-[14px] leading-none transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
       </button>
     </template>
     <template #default="{ close }">
