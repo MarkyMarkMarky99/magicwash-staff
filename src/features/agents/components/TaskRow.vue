@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import type { TeamAgentAssignment } from '@/data/team-agent/team-agent.service'
 import BaseBadge from '@/shared/components/BaseBadge.vue'
 import BaseSwipeCard from '@/shared/components/BaseSwipeCard.vue'
-import ThumbStatusBubble from '@/shared/components/ThumbStatusBubble.vue'
 import { taskDueParts, taskDuePill, taskState, taskStateLabel, taskStateTone } from '../utils/task-display'
 
 const props = defineProps<{
@@ -33,7 +32,6 @@ const state = computed(() => taskState(props.task, props.now))
 const stateLabel = computed(() => taskStateLabel(props.task, state.value))
 const due = computed(() => taskDueParts(props.task))
 const pill = computed(() => taskDuePill(props.task, props.now))
-const statusLine = computed(() => (due.value ? `${stateLabel.value} · ${due.value.time}` : stateLabel.value))
 const assignee = computed(() => props.task.assigneeName ?? props.task.assigneeStaffId)
 const failed = computed(() => props.task.failedDeliveries ?? 0)
 const framed = computed(() => isOpen.value)
@@ -106,23 +104,7 @@ defineExpose({ close, contains })
 
       <span v-if="canDone" class="material-symbols-outlined pointer-events-none absolute left-px top-1/2 z-20 -translate-y-1/2 text-[14px] text-primary opacity-30" aria-hidden="true">chevron_right</span>
       <span v-if="cancellable" class="material-symbols-outlined pointer-events-none absolute right-px top-1/2 z-20 -translate-y-1/2 text-[14px] text-primary opacity-30" aria-hidden="true">chevron_left</span>
-      <div class="grid grid-cols-[56px_minmax(0,1fr)_56px] items-center gap-2.5 px-3 py-2.5">
-        <p class="flex flex-col items-center justify-center self-stretch border-r border-outline-variant pr-2 text-primary">
-          <template v-if="due">
-            <span class="font-headline text-[36px] font-extrabold leading-none tabular-nums" :aria-label="`Due ${due.date} ${due.month} ${due.time}`">{{ due.date }}</span>
-            <span class="mt-1.5 whitespace-nowrap font-label text-xs font-bold leading-none text-on-surface-variant">{{ due.month }}</span>
-          </template>
-          <span v-else class="font-headline text-[36px] font-extrabold leading-none text-primary" aria-label="No due time">–</span>
-        </p>
-        <div class="min-w-0">
-          <p class="flex items-center gap-1.5 font-body text-sm font-extrabold">
-            <span class="truncate">{{ assignee }}</span>
-            <BaseBadge v-if="!isOpen" :label="statusLine" :tone="taskStateTone(state)" uppercase />
-            <BaseBadge v-if="mine" label="You" tone="brand" />
-            <BaseBadge v-if="failed > 0" :label="`${failed} failed`" tone="warning" uppercase />
-          </p>
-          <p class="mt-1 line-clamp-2 whitespace-pre-wrap break-words font-body text-xs leading-snug [overflow-wrap:anywhere]">{{ task.detail }}</p>
-        </div>
+      <div class="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3 px-3 py-2.5">
         <div class="relative h-14 w-14">
           <button v-if="thumb" type="button" class="grid h-full w-full place-items-center overflow-hidden rounded-[10px] bg-surface-container focus-visible:outline-2 focus-visible:outline-lime" :aria-label="`View task photos for ${assignee}`" @mousedown="suppressTap = true" @touchstart="photoTouchStart" @touchend="photoTouchEnd" @click="suppressTap = false; emit('photo')">
             <img v-if="thumb.url" :src="thumb.url" alt="" class="h-full w-full object-cover" loading="lazy" @error="emit('photoError')" />
@@ -131,8 +113,17 @@ defineExpose({ close, contains })
           <span v-else class="grid h-full w-full place-items-center rounded-[10px] bg-surface-container">
             <span class="material-symbols-outlined text-[22px] text-on-surface-variant" aria-hidden="true">assignment</span>
           </span>
-          <span v-if="thumb && thumb.count > 1" class="pointer-events-none absolute -bottom-1.5 -left-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-primary px-1 font-label text-[10px] font-bold leading-none text-white" aria-hidden="true">{{ thumb.count }}</span>
-          <ThumbStatusBubble v-if="task.status !== 'cancelled'" :state="task.status === 'done' ? 'done' : 'current'" />
+          <span v-if="thumb && thumb.count > 1" class="pointer-events-none absolute -bottom-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-primary px-1 font-label text-[10px] font-bold leading-none text-white" aria-hidden="true">{{ thumb.count }}</span>
+        </div>
+        <div class="min-w-0">
+          <p class="flex items-center gap-1.5 font-body text-sm font-extrabold">
+            <span class="truncate">{{ assignee }}</span>
+            <BaseBadge v-if="!isOpen" :label="stateLabel" :tone="taskStateTone(state)" uppercase />
+            <BaseBadge v-if="mine" label="You" tone="brand" />
+            <BaseBadge v-if="failed > 0" :label="`${failed} failed`" tone="warning" uppercase />
+          </p>
+          <p v-if="due" class="mt-0.5 font-label text-[11px] font-bold tabular-nums" :class="overdue ? 'text-warning' : 'text-on-surface-variant'">Due {{ due.date }} {{ due.month }} {{ due.time }}</p>
+          <p class="mt-1 line-clamp-2 whitespace-pre-wrap break-words font-body text-xs leading-snug [overflow-wrap:anywhere]">{{ task.detail }}</p>
         </div>
       </div>
 
