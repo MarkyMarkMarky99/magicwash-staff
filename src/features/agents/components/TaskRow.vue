@@ -104,17 +104,7 @@ defineExpose({ close, contains })
 
       <span v-if="canDone" class="material-symbols-outlined pointer-events-none absolute left-px top-1/2 z-20 -translate-y-1/2 text-[14px] text-primary opacity-30" aria-hidden="true">chevron_right</span>
       <span v-if="cancellable" class="material-symbols-outlined pointer-events-none absolute right-px top-1/2 z-20 -translate-y-1/2 text-[14px] text-primary opacity-30" aria-hidden="true">chevron_left</span>
-      <div class="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3 px-3 py-2.5">
-        <div class="relative h-14 w-14">
-          <button v-if="thumb" type="button" class="grid h-full w-full place-items-center overflow-hidden rounded-[10px] bg-surface-container focus-visible:outline-2 focus-visible:outline-lime" :aria-label="`View task photos for ${assignee}`" @mousedown="suppressTap = true" @touchstart="photoTouchStart" @touchend="photoTouchEnd" @click="suppressTap = false; emit('photo')">
-            <img v-if="thumb.url" :src="thumb.url" alt="" draggable="false" class="h-full w-full object-cover" loading="lazy" @error="emit('photoError')" />
-            <span v-else class="material-symbols-outlined text-[22px] text-on-surface-variant" aria-hidden="true">image</span>
-          </button>
-          <span v-else class="grid h-full w-full place-items-center rounded-[10px] bg-surface-container">
-            <span class="material-symbols-outlined text-[22px] text-on-surface-variant" aria-hidden="true">assignment</span>
-          </span>
-          <span v-if="thumb && thumb.count > 1" class="pointer-events-none absolute -bottom-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-primary px-1 font-label text-[10px] font-bold leading-none text-white" aria-hidden="true">{{ thumb.count }}</span>
-        </div>
+      <div class="grid grid-cols-[minmax(0,1fr)_56px] items-center gap-3 px-3 py-2.5">
         <div class="min-w-0">
           <p class="flex items-center gap-1.5 font-body text-sm font-extrabold">
             <span class="truncate">{{ assignee }}</span>
@@ -124,6 +114,16 @@ defineExpose({ close, contains })
           </p>
           <p v-if="due" class="mt-0.5 font-label text-[11px] font-bold tabular-nums" :class="overdue ? 'text-warning' : 'text-on-surface-variant'">Due {{ due.date }} {{ due.month }} {{ due.time }}</p>
           <p class="mt-1 line-clamp-2 whitespace-pre-wrap break-words font-body text-xs leading-snug [overflow-wrap:anywhere]">{{ task.detail }}</p>
+        </div>
+        <div class="relative h-14 w-14">
+          <button v-if="thumb" type="button" class="grid h-full w-full place-items-center overflow-hidden rounded-[10px] bg-surface-container focus-visible:outline-2 focus-visible:outline-lime" :aria-label="`View task photos for ${assignee}`" @mousedown="suppressTap = true" @touchstart="photoTouchStart" @touchend="photoTouchEnd" @click="suppressTap = false; emit('photo')">
+            <img v-if="thumb.url" :src="thumb.url" alt="" draggable="false" class="h-full w-full object-cover" loading="lazy" @error="emit('photoError')" />
+            <span v-else class="material-symbols-outlined text-[22px] text-on-surface-variant" aria-hidden="true">image</span>
+          </button>
+          <span v-else class="grid h-full w-full place-items-center rounded-[10px] bg-surface-container">
+            <span class="material-symbols-outlined text-[22px] text-on-surface-variant" aria-hidden="true">assignment</span>
+          </span>
+          <span v-if="thumb && thumb.count > 1" class="pointer-events-none absolute -bottom-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-primary px-1 font-label text-[10px] font-bold leading-none text-white" aria-hidden="true">{{ thumb.count }}</span>
         </div>
       </div>
 
