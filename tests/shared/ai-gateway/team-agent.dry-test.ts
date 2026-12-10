@@ -369,7 +369,7 @@ test('photo urls post the ids once and validate the batch size', async () => {
     assert.equal(init?.method, 'POST')
     assert.deepEqual(JSON.parse(init!.body as string), { photoIds: ['p1'] })
     assert.equal((init!.headers as Record<string, string>).Authorization, 'Bearer token-1')
-    return Response.json(urls)
+    return Response.json({ ok: true, requestId: 'r', task: 'chat', taskVersion: 1, ms: 0, result: { photos: urls } })
   } })
   assert.deepEqual(result, urls)
   const noRequest = async () => { throw new Error('no request') }
@@ -377,6 +377,6 @@ test('photo urls post the ids once and validate the batch size', async () => {
     await assert.rejects(fetchAssignmentPhotoUrls({ baseUrl: access.baseUrl, getToken: access.getToken, photoIds, fetchImpl: noRequest }),
       (error: unknown) => error instanceof AiGatewayError && error.code === 'INVALID_INPUT')
   }
-  await assert.rejects(fetchAssignmentPhotoUrls({ baseUrl: access.baseUrl, getToken: access.getToken, photoIds: ['p1'], fetchImpl: async () => Response.json([{ id: 'p1' }]) }),
+  await assert.rejects(fetchAssignmentPhotoUrls({ baseUrl: access.baseUrl, getToken: access.getToken, photoIds: ['p1'], fetchImpl: async () => Response.json({ ok: true, requestId: 'r', task: 'chat', taskVersion: 1, ms: 0, result: { photos: [{ id: 'p1' }] } }) }),
     (error: unknown) => error instanceof AiGatewayError && error.code === 'INVALID_RESPONSE')
 })

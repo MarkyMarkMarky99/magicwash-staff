@@ -86,7 +86,7 @@ const historySchema = z.object({
 const remindersSchema = z.object({ reminders: z.array(reminderSchema) })
 const cancelledReminderSchema = z.object({ reminder: reminderSchema })
 const assignmentsSchema = z.object({ assignments: z.array(assignmentSchema) })
-const assignmentPhotoUrlsSchema = z.array(assignmentPhotoUrlSchema)
+const assignmentPhotoUrlsSchema = z.object({ photos: z.array(assignmentPhotoUrlSchema) })
 const cancelledAssignmentSchema = z.object({ assignment: assignmentSchema })
 const pushKeySchema = z.object({ publicKey: z.string().regex(/^[A-Za-z0-9_-]+={0,2}$/) })
 const emptyResultSchema = z.object({}).strict()
@@ -215,7 +215,7 @@ export async function fetchAssignmentPhotoUrls(
   if (!photoIds.length || photoIds.length > MAX_ASSIGNMENT_PHOTO_URLS) {
     throw new AiGatewayError('INVALID_INPUT', `Request between 1 and ${MAX_ASSIGNMENT_PHOTO_URLS} photos at a time`)
   }
-  return readEndpoint(access, 'POST', '/agents/personal/assignments/photo-urls', assignmentPhotoUrlsSchema, { photoIds })
+  return (await readEndpoint(access, 'POST', '/agents/personal/assignments/photo-urls', assignmentPhotoUrlsSchema, { photoIds })).photos
 }
 
 export async function getTeamAgentPushKey(access: TeamAgentGatewayAccess): Promise<string> {
