@@ -7,3 +7,8 @@
 - Open bug (owner: leave for now): sign-out clears the session but stays on the page.
 - Untested: Finish closing UI, order-detail buttons on an open order, production per-role browser check.
 - MagicwashAI: the LINE OA/operator work that sat uncommitted on main is saved on branch `wip/line-oa-operator` (7fa16b5).
+- Permission gaps (plan `docs/plans/permission-gaps-display-labels.md`): group A points 1–4 and role table v13 live 2026-12-10; only localhost-tested as `TEST-staff`.
+- Not done: point 5, photo library / Gallery item labels for staff (`item-labels` endpoint in the plan).
+- Skipped for now: Garment detail Change type / add photo 403 buttons (page barely used).
+- Open: a 403 photo save leaves an orphaned file in storage.
+- To measure: live Packaging `ITEM` tickets with a tag but empty `item_id` (they show `Item`).
