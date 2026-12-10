@@ -33,7 +33,7 @@ const facts = computed(() => [
 </script>
 
 <template>
-  <TaskSheet :open="open" :title="assignee" :subtitle="stateLabel" :ariaLabel="`Task details for ${assignee}`" @close="emit('close')">
+  <TaskSheet :open="open" :title="assignee" :description="stateLabel" :ariaLabel="`Task details for ${assignee}`" @close="emit('close')">
     <p class="whitespace-pre-wrap break-words rounded-2xl bg-white px-3.5 py-3 font-body text-sm leading-snug [overflow-wrap:anywhere]">{{ task.detail }}</p>
     <dl class="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-outline-variant">
       <div v-for="fact in facts" :key="fact.label" class="min-w-0 bg-white px-[13px] py-[11px]" :class="{ 'col-span-2': fact.wide }">

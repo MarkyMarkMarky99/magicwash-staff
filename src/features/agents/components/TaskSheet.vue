@@ -1,31 +1,68 @@
 <script setup lang="ts">
 import CloseButton from '@/shared/components/CloseButton.vue'
-import DetailOverlay from '@/shared/layouts/DetailOverlay.vue'
+import ConfirmOverlay from '@/shared/layouts/ConfirmOverlay.vue'
 
-defineProps<{
+const props = defineProps<{
   open: boolean
   title: string
-  subtitle?: string
+  description?: string
   ariaLabel: string
   busy?: boolean
 }>()
 const emit = defineEmits<{ close: [] }>()
+
+function close(): void {
+  if (!props.busy) emit('close')
+}
 </script>
 
 <template>
-  <DetailOverlay :open="open" :ariaLabel="ariaLabel" size="auto" :close-button="false" :close-on-backdrop="!busy" @close="emit('close')">
-    <template #header>
-      <header class="pointer-events-none relative -mt-[26px] px-5 pb-2 pr-16">
-        <h2 class="break-words font-headline text-[22px] font-extrabold leading-[1.15] text-primary">{{ title }}</h2>
-        <p v-if="subtitle" class="mt-1 font-label text-[10px] font-extrabold uppercase leading-[1.3] tracking-[0.06em] text-secondary">{{ subtitle }}</p>
-        <CloseButton class="pointer-events-auto absolute -top-1.5 right-4 text-on-surface-variant" @click="emit('close')" />
-      </header>
-    </template>
-    <div class="px-4 pb-1 pt-1.5">
+  <ConfirmOverlay :open="open" :title="title" :description="description" :aria-label="ariaLabel" @close="close">
+    <template #header-action><CloseButton class="absolute right-4 top-3 text-on-surface-variant" @click="close" /></template>
+    <div class="task-sheet-content">
       <slot />
     </div>
-    <div v-if="$slots.footer" class="sticky bottom-0 z-10 mt-3 flex gap-2.5 border-t border-outline-variant bg-surface px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
-      <slot name="footer" />
-    </div>
-  </DetailOverlay>
+    <template #footer>
+      <footer v-if="$slots.footer" class="flex flex-none gap-2.5 border-t border-outline-variant px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+        <slot name="footer" />
+      </footer>
+      <div v-else class="flex-none pb-[env(safe-area-inset-bottom)]" />
+    </template>
+  </ConfirmOverlay>
 </template>
+
+<style scoped>
+:global([data-overlay-frame]:has(.task-sheet-content)) {
+  align-items: flex-end;
+  padding: 0;
+}
+
+:global([data-overlay-panel]:has(.task-sheet-content)) {
+  height: calc(100% - 30px);
+  max-width: 100% !important;
+  border-radius: 28px 28px 0 0;
+  outline: none;
+}
+
+:global([data-overlay-panel]:has(.task-sheet-content) form) {
+  flex: 1;
+  background: var(--color-surface);
+}
+
+:global([data-overlay-panel]:has(.task-sheet-content) form > header) {
+  padding: 18px 20px 8px;
+}
+
+:global([data-overlay-panel]:has(.task-sheet-content) h2) {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+:global([data-overlay-panel]:has(.task-sheet-content) form > .no-scrollbar) {
+  min-height: 0;
+  flex: 1;
+  padding: 4px 16px 18px;
+}
+</style>

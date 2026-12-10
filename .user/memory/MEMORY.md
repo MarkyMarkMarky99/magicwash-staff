@@ -5,6 +5,7 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
+- **`feat/task-page-ui`** — Tasks rows and New/Done sheets restyled to the WashQueue look, awaiting owner phone check; see `.user/memory/feat-task-page-ui.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items (incl. permission-gap point 5) in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.

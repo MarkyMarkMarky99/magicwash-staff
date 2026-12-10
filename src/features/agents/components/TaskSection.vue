@@ -6,6 +6,7 @@ defineProps<{
   title: string
   subtitle: string
   collapsible?: boolean
+  framed?: boolean
 }>()
 
 const collapsed = ref(false)
@@ -31,7 +32,7 @@ const collapsed = ref(false)
         <template v-if="$slots.action" #action><slot name="action" /></template>
       </SectionHeader>
     </div>
-    <ul v-show="!collapsed" class="grid gap-2.5 px-3">
+    <ul v-show="!collapsed" class="grid" :class="framed ? 'gap-6 pb-1 pl-3 pr-4 pt-3' : 'gap-2.5 px-3'">
       <slot />
     </ul>
   </section>

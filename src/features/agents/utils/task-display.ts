@@ -1,12 +1,13 @@
 import type { TeamAgentAssignment } from '@/data/team-agent/team-agent.service'
 import { assignmentDue, assignmentOverdue } from '@/shared/utils/assignment-display'
-import { addSheetDateDays, formatSheetDateTime, normalizeSheetDate, sheetTimestampMs, todaySheetDate } from '@/shared/utils/sheet-date'
+import { formatSheetDateTime, sheetTimestampMs } from '@/shared/utils/sheet-date'
 
 export type TaskState = 'due' | 'overdue' | 'done' | 'cancelled'
 
 export interface TaskDueParts {
+  date: string
+  month: string
   time: string
-  day: string
 }
 
 export interface TaskLogLine {
@@ -38,13 +39,24 @@ export function taskStateTone(state: TaskState): string {
   return STATE_TONES[state]
 }
 
-export function taskDueParts(task: Pick<TeamAgentAssignment, 'dueAt'>, now: number): TaskDueParts | null {
+export function taskDueParts(task: Pick<TeamAgentAssignment, 'dueAt'>): TaskDueParts | null {
   const due = assignmentDue(task)
-  if (!due) return null
-  const date = normalizeSheetDate(task.dueAt)
-  const today = todaySheetDate(new Date(now))
-  const day = date === today ? 'Today' : date === addSheetDateDays(today, 1) ? 'Tomorrow' : `${due.day} ${due.month}`
-  return { time: due.time, day }
+  return due ? { date: due.day, month: due.month, time: due.time } : null
+}
+
+function durationText(ms: number): string {
+  const minutes = Math.max(1, Math.floor(ms / 60_000))
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ${minutes % 60}m`
+  return `${Math.floor(hours / 24)}d`
+}
+
+export function taskDuePill(task: Pick<TeamAgentAssignment, 'status' | 'dueAt'>, now: number): string | null {
+  if (task.status !== 'open' || !task.dueAt) return null
+  const due = sheetTimestampMs(task.dueAt)
+  if (due === null) return null
+  return due < now ? `Overdue ${durationText(now - due)}` : `Due in ${durationText(due - now)}`
 }
 
 export function formatTaskTime(value: string | null | undefined): string {

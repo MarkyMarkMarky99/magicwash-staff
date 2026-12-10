@@ -20,23 +20,28 @@
 
 ## Row
 
-`TaskRow` on `BaseSwipeCard`:
+`TaskRow` on `BaseSwipeCard`, styled after the in-machine WashQueue row (the visuals are copied into the agents feature, not imported):
 
-- Left column: the due time large (`HH:mm`) over the day small (Today, Tomorrow or `d MMM`); a muted "–" when there is no due time.
-- Middle: the assignee with a "You" badge and a failed-deliveries badge when `failedDeliveries > 0`, an uppercase coloured status line (Due, Overdue, Done, Cancelled; Open for an open task with no due time), the detail clamped to two lines, then `Order <orderId>` and the creator when present.
-- Right: a 56 px tile with the first brief photo (a count badge when the task has more photos). It opens the shared `PhotoViewer` route-owned as `?assignmentPhoto=<photoId>` (`useQueryPhotoRoute`), on all of the task's photos.
-- An open task past its due time wears the WashQueue frame (border and offset shadow) in the warning colour, with no timer tab. The overdue state is recomputed on every refresh tick.
+- Every open task is framed: a 2 px border with a wobbly radius and a `4px 4px 0` offset shade, a 70% mix of the edge colour with black. The edge is the primary colour, or the warning colour when the task is overdue. `TaskSection` takes a `framed` prop with WashQueue's framed list spacing and the page passes it for the Open section only. Done and cancelled rows stay unframed soft white cards, as Ready rows do in WashQueue.
+- An open task with a due time wears a tilted pill above the card in the edge colour with white text: "Due in 45m" under an hour, "Due in 3h 20m" under a day, "Due in 2d" beyond that; once overdue "Overdue 15m", "Overdue 2h 10m" or "Overdue 3d" (`taskDuePill`, icon `schedule`, or `alarm` when overdue). A task without a due time has no pill. The overdue state and pill text are recomputed on every refresh tick.
+- Left column, 56 px with the WashQueue divider: the day of the month at 36 px extrabold in the primary colour over the short month in small muted text; a primary "–" at the same size when there is no due time.
+- Middle: the assignee with a "You" badge and a failed-deliveries badge when `failedDeliveries > 0`, an uppercase coloured status line (Due, Overdue, Done, Cancelled; Open for an open task with no due time) followed by ` · HH:mm` when there is a due time, the detail clamped to two lines, then `Order <orderId>` and the creator when present.
+- Right: always a 56 px thumb. With photos it is the first brief photo (a count badge in the bottom-left corner when the task has more); it opens the shared `PhotoViewer` route-owned as `?assignmentPhoto=<photoId>` (`useQueryPhotoRoute`), on all of the task's photos. Without photos it is a muted tile with the assignment icon, and a tap opens the row. A `ThumbStatusBubble` sits on the top-right corner: done for done tasks, pending for open tasks, none for cancelled tasks.
 - Swipe right on an open row whose assignee is the viewer reveals a lime Done panel; its button opens the Done sheet. Swipe left on an open row, admins only, reveals the red Cancel panel; its button opens a confirmation. Other directions snap back. Each action also has a hidden focusable button, one open row at a time, and a press outside closes the open row.
 - A tap on a row opens the detail sheet.
 - Cancel shows the row's busy veil until the server answers, then the returned row is applied (no optimistic move). A failure shows the error on the card for 6 s, or in the page notice when the row is no longer listed. On any cancel failure the list reloads and the confirmation closes; a reload that shows the row cancelled counts as success and shows no message.
 
 ## Sheets
 
-Sheets are route-owned query overlays (`useTaskOverlay`, same rules as [Navigation](../../conventions/navigation.md)) built on `TaskSheet`, a `DetailOverlay` with a sticky footer. A camera capture is the `?shoot=brief` or `?shoot=proof` overlay on top of the sheet (`CameraOverlay`); the sheet hides while the camera is open and its draft survives. Closing the sheet discards the draft.
+Sheets are route-owned query overlays (`useTaskOverlay`, same rules as [Navigation](../../conventions/navigation.md)) built on `TaskSheet`, which looks like the WashQueue Book dialog: a near-full-height bottom sheet (`ConfirmOverlay` with panel styles keyed to a content class), a 22 px extrabold title, a grey description paragraph under it, a close X at the top right and a sticky footer with Discard and the primary button. Backdrop, Escape and the X do nothing while a save is in flight. A camera capture is the `?shoot=brief` or `?shoot=proof` overlay on top of the sheet (`CameraOverlay`); the sheet hides while the camera is open and its draft survives. Closing the sheet discards the draft.
 
-- Done sheet (`?done=<id>`): the task detail, an optional note (up to 1000 characters), up to 3 proof photos (camera or gallery, removable thumbnails), Discard and Done. Done is enabled at once. It opens only for the assignee's own task; for another person's task the overlay is closed.
-- New task sheet (`?new=1`, admins): assignee picker (`FormPicker`, active staff), task text (required, up to 1000), optional due date and time (Bangkok, sent as ISO `+07:00`; in the future and within 60 days; both or neither), up to 3 brief photos, Discard and Assign. Assign is enabled once the assignee and the text are set; a due-time problem shows under the date fields.
-- Detail sheet (`?task=<id>`): assignee, status, full detail, due, order, creator and created time, the history (created, done with note, cancelled) in Bangkok time, and the photos through the shared `AssignmentPhotos` (Brief and Proof groups, `?assignmentPhoto=` viewer). A missing id renders nothing.
+Fields use `TaskTabField`, the WeightField look: a dark tab label tilted over the top-left corner, a thick primary edge with the offset shadow, and error colours when invalid. The control sits borderless inside it at the WeightField input font size: a native textarea, date or time input, or the `FormPicker` trigger with its own label hidden visually.
+
+The photo area (`TaskPhotoField`) is first in both sheets. With no photo it is the dashed "No photo yet" box (`PhotoCapturePanel`), tappable to open the camera, with the hint "Optional. Tap to take one." With photos it is a three-column grid of square thumbs with a remove button, a "Preparing" spinner tile while a photo is processed, and a dashed "Add" tile while under 3. Under it sit the "n / 3" counter, a "From gallery" text button that opens the file picker, and a lime "Photo" `StickerFab` that opens the camera.
+
+- Done sheet (`?done=<id>`): description "Add a note or a photo of the finished work if you have one. Both are optional.", up to 3 proof photos, the task detail, an optional note (up to 1000 characters), Discard and Done. Done is enabled at once. It opens only for the assignee's own task; for another person's task the overlay is closed.
+- New task sheet (`?new=1`, admins): description "Choose who does it and write what to do. A photo is optional.", up to 3 brief photos, the assignee picker (`FormPicker`, active staff), task text (required, up to 1000), optional due date and time side by side with a "Clear due time" button (Bangkok, sent as ISO `+07:00`; in the future and within 60 days; both or neither), Discard and Assign. Assign is enabled once the assignee and the text are set; a due-time problem shows under the date fields and turns them red.
+- Detail sheet (`?task=<id>`): assignee as the title and the status as the description, full detail, due, order, creator and created time, the history (created, done with note, cancelled) in Bangkok time, and the photos through the shared `AssignmentPhotos` (Brief and Proof groups, `?assignmentPhoto=` viewer). It has no footer. A missing id renders nothing.
 
 ### Submitting
 
@@ -50,11 +55,11 @@ Both sheets use `useTaskSubmit`. The `requestId` is a `crypto.randomUUID()` made
 
 ## Refresh
 
-The list reloads every 30 s while the page is mounted (skipped while a write is in flight) and when the tab becomes visible again; the overdue state and the Today/Tomorrow labels are recomputed on each tick.
+The list reloads every 30 s while the page is mounted (skipped while a write is in flight) and when the tab becomes visible again; the overdue state and the due pill are recomputed on each tick.
 
 ## Files
 
 - `src/features/agents/pages/PersonalAssignmentsPage.vue` owns loading, tabs, the staff filter, row actions and the overlays.
-- `src/features/agents/components/`: `TaskRow`, `TaskSection`, `TaskStaffFilter`, `TaskSheet`, `TaskPhotoField`, `TaskNewSheet`, `TaskDoneSheet`, `TaskDetailSheet`.
+- `src/features/agents/components/`: `TaskRow`, `TaskSection`, `TaskStaffFilter`, `TaskSheet`, `TaskTabField`, `TaskPhotoField`, `TaskNewSheet`, `TaskDoneSheet`, `TaskDetailSheet`.
 - `src/features/agents/composables/`: `useTaskOverlay`, `useTaskSubmit`, `useTaskDraftPhotos`, `useTaskPhotos`.
 - `src/features/agents/utils/`: `task-display.ts`, `task-due.ts`, `task-submit.ts`.

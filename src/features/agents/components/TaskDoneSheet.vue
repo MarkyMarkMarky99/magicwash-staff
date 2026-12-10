@@ -3,13 +3,13 @@ import { computed, ref, watch } from 'vue'
 import type { TeamAgentAssignment } from '@/data/team-agent/team-agent.service'
 import { usePersonalAssignmentsStore } from '@/data/team-agent/personal-assignments.store'
 import CameraOverlay from '@/shared/components/CameraOverlay.vue'
-import FormTextarea from '@/shared/components/FormTextarea.vue'
 import InlineNotice from '@/shared/components/InlineNotice.vue'
 import { useTaskDraftPhotos, MAX_TASK_PHOTOS } from '../composables/useTaskDraftPhotos'
 import { useTaskOverlay } from '../composables/useTaskOverlay'
 import { useTaskSubmit } from '../composables/useTaskSubmit'
 import TaskPhotoField from './TaskPhotoField.vue'
 import TaskSheet from './TaskSheet.vue'
+import TaskTabField from './TaskTabField.vue'
 
 const MAX_NOTE = 1000
 
@@ -83,21 +83,23 @@ watch(() => props.task.status, (status) => {
 </script>
 
 <template>
-  <TaskSheet :open="sheetOpen" title="Mark task done" subtitle="Add a note or photos if they help" ariaLabel="Mark task done" :busy="saving" @close="close">
+  <TaskSheet :open="sheetOpen" title="Mark task done" description="Add a note or a photo of the finished work if you have one. Both are optional." ariaLabel="Mark task done" :busy="saving" @close="close">
     <fieldset class="flex min-w-0 flex-col gap-4 border-0 p-0" :disabled="locked || saving">
+      <TaskPhotoField
+        label="Proof photos" :photos="draftPhotos.photos.value" :preparing="draftPhotos.preparing.value" :full="draftPhotos.full.value"
+        :error="draftPhotos.error.value" :max="MAX_TASK_PHOTOS"
+        @camera="shoot.open('proof')" @files="draftPhotos.add($event)" @remove="draftPhotos.remove($event)"
+      />
       <div>
         <p class="font-label text-xs font-bold text-on-surface">Task</p>
         <p class="mt-1.5 whitespace-pre-wrap break-words rounded-xl bg-white px-3 py-2.5 font-body text-sm leading-snug [overflow-wrap:anywhere]">{{ task.detail }}</p>
       </div>
       <div class="flex flex-col gap-1.5">
-        <FormTextarea id="task-done-note" label="Note (optional)" :model-value="note" placeholder="What was done?" @update:model-value="setNote" />
+        <TaskTabField label="Note (optional)" for-id="task-done-note">
+          <textarea id="task-done-note" :value="note" placeholder="What was done?" @input="setNote(($event.target as HTMLTextAreaElement).value)" />
+        </TaskTabField>
         <p class="text-right font-label text-[11px] tabular-nums text-on-surface-variant">{{ note.length }} / {{ MAX_NOTE }}</p>
       </div>
-      <TaskPhotoField
-        label="Proof photos (optional)" :photos="draftPhotos.photos.value" :preparing="draftPhotos.preparing.value" :full="draftPhotos.full.value"
-        :error="draftPhotos.error.value" :max="MAX_TASK_PHOTOS"
-        @camera="shoot.open('proof')" @files="draftPhotos.add($event)" @remove="draftPhotos.remove($event)"
-      />
     </fieldset>
     <InlineNotice v-if="notice" :tone="noticeTone" size="sm" class="mt-4">{{ notice }}</InlineNotice>
     <template #footer>

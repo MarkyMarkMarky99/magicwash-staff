@@ -287,6 +287,7 @@ onUnmounted(() => {
           :title="section.title"
           :subtitle="section.subtitle"
           :collapsible="section.collapsible"
+          :framed="section.key === 'open'"
         >
           <template v-if="index === 0 && isAdmin" #action>
             <StickerFab size="sm" label="New" aria-label="New task" :disabled="sheetSaving" @click="newOverlay.open('1')">

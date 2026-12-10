@@ -2,9 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { usePersonalAssignmentsStore } from '@/data/team-agent/personal-assignments.store'
 import CameraOverlay from '@/shared/components/CameraOverlay.vue'
-import FormInput from '@/shared/components/FormInput.vue'
 import FormPicker from '@/shared/components/FormPicker.vue'
-import FormTextarea from '@/shared/components/FormTextarea.vue'
 import InlineNotice from '@/shared/components/InlineNotice.vue'
 import { todaySheetDate } from '@/shared/utils/sheet-date'
 import { useTaskDraftPhotos, MAX_TASK_PHOTOS } from '../composables/useTaskDraftPhotos'
@@ -13,6 +11,7 @@ import { useTaskSubmit } from '../composables/useTaskSubmit'
 import { buildTaskDue, maxTaskDueDate } from '../utils/task-due'
 import TaskPhotoField from './TaskPhotoField.vue'
 import TaskSheet from './TaskSheet.vue'
+import TaskTabField from './TaskTabField.vue'
 import type { TaskStaffOption } from './TaskStaffFilter.vue'
 
 const MAX_DETAIL = 1000
@@ -104,26 +103,34 @@ watch(saving, value => emit('saving', value), { immediate: true })
 </script>
 
 <template>
-  <TaskSheet :open="sheetOpen" title="New task" subtitle="Assign work to a staff member" ariaLabel="New task" :busy="saving" @close="close">
+  <TaskSheet :open="sheetOpen" title="New task" description="Choose who does it and write what to do. A photo is optional." ariaLabel="New task" :busy="saving" @close="close">
     <fieldset class="flex min-w-0 flex-col gap-4 border-0 p-0" :disabled="locked || saving">
-      <FormPicker id="task-new-assignee" label="Assignee" :model-value="assignee" :options="options" placeholder="Choose staff" search-placeholder="Search staff" empty-text="No active staff." @update:model-value="assignee = $event" />
+      <TaskPhotoField
+        label="Brief photos" :photos="draftPhotos.photos.value" :preparing="draftPhotos.preparing.value" :full="draftPhotos.full.value"
+        :error="draftPhotos.error.value" :max="MAX_TASK_PHOTOS"
+        @camera="shoot.open('brief')" @files="draftPhotos.add($event)" @remove="draftPhotos.remove($event)"
+      />
+      <TaskTabField label="Assignee">
+        <FormPicker id="task-new-assignee" label="Assignee" :model-value="assignee" :options="options" placeholder="Choose staff" search-placeholder="Search staff" empty-text="No active staff." @update:model-value="assignee = $event" />
+      </TaskTabField>
       <div class="flex flex-col gap-1.5">
-        <FormTextarea id="task-new-detail" label="Task" :model-value="detail" placeholder="What needs to be done?" @update:model-value="setDetail" />
+        <TaskTabField label="Task" for-id="task-new-detail">
+          <textarea id="task-new-detail" :value="detail" placeholder="What needs to be done?" @input="setDetail(($event.target as HTMLTextAreaElement).value)" />
+        </TaskTabField>
         <p class="text-right font-label text-[11px] tabular-nums text-on-surface-variant">{{ detail.length }} / {{ MAX_DETAIL }}</p>
       </div>
       <div class="flex flex-col gap-1.5">
         <div class="grid grid-cols-2 gap-4">
-          <FormInput id="task-new-date" v-model="dueDate" type="date" label="Due date (optional)" :min="todaySheetDate()" :max="maxTaskDueDate(now)" />
-          <FormInput id="task-new-time" v-model="dueTime" type="time" label="Due time" />
+          <TaskTabField label="Due date (optional)" for-id="task-new-date" :invalid="Boolean(dueError)">
+            <input id="task-new-date" v-model="dueDate" type="date" :min="todaySheetDate()" :max="maxTaskDueDate(now)">
+          </TaskTabField>
+          <TaskTabField label="Due time" for-id="task-new-time" :invalid="Boolean(dueError)">
+            <input id="task-new-time" v-model="dueTime" type="time">
+          </TaskTabField>
         </div>
         <p v-if="dueError" class="font-body text-xs font-semibold text-error" role="alert">{{ dueError }}</p>
         <button v-if="hasDue" type="button" class="self-start font-label text-xs font-bold text-primary underline focus-visible:outline-2 focus-visible:outline-lime" @click="clearDue">Clear due time</button>
       </div>
-      <TaskPhotoField
-        label="Brief photos (optional)" :photos="draftPhotos.photos.value" :preparing="draftPhotos.preparing.value" :full="draftPhotos.full.value"
-        :error="draftPhotos.error.value" :max="MAX_TASK_PHOTOS"
-        @camera="shoot.open('brief')" @files="draftPhotos.add($event)" @remove="draftPhotos.remove($event)"
-      />
     </fieldset>
     <InlineNotice v-if="notice" :tone="noticeTone" size="sm" class="mt-4">{{ notice }}</InlineNotice>
     <template #footer>
