@@ -117,7 +117,7 @@ defineExpose({ close, contains })
         <div class="min-w-0">
           <p class="flex items-center gap-1.5 font-body text-sm font-extrabold">
             <span class="truncate">{{ assignee }}</span>
-            <BaseBadge :label="statusLine" :tone="taskStateTone(state)" uppercase />
+            <BaseBadge v-if="!isOpen" :label="statusLine" :tone="taskStateTone(state)" uppercase />
             <BaseBadge v-if="mine" label="You" tone="brand" />
             <BaseBadge v-if="failed > 0" :label="`${failed} failed`" tone="warning" uppercase />
           </p>
