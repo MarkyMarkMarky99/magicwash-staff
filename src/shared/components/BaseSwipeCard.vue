@@ -188,6 +188,7 @@ defineExpose({ snapCard })
         @touchmove="onTouchMove"
         @touchend="onTouchEnd"
         @mousedown="onMouseDown"
+        @dragstart.prevent
       >
         <slot :snapped="snapped" :disabled="disabled" />
       </div>
