@@ -22,11 +22,20 @@ The first turn omits `sessionId`; later turns send the returned ID with only new
 
 ## Team agent endpoints
 
-`shared/ai-gateway/tasks/team-agent.ts` sends `POST /tasks/chat` with a team `agentId` through `callAiTask` and calls the `/agents/<agentId>/...` JSON endpoints through `callAiGatewayEndpoint`, which shares the base URL, Bearer token, deadline and error-envelope handling with `callAiTask`. Team requests have a 20 s deadline. A body wrapped in the success envelope is unwrapped. Billing history can carry a checked draft on the event's `proposal` field. See [Agent chat](../features/agents/agent-chat.md#team-agents).
+`shared/ai-gateway/tasks/team-agent.ts` sends `POST /tasks/chat` with a team `agentId` through `callAiTask` and calls the `/agents/<agentId>/...` JSON endpoints through `callAiGatewayEndpoint`, which shares the base URL, Bearer token, deadline and error-envelope handling with `callAiTask`. Team requests use a 20 s deadline by default. A body wrapped in the success envelope is unwrapped. Billing history can carry a checked draft on the event's `proposal` field. See [Agent chat](../features/agents/agent-chat.md#team-agents).
 
 The browser's team-agent service sends Secretary chat requests to `<gateway>/secretary` using
 the signed-in staff member's Firebase Bearer token. This includes the admin's read-only view,
 whose history requests carry the target StaffId. See [Secretary chat](../features/agents/agent-chat.md#secretary-chat).
+
+### Personal assignment writes
+
+`POST /agents/personal/assignments` takes `{ requestId, assigneeStaffId, detail, dueAt, photos? }`.
+`POST /agents/personal/assignments/:id/done` takes `{ requestId, note?, photos? }`.
+Both use a 45 s client deadline and return `{ assignment }` inside the gateway success envelope.
+The assignment includes the full photo metadata and log. The client defaults a missing log to an
+empty list and skips malformed entries. The gateway error envelope preserves the server message
+and HTTP status for `CONFLICT` (409) and `PAYLOAD_TOO_LARGE` (413). See [Tasks page](../features/agents/tasks-page.md).
 
 ### Team agent event cards
 

@@ -1,7 +1,7 @@
 const MAX_SIZE_BYTES = 200 * 1024
 const MAX_DIMENSION = 1920 // pre-scale cap before quality search — keeps toBlob fast
 
-function fileToImage(file) {
+export function fileToImage(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
     const img = new Image()

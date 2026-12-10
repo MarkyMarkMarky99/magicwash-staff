@@ -41,10 +41,15 @@ A card "Open assignments" closes both views, listing the member's open assignmen
 (`src/data/team-agent/`). It reloads on every visit and on pull-to-refresh. Admins see it on any profile
 and pass the profile's `staffId`; a staff viewer sees it only on their own profile and calls without
 `staffId` (the gateway rejects another id); other viewers and every `device` account see nothing, and
-no request is made. The section is hidden when there are no open assignments; a failed read shows a
-quiet "Could not load assignments" line with Retry. Each item is the shared `AssignmentCard`, with its photo thumbnails (`AssignmentPhotos`) when it has any, without
-the assignee line. For admins a tap opens the Assignments page (`personal-assignments`); for staff the
-cards are not tappable. Visibility rules live in `assignmentAccess` (`src/features/staff/utils/staff-report.ts`).
+no request is made. Visibility rules live in `assignmentAccess` (`src/features/staff/utils/staff-report.ts`).
+
+The card header carries a lime "Tasks" button that opens the [Tasks page](../agents/tasks-page.md) at
+`/agents/personal-assignments?staff=<staffId>` (a push). The card stays visible when there are no open
+assignments and then shows only its header and the button. A failed read shows a quiet "Could not load
+assignments" line with Retry inside the card. Each item is the shared `AssignmentCard`, with its photo
+thumbnails (`AssignmentPhotos`) when it has any, without the assignee line. For admins a tap on an item
+opens the same filtered Tasks page; for staff the cards are not tappable. Staff land on their own tasks
+(the page ignores `?staff` for employees).
 
 Only signed-in StaffIds earn minutes, so names come from `useStaffStore().nameOf`; an unknown id
 shows as itself. Department labels are English; tickets whose id prefix is unknown show as Other.

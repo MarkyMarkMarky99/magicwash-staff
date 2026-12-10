@@ -10,6 +10,7 @@ const MAX_MESSAGE_LENGTH = 4000
 const HISTORY_MAX_LIMIT = 500
 const MAX_IMAGES = 3
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const ASSIGNMENT_WRITE_TIMEOUT_MS = 45_000
 
 const assignmentPhotoStageSchema = z.enum(['brief', 'proof'])
 
@@ -53,6 +54,12 @@ const assignmentPhotoSchema = z.object({
 
 const assignmentPhotoUrlSchema = z.object({ id: z.string(), url: z.string(), expiresAt: z.string() })
 
+const assignmentLogEntrySchema = z.object({
+  at: z.string(),
+  by: z.record(z.string(), z.unknown()),
+  change: z.string(),
+})
+
 const assignmentSchema = z.object({
   id: z.coerce.string(),
   version: z.coerce.number().nullish(),
@@ -72,6 +79,8 @@ const assignmentSchema = z.object({
   dueNotified: z.boolean().nullish(),
   failedDeliveries: z.coerce.number().nullish(),
   photos: z.array(assignmentPhotoSchema).default([]),
+  log: z.array(assignmentLogEntrySchema.nullable().catch(null)).catch([]).default([])
+    .transform(entries => entries.filter(entry => entry !== null)),
 })
 
 const acceptedSchema = z.object({ accepted: z.literal(true), turnId: z.coerce.string(), eventId: z.coerce.string() })
@@ -87,7 +96,7 @@ const remindersSchema = z.object({ reminders: z.array(reminderSchema) })
 const cancelledReminderSchema = z.object({ reminder: reminderSchema })
 const assignmentsSchema = z.object({ assignments: z.array(assignmentSchema) })
 const assignmentPhotoUrlsSchema = z.object({ photos: z.array(assignmentPhotoUrlSchema) })
-const cancelledAssignmentSchema = z.object({ assignment: assignmentSchema })
+const assignmentResultSchema = z.object({ assignment: assignmentSchema })
 const pushKeySchema = z.object({ publicKey: z.string().regex(/^[A-Za-z0-9_-]+={0,2}$/) })
 const emptyResultSchema = z.object({}).strict()
 const notesSchema = z.object({
@@ -122,6 +131,21 @@ export interface TeamAgentAccess {
 
 export type TeamAgentGatewayAccess = Omit<TeamAgentAccess, 'agentId' | 'staffId' | 'staffName'>
 export type PersonalAssignmentsAccess = TeamAgentGatewayAccess
+
+interface AssignmentWriteInput {
+  requestId: string
+  photos?: { data: string, caption?: string }[]
+}
+
+export interface CreatePersonalAssignmentInput extends AssignmentWriteInput {
+  assigneeStaffId: string
+  detail: string
+  dueAt: string | null
+}
+
+export interface CompletePersonalAssignmentInput extends AssignmentWriteInput {
+  note?: string
+}
 
 function agentPath(access: TeamAgentAccess, suffix: string, query: URLSearchParams = new URLSearchParams()): string {
   if (access.staffId) query.set('staffId', access.staffId)
@@ -200,11 +224,25 @@ export async function listPersonalAssignments(
   return (await readEndpoint(access, 'GET', path, assignmentsSchema)).assignments
 }
 
+export async function createPersonalAssignment(
+  access: PersonalAssignmentsAccess, input: CreatePersonalAssignmentInput,
+): Promise<TeamAgentAssignment> {
+  const path = '/agents/personal/assignments'
+  return (await readEndpoint(access, 'POST', path, assignmentResultSchema, input, ASSIGNMENT_WRITE_TIMEOUT_MS)).assignment
+}
+
+export async function completePersonalAssignment(
+  access: PersonalAssignmentsAccess, id: string, input: CompletePersonalAssignmentInput,
+): Promise<TeamAgentAssignment> {
+  const path = `/agents/personal/assignments/${encodeURIComponent(id)}/done`
+  return (await readEndpoint(access, 'POST', path, assignmentResultSchema, input, ASSIGNMENT_WRITE_TIMEOUT_MS)).assignment
+}
+
 export async function cancelPersonalAssignment(
   { id, ...access }: PersonalAssignmentsAccess & { id: string },
 ): Promise<TeamAgentAssignment> {
   const path = `/agents/personal/assignments/${encodeURIComponent(id)}/cancel`
-  return (await readEndpoint(access, 'POST', path, cancelledAssignmentSchema)).assignment
+  return (await readEndpoint(access, 'POST', path, assignmentResultSchema)).assignment
 }
 
 export const MAX_ASSIGNMENT_PHOTO_URLS = 20
