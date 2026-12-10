@@ -30,7 +30,7 @@ const entries = computed(() => [{ staffId: null as string | null, name: 'Everyon
         @click="toggle"
       >
         <span class="min-w-0 truncate">{{ label }}</span>
-        <span class="material-symbols-outlined -my-1 shrink-0 text-[18px] transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true">arrow_drop_down</span>
+        <span class="material-symbols-outlined shrink-0 text-[14px] transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
       </button>
     </template>
     <template #default="{ close }">
