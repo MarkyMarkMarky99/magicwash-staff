@@ -34,10 +34,10 @@ const due = computed(() => taskDueParts(props.task))
 const pill = computed(() => taskDuePill(props.task, props.now))
 const assignee = computed(() => props.task.assigneeName ?? props.task.assigneeStaffId)
 const failed = computed(() => props.task.failedDeliveries ?? 0)
-const framed = computed(() => isOpen.value)
 const overdue = computed(() => state.value === 'overdue')
+const framed = computed(() => overdue.value)
 const frameVars = computed(() => ({
-  '--task-edge': overdue.value ? 'var(--color-warning)' : 'var(--color-primary)',
+  '--task-edge': 'var(--color-warning)',
   '--task-shade': 'color-mix(in srgb, var(--task-edge) 70%, black)',
 }))
 

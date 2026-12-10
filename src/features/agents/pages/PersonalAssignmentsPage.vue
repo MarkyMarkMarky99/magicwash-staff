@@ -18,7 +18,7 @@ import { usePersonalAssignmentsStore } from '@/data/team-agent/personal-assignme
 import type { TeamAgentAssignment } from '@/data/team-agent/team-agent.service'
 import { useTaskOverlay } from '../composables/useTaskOverlay'
 import { useTaskPhotos } from '../composables/useTaskPhotos'
-import { compareClosedTasks, compareOpenTasks } from '../utils/task-display'
+import { compareClosedTasks, compareOpenTasks, taskState } from '../utils/task-display'
 import TaskDetailSheet from '../components/TaskDetailSheet.vue'
 import TaskDoneSheet from '../components/TaskDoneSheet.vue'
 import TaskNewSheet from '../components/TaskNewSheet.vue'
@@ -287,7 +287,7 @@ onUnmounted(() => {
           :title="section.title"
           :subtitle="section.subtitle"
           :collapsible="section.collapsible"
-          :framed="section.key === 'open'"
+          :framed="section.key === 'open' && section.tasks.some(task => taskState(task, now) === 'overdue')"
         >
           <template v-if="index === 0 && isAdmin" #action>
             <StickerFab size="sm" label="New" aria-label="New task" :disabled="sheetSaving" @click="newOverlay.open('1')">
