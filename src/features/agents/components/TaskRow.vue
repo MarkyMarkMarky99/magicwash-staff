@@ -4,7 +4,6 @@ import type { TeamAgentAssignment } from '@/data/team-agent/team-agent.service'
 import BaseBadge from '@/shared/components/BaseBadge.vue'
 import BaseSwipeCard from '@/shared/components/BaseSwipeCard.vue'
 import ThumbStatusBubble from '@/shared/components/ThumbStatusBubble.vue'
-import { assignmentCreatorText, assignmentOrderText } from '@/shared/utils/assignment-display'
 import { taskDueParts, taskDuePill, taskState, taskStateLabel, taskStateTone } from '../utils/task-display'
 
 const props = defineProps<{
@@ -37,10 +36,6 @@ const pill = computed(() => taskDuePill(props.task, props.now))
 const statusLine = computed(() => (due.value ? `${stateLabel.value} · ${due.value.time}` : stateLabel.value))
 const assignee = computed(() => props.task.assigneeName ?? props.task.assigneeStaffId)
 const failed = computed(() => props.task.failedDeliveries ?? 0)
-const meta = computed(() => {
-  const creator = assignmentCreatorText(props.task)
-  return [assignmentOrderText(props.task), creator ? `By ${creator}` : ''].filter(Boolean).join(' · ')
-})
 const framed = computed(() => isOpen.value)
 const overdue = computed(() => state.value === 'overdue')
 const frameVars = computed(() => ({
@@ -127,7 +122,6 @@ defineExpose({ close, contains })
           </p>
           <p class="mt-1 font-label text-[10px] font-extrabold uppercase" :class="taskStateTone(state)">{{ statusLine }}</p>
           <p class="mt-1 line-clamp-2 whitespace-pre-wrap break-words font-body text-xs leading-snug [overflow-wrap:anywhere]">{{ task.detail }}</p>
-          <p v-if="meta" class="mt-1 truncate font-label text-[11px] text-on-surface-variant">{{ meta }}</p>
         </div>
         <div class="relative h-14 w-14">
           <button v-if="thumb" type="button" class="grid h-full w-full place-items-center overflow-hidden rounded-[10px] bg-surface-container focus-visible:outline-2 focus-visible:outline-lime" :aria-label="`View task photos for ${assignee}`" @mousedown="suppressTap = true" @touchstart="photoTouchStart" @touchend="photoTouchEnd" @click="suppressTap = false; emit('photo')">
