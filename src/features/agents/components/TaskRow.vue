@@ -107,7 +107,7 @@ defineExpose({ close, contains })
       <div class="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3 px-3 py-2.5">
         <div class="relative h-14 w-14">
           <button v-if="thumb" type="button" class="grid h-full w-full place-items-center overflow-hidden rounded-[10px] bg-surface-container focus-visible:outline-2 focus-visible:outline-lime" :aria-label="`View task photos for ${assignee}`" @mousedown="suppressTap = true" @touchstart="photoTouchStart" @touchend="photoTouchEnd" @click="suppressTap = false; emit('photo')">
-            <img v-if="thumb.url" :src="thumb.url" alt="" class="h-full w-full object-cover" loading="lazy" @error="emit('photoError')" />
+            <img v-if="thumb.url" :src="thumb.url" alt="" draggable="false" class="h-full w-full object-cover" loading="lazy" @error="emit('photoError')" />
             <span v-else class="material-symbols-outlined text-[22px] text-on-surface-variant" aria-hidden="true">image</span>
           </button>
           <span v-else class="grid h-full w-full place-items-center rounded-[10px] bg-surface-container">
