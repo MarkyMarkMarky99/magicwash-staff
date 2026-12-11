@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { employeeRoles } from '../../../contracts/staff/staff-api.schema.js'
-import { can, employeeRolesForTable } from '../../../shared/permissions/permission-table.js'
+import { can, employeeRolesForTable, permissionRows } from '../../../shared/permissions/permission-table.js'
 
 assert.deepEqual(employeeRolesForTable, employeeRoles)
 assert.equal(can('admin', 'DELETE', '/anything'), true)
@@ -21,6 +21,13 @@ for (const path of ['/customers', '/invoices', '/package-transactions']) {
 }
 for (const path of ['/work-orders/example', '/job-tickets/example']) {
   assert.equal(can('billing', 'PATCH', path), false, 'Billing PATCH ' + path)
+}
+// Billing reads every route some employee role reads, and writes nothing.
+for (const row of permissionRows) {
+  if (row.method === 'GET' && row.roles.length > 0) {
+    assert.ok(row.roles.includes('billing'), 'Billing reads ' + row.path)
+  }
+  if (row.method !== 'GET') assert.ok(!row.roles.includes('billing'), 'Billing must not ' + row.method + ' ' + row.path)
 }
 for (const role of employeeRoles) {
   assert.equal(can(role, 'GET', '/staff'), true)

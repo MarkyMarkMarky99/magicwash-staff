@@ -10,8 +10,8 @@ version (split routes on `/invoices`). Reverses the 2026-11-25 decision in
   A person approves a pending invoice; after approval the billing account can only read it.
 - 2026-12-07: no Finance role for people yet; only admin issues bills.
 - 2026-12-11: the billing account must not hold `customer_service`: that role creates customers,
-  edits orders, closes tickets and spends package credit. It gets its own role: reads plus invoice
-  drafts only.
+  edits orders, closes tickets and spends package credit. It gets its own role: reads everything an
+  employee can read, writes only invoice drafts.
 - 2026-12-11: drafts get their own resource, `/invoice-drafts`, instead of changing `/invoices`.
   It is named for the data, not the caller; any role granted it may use it.
 - 2026-12-11: the invoice number is assigned when the draft is created; its month is the creation
@@ -38,11 +38,10 @@ Ships without any draft write. Goal: น้องออกบิล on the webap
   picker and both Staff sheet parsers follow the enum. Until this ships, a Staff row with role
   `billing` is dropped from sign-in, so deploy before switching any row.
 - Owner's permission table artifact, new version, then commit its exact export:
-  - `billing` reads: customers (list, detail), work orders (list, detail), order items (list,
-    detail; work-order detail reads only the first 500 lines, so the agent pages `/order-items`),
-    order garments, laundry items, laundry photos, order images, after photos, laundry item photos,
-    invoices (list, detail), invoice items, price list, and the staff reads every role already has
-    (`/staff`, `/staff/:id`, `/staff/directory`, `/staff/me`). No write route.
+  - `billing` reads every route any employee role reads (owner, 2026-12-11: read everything, write
+    only invoice drafts); routes that are admin-only for every role stay admin-only. No write
+    route until Stage 2. Work-order detail reads only the first 500 lines, so the agent pages
+    `/order-items`.
   - `customerService` gains `GET /invoice-items`. It already reads every invoice in full; the new
     route adds line IDs and search across invoices.
 - Side effect to accept: `billing` counts as an employee role, so it is also eligible for
