@@ -5,6 +5,8 @@
 - Deferred by the user on 2026-09-11 because a shared read-layer change could break unknown call sites.
 - Do not start or re-propose it as the next task without user direction.
 - Preserve frontend compensation until its replacement has been verified against live responses.
+- 2026-12-11: owner agreed the API should emit ISO (`yyyy-MM-dd`, Bangkok `yyyy-MM-dd HH:mm:ss`) but said not to fix yet.
+- 2026-12-11 live scan: `Date(...)` leaks from work-orders, order-items, laundry-items, laundry-photos, order-images, payments, appointments, job-tickets.
 
 ## Resume
 
