@@ -5,7 +5,6 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
-- **`feat/invoice-drafts`** — DRAFT-only invoice CRUD for the billing role (Stage 2); webapp built, MagicwashAI side pending; see `.user/memory/feat-invoice-drafts.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items (incl. permission-gap point 5) in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.
@@ -22,7 +21,7 @@
   - Chats DMs (plan `docs/plans/direct-chat.md`): translation is now on demand (Translate button, one Sol batch), not yet tried by staff on a phone; DM push live (sender name), not checked on a phone; empty divider under Secretary switch when off.
   - Tasks page (`docs/features/agents/tasks-page.md`): live 2026-12-11; photo orientation and large uploads through the tunnel not yet checked on a phone.
   - Billing assistant น้องออกบิล (plan `docs/plans/billing-assistant.md`): live, AI composes lines freely; card photo thumbnails not yet checked with real photos on a phone.
-  - Billing role Stage 1 live 2026-12-11 (plan `docs/plans/billing-agent-invoice-writes.md`); next: Stage 2 `/invoice-drafts` (not started), one thread per bill (shared thread leaked old chat into a test draft).
+  - Billing drafts (plan `docs/plans/billing-agent-invoice-writes.md`): Stage 1+2 deployed 2026-12-11; real-chat draft test pending; one thread per bill still open (shared thread leaked old chat into a test draft).
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
 - **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
