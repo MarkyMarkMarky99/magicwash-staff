@@ -5,7 +5,6 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
-- **`feat/invoice-items-route`** — billing role Stage 1 webapp side committed, not deployed; see `.user/memory/feat-invoice-items-route.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items (incl. permission-gap point 5) in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.
@@ -22,6 +21,7 @@
   - Chats DMs (plan `docs/plans/direct-chat.md`): translation is now on demand (Translate button, one Sol batch), not yet tried by staff on a phone; DM push live (sender name), not checked on a phone; empty divider under Secretary switch when off.
   - Tasks page (`docs/features/agents/tasks-page.md`): live 2026-12-11; photo orientation and large uploads through the tunnel not yet checked on a phone.
   - Billing assistant น้องออกบิล (plan `docs/plans/billing-assistant.md`): live, AI composes lines freely; card photo thumbnails not yet checked with real photos on a phone.
+  - Billing role Stage 1 (plan `docs/plans/billing-agent-invoice-writes.md`): webapp on main 2026-12-11; cutover (AI-billing role, MagicwashAI `feat/billing-webapp-api`) in progress; Stage 2 `/invoice-drafts` not started.
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
 - **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
