@@ -66,3 +66,12 @@ export const invoiceRoutes: GatewayModuleRoutes = {
     PATCH: async (req) => ok(await invoiceService.update(req.params.id, req.body, requireStaffId(req))),
   }),
 }
+
+export const invoiceItemRoutes: GatewayModuleRoutes = {
+  collection: new ApiHandler({
+    GET: async (req) => {
+      const { items, pagination } = await invoiceService.listItems(req.query)
+      return { status: 200, body: paginatedBody(items, pagination) }
+    },
+  }),
+}

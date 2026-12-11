@@ -66,6 +66,12 @@ both as nullable fields. `GET /api/invoices?orderId=<id>` matches an invoice if 
 has that `source_order_id`. The service filters the full-load reads before pagination and retains
 every line when calculating the matching invoices' totals.
 
+`GET /api/invoice-items` skips deleted headers, treats invoice status as `ISSUED` after trimming
+and uppercasing, and requires a matching header, invoice number, and line ID. It applies
+`orderId` to the line's source order. Lines on `CYCLE` invoices return a null source order
+and never match this filter. Results sort by issue date descending, invoice number descending,
+then line number ascending before pagination.
+
 ## Placement Rule
 
 Declare `fieldMap` and `jsonColumns` on the module or the named service that owns it (e.g. `customer.module.ts`, or `invoice.service.ts` for invoices), never on the repository.

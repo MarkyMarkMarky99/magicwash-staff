@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { jobTicketDepartmentSchema } from '../job-tickets/job-ticket-api.schema.js'
 import type { ModuleApiContract } from '../shared/module-api-contract.js'
 
-export const employeeRoles = ['staff', 'intake', 'customer_service', 'delivery'] as const
+export const employeeRoles = ['staff', 'intake', 'customer_service', 'delivery', 'billing'] as const
 
 export function isEmployeeRole(role: unknown): role is (typeof employeeRoles)[number] {
   return employeeRoles.some((employeeRole) => employeeRole === role)

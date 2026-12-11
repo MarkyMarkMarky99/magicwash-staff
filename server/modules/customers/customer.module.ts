@@ -1,6 +1,8 @@
 import { bodyWithSessionActor } from '../../shared/http/session-actor.js'
 import { z } from 'zod'
 import { customerApiContract } from '../../../contracts/customers/customer-api.schema.js'
+import { normalizeCustomerPhoneForSearch } from '../../../shared/utils/customer-search.js'
+import { ReadQueryDTO } from '../../shared/dtos/read-query.dto.js'
 import { BaseCrudService } from '../../shared/services/base-crud.service.js'
 import type { ApiRowFromFieldMap } from '../../shared/repositories/base.repository.js'
 import { createCrudRoutes } from '../../shared/http/crud-routes.js'
@@ -64,7 +66,25 @@ export const customerService: CustomerService = new BaseCrudService({
   repository: () => {
     const repository = getCustomersRepository()
     return {
-      read: repository.read.bind(repository),
+      read: async (query?: ReadQueryDTO<Partial<CustomerDbRow>>) => {
+        const phoneKeyword = normalizeCustomerPhoneForSearch(query?.search?.keyword)
+        if (!query || !phoneKeyword) return repository.read(query)
+
+        const [textMatches, sortedCustomers] = await Promise.all([
+          repository.read(new ReadQueryDTO({ ...query, pagination: undefined })),
+          repository.read(new ReadQueryDTO({ ...query, search: undefined, pagination: undefined })),
+        ])
+        const textMatchIds = new Set(textMatches.map((customer) => customer.CustomerID))
+        const matches = sortedCustomers.filter((customer) =>
+          textMatchIds.has(customer.CustomerID)
+          || normalizeCustomerPhoneForSearch(customer.Phone).includes(phoneKeyword),
+        )
+        if (!query.pagination) return matches
+
+        const { page, perPage } = query.pagination
+        const start = (page - 1) * perPage
+        return matches.slice(start, start + perPage)
+      },
       append: repository.append.bind(repository),
       update: async (customerId: string, patch: Partial<CustomerDbRow>) => {
         if (typeof patch.Phone === 'string') {

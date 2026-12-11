@@ -12,6 +12,16 @@ assert.equal(can('intake', 'GET', '/job-tickets/department-work'), true)
 assert.equal(can('delivery', 'GET', '/orders'), true)
 assert.equal(can('delivery', 'POST', '/customers'), false)
 assert.equal(can('staff', 'GET', '/staff/directory'), true)
+assert.equal(can('customer_service', 'GET', '/invoice-items'), true)
+for (const path of ['/invoice-items', '/customers', '/order-items', '/price-list', '/staff/me']) {
+  assert.equal(can('billing', 'GET', path), true, 'Billing GET ' + path)
+}
+for (const path of ['/customers', '/invoices', '/package-transactions']) {
+  assert.equal(can('billing', 'POST', path), false, 'Billing POST ' + path)
+}
+for (const path of ['/work-orders/example', '/job-tickets/example']) {
+  assert.equal(can('billing', 'PATCH', path), false, 'Billing PATCH ' + path)
+}
 for (const role of employeeRoles) {
   assert.equal(can(role, 'GET', '/staff'), true)
   assert.equal(can(role, 'GET', '/staff/id'), true)

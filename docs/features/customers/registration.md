@@ -26,6 +26,13 @@ Staff register a new customer from `/customers/new`. The server assigns the cust
 
 Random choice from ~17,000 free labels makes two concurrent registrations picking the same label unlikely. The reservation does not fully prevent it: two requests can still pick and write the same row. Accepted risk.
 
+## Customer list search
+
+`GET /api/customers` matches a keyword against customer labels, names, and addresses, and
+also looks for a substring in the phone number. Phone matching removes non-digits from
+both values and repeatedly removes leading 66 or 0 prefixes. An empty normalized keyword
+skips phone matching. The endpoint applies the combined matches before pagination.
+
 ## Price group contract
 
 Customers column U is `PriceGroup`, after column T `DeletedAt`, and maps to API `priceGroup`.

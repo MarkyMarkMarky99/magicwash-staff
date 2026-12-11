@@ -13,6 +13,7 @@ const ROLE_LABELS: Record<StaffRole, string> = {
   staff: 'Staff',
   intake: 'Intake',
   customer_service: 'Customer Service',
+  billing: 'Billing',
   delivery: 'Delivery',
 }
 

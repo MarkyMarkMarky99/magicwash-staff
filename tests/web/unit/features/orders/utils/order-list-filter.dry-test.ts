@@ -22,11 +22,13 @@ assert.deepEqual(ids(''), ['z'])
 assert.deepEqual(ids('  ', 'dueDate'), ['a'])
 assert.deepEqual(ids('', 'createdAt'), ['a'])
 assert.deepEqual(ids('', 'createdAt', '2026-10-04'), ['z'])
-for (const keyword of [' abc ', 'ALICE', '12345678', 'riverside']) {
+for (const keyword of [' abc ', 'ALICE', '12345678', '+66 (0)81-234', 'riverside']) {
   assert.deepEqual(ids(keyword, 'receivedDate', '1900-01-01'), ['z'], 'customer search ignores date')
 }
 assert.deepEqual(ids(' order-123 '), ['z'])
-assert.deepEqual(ids('inv-456'), ['a'], 'invoice search ignores date')
+assert.deepEqual(ids('inv-456'), ['z', 'a'], 'keyword can match both a normalized phone and an invoice number')
+assert.deepEqual(ids('inv-456x'), ['z'], 'phone search uses the digits of the keyword')
+assert.deepEqual(ids('+66 (0)'), [], 'phone search ignores an empty normalized keyword')
 assert.deepEqual(ids('order-789'), ['unknown'], 'unknown customers can still match order fields')
 assert.deepEqual(ids('order-'), ['z', 'unknown'], 'matching keeps input order')
 assert.deepEqual(ids('Alice'), ['z'], 'unknown customers cannot match customer fields or note')

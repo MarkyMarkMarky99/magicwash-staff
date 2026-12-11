@@ -28,12 +28,12 @@ function response(text: string): Response {
   } as Response
 }
 
-function gvizBody(columns: string[], values: unknown[]): string {
+function gvizBody(columns: string[], values: unknown[], ...additionalRows: unknown[][]): string {
   return `google.visualization.Query.setResponse(${JSON.stringify({
     status: 'ok',
     table: {
       cols: columns.map((id) => ({ id })),
-      rows: [{ c: values.map((value) => (value === null ? null : { v: value })) }],
+      rows: [values, ...additionalRows].map((row) => ({ c: row.map((value) => (value === null ? null : { v: value })) })),
     },
   })});`
 }
@@ -152,6 +152,53 @@ test('Customers service wiring maps rows, folds detail ids, and declares registr
       assert.match(methodNotAllowed?.headers?.Allow ?? '', /PATCH/)
 
       assert.equal(calls.length, 0)
+    },
+  )
+})
+
+test('Customers combines the existing text query with normalized phone results before paging', async () => {
+  const columns = ['B', 'C', 'D', 'E', 'F', 'M']
+  const first = ['miss', 'AAA', 'First customer', '0890000000', null, 'Regular']
+  const formatted = ['phone', 'BBB', 'Phone match', '+66 (0)81-111-1111', null, 'Regular']
+  const text = ['text', 'CCC', 'Text match', '0899999999', '+66 (0)81', 'Regular']
+  await withMockFetch(
+    async (url) => {
+      const query = new URL(url).searchParams.get('tq') ?? ''
+      assert.match(query, /M = 'Regular'/)
+      assert.match(query, /order by C asc/)
+      assert.doesNotMatch(query, /limit|offset/)
+      if (query.includes(' contains ')) {
+        assert.match(query, /C contains '\+66 \(0\)81' or D contains '\+66 \(0\)81' or F contains '\+66 \(0\)81'/)
+        return response(gvizBody(columns, text))
+      }
+      return response(gvizBody(columns, first, formatted, text))
+    },
+    async (calls) => {
+      const service = await productionCustomerService()
+      const query = { keyword: '+66 (0)81', customerType: 'Regular', perPage: 1 }
+      const firstPage = await service.list({ ...query, page: 1 })
+      const secondPage = await service.list({ ...query, page: 2 })
+      assert.deepEqual(firstPage.items.map((row) => row.customerId), ['phone'])
+      assert.deepEqual(secondPage.items.map((row) => row.customerId), ['text'])
+      assert.deepEqual(secondPage.pagination, { page: 2, perPage: 1 })
+      assert.equal(calls.length, 4)
+    },
+  )
+})
+
+test('Customers keeps text-only search when phone normalization leaves no digits', async () => {
+  await withMockFetch(
+    async (url) => {
+      const query = new URL(url).searchParams.get('tq') ?? ''
+      assert.match(query, /D contains '\+66 \(0\)'/)
+      assert.match(query, /limit 1/)
+      return response(gvizBody(['B', 'D', 'E'], ['text', '+66 (0) customer', '0899999999']))
+    },
+    async (calls) => {
+      const service = await productionCustomerService()
+      const result = await service.list({ keyword: '+66 (0)', perPage: 1 })
+      assert.deepEqual(result.items.map((row) => row.customerId), ['text'])
+      assert.equal(calls.length, 1)
     },
   )
 })

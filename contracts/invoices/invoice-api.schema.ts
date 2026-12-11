@@ -43,6 +43,19 @@ export const invoiceListQuerySchema = z.object({
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 })
 
+export const invoiceItemListQuerySchema = z.object({
+  customerId: z.string().min(1).optional(),
+  orderId: z.string().min(1).optional(),
+  sku: z.string().min(1).optional(),
+  keyword: z.string().optional(),
+  invoiceItemIds: z.string()
+    .regex(/^[^,]+(?:,[^,]+){0,199}$/, 'must contain 1 to 200 comma-separated invoice item IDs')
+    .describe('Comma-separated exact invoice item IDs, up to 200.')
+    .optional(),
+  page: z.coerce.number().int().positive().default(API_PAGINATION_DEFAULTS.page),
+  perPage: z.coerce.number().int().positive().max(500).default(50),
+})
+
 // Adjustment order is significant; preserve it unchanged.
 
 export const invoiceAdjustmentCalculationSchema = z.enum(['FIXED', 'PERCENT'])
@@ -218,6 +231,15 @@ export const invoiceListResponseSchema = invoiceDetailResponseSchema.pick({
   grandTotal: true,
   paidAmount: true,
   balanceDue: true,
+})
+
+export const invoiceItemListResponseSchema = invoiceItemSchema.omit({ adjustments: true }).extend({
+  invoiceItemId: z.string(),
+  invoiceNumber: z.string(),
+  issuedDate: z.string(),
+  customerId: z.string(),
+  sourceOrderId: z.string().nullable(),
+  serviceType: z.string().nullable(),
 })
 
 // Keep write-stage outcomes distinct: retry safety depends on what may have persisted.

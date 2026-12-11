@@ -6,7 +6,7 @@ import {
   staffFormFromRow,
   updateStaffPayload,
 } from '../../../../../../src/features/staff/utils/staff-form-payload'
-import { staffBadges, staffStanding } from '../../../../../../src/features/staff/utils/staff-presentation'
+import { STAFF_ROLE_OPTIONS, staffBadges, staffStanding } from '../../../../../../src/features/staff/utils/staff-presentation'
 
 const row = {
   staffId: 'STF-001',
@@ -26,7 +26,9 @@ assert.deepEqual(created, { name: 'สมชาย', phone: '0812345678', addres
 assert.equal(registerStaffBodySchema.safeParse(created).success, true)
 assert.equal(registerStaffBodySchema.safeParse(createStaffPayload(emptyStaffForm())).success, false, 'empty create form is invalid')
 
+assert.deepEqual(STAFF_ROLE_OPTIONS.find(({ value }) => value === 'billing'), { value: 'billing', label: 'Billing' })
 const original = staffFormFromRow(row)
+assert.deepEqual(updateStaffPayload({ ...original, role: 'billing' }, original), { role: 'billing' })
 assert.deepEqual(updateStaffPayload({ ...original }, original), {}, 'unchanged form sends nothing')
 assert.deepEqual(
   updateStaffPayload({ ...original, name: 'สมศักดิ์', role: 'staff', active: true, startDate: '2026-10-01' }, original),

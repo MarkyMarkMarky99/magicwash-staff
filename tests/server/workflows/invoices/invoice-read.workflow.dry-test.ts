@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { invoiceItemListResponseSchema } from '../../../../contracts/invoices/invoice-api.schema.js'
+import { apiPaginatedSchema } from '../../../../contracts/shared/api.schema.js'
+import { resolveRoute } from '../../../../server/api/route-registry.js'
 import type { ApiHandlerRequest } from '../../../../server/shared/http/api-handler.js'
 
 process.env.INVOICES_SPREADSHEET_ID = 'invoices-spreadsheet-id'
@@ -138,6 +141,23 @@ test('GET item returns 404 for an absent source header', async () => {
     assert.equal(result.status, 404)
     assert.equal((result.body as { success: boolean }).success, false)
   })
+})
+
+test('invoice-items registry entry serves a paginated, GET-only collection', async () => {
+  const { collection, item } = await resolveRoute('invoice-items')
+  assert.equal(item, undefined)
+  await withMockSources([invoiceRow('INV-0001', '2026-07-01')], async () => {
+    const result = await collection.handleRequest(getRequest({ invoiceItemIds: 'item0001' }))
+    assert.equal(result.status, 200)
+    assert.equal(invoiceItemListResponseSchema.keyof().safeParse('invoiceStatus').success, false)
+    const body = apiPaginatedSchema(invoiceItemListResponseSchema).parse(result.body)
+    assert.deepEqual(body.data.map((row) => row.invoiceItemId), ['item0001'])
+    assert.deepEqual(body.meta.pagination, { total: 1, page: 1, perPage: 50, totalPages: 1 })
+  })
+
+  const result = await collection.handleRequest({ ...getRequest(), method: 'POST' })
+  assert.equal(result.status, 405)
+  assert.equal(result.headers?.Allow, 'GET')
 })
 
 for (const item of tests) await item.run()

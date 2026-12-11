@@ -9,7 +9,10 @@ import {
   customerPackageApiContract as customerPackages,
 } from '../../../contracts/customer-packages/customer-package-api.schema.js'
 import { customerApiContract as customers } from '../../../contracts/customers/customer-api.schema.js'
-import { createInvoiceResponseSchema, invoiceApiContract as invoices, invoicePrintRequestSchema, invoicePrintResponseSchema } from '../../../contracts/invoices/invoice-api.schema.js'
+import {
+  createInvoiceResponseSchema, invoiceApiContract as invoices, invoiceItemListQuerySchema,
+  invoiceItemListResponseSchema, invoicePrintRequestSchema, invoicePrintResponseSchema,
+} from '../../../contracts/invoices/invoice-api.schema.js'
 import { issueReportApiContract as issueReports } from '../../../contracts/issue-reports/issue-report-api.schema.js'
 import { itemsApiContract as items } from '../../../contracts/items/items-api.schema.js'
 import {
@@ -102,6 +105,7 @@ export const apiCatalog = [
   route('GET', '/invoices/:id', 'Get an invoice with its items and payments.', { response: invoices.response.detail }),
   route('POST', '/invoices', 'Create an invoice.', { body: invoices.request.create, response: createInvoiceResponseSchema }),
   route('PATCH', '/invoices/:id', 'Update an invoice’s status.', { body: invoices.request.update, response: invoices.response.update }),
+  route('GET', '/invoice-items', 'List invoice lines across invoices with their IDs.', { query: invoiceItemListQuerySchema, response: invoiceItemListResponseSchema }),
 
   route('GET', '/issue-reports', 'List reported issues.', { query: issueReports.query.list, response: issueReports.response.list }),
   route('GET', '/issue-reports/:id', 'Get an issue report by ID.', { response: issueReports.response.detail }),

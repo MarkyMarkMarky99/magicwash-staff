@@ -60,6 +60,11 @@ dry test enforces one entry per method and path.
 
 ## Modules, mapping, and reads
 
+`GET /api/invoice-items` is available to admins, Customer Service, and Billing. It searches
+lines of live `ISSUED` invoices and returns invoice item IDs. Optional filters combine with AND and
+match customer ID, source order ID, exact SKU, a case-insensitive description substring, or up to
+200 comma-separated exact invoice item IDs.
+
 Routes use `createCrudRoutes(service, api)` unless the flow is genuinely nonstandard. Modules own
 `fieldMap` and `jsonColumns`; repositories know only physical database column names and never
 import contracts or modules. Complex joins, multi-sheet workflows, and nonstandard outcomes use a
@@ -338,7 +343,7 @@ The gateway leaves `portal` and `delivery-tracking` public. The `staff` module v
 public keys for `FIREBASE_PROJECT_ID` and must carry a verified email.
 The restricted `Staff` tab in `STAFF_SPREADSHEET_ID` is read through the authenticated Sheets
 API, never GViz. The active allowlist includes `admin`, `staff`, `intake`, `customer_service`,
-and `delivery` roles and is cached for 60 seconds. Successful staff POST and PATCH
+`delivery`, and `billing` roles and is cached for 60 seconds. Successful staff POST and PATCH
 invalidate that instance's cache; an older
 in-flight read cannot repopulate the cache after invalidation.
 

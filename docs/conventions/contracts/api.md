@@ -46,6 +46,7 @@ Field requirements inside `create` and `update` are feature-specific. Check the 
 - If `request` exists, include both `create` and `update`; there is no `delete` slot.
 - Keep API fields application-facing; do not expose physical Sheet structure.
 - The invoice list returns the shared paginated envelope with a real total.
+- `GET /api/invoice-items` lists live issued invoice lines in the same envelope, with a default page size of 50 and a maximum of 500.
 
 ## Boundary
 

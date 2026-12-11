@@ -8,7 +8,8 @@ The order list matches its keyword in the browser over the shared order snapshot
 
 Matching is a case-insensitive substring match with the keyword trimmed. The customer rule is
 `matchesCustomerKeyword` in root `shared/utils/customer-search.ts`, which the customer list page
-also uses, so both screens find the same customers.
+also uses, so both screens find the same customers. Phone matching removes non-digits and
+repeatedly strips leading 66 or 0 from both values before checking for a non-empty substring.
 
 For other `GET /api/work-orders` callers, the same matching rules remain in `WorkOrderService` (`server/modules/work-orders/work-order.service.ts`). With a keyword, the service reads every OrderForm row matching the equality filters (`customerId`,
 `status`) and the Customers sheet in parallel, filters, then pages in memory. Without a keyword or

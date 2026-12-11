@@ -2,6 +2,8 @@ import type { z } from 'zod'
 import {
   invoiceApiContract,
   invoiceCreateSchema,
+  invoiceItemListQuerySchema,
+  invoiceItemListResponseSchema,
   invoiceStatusUpdateSchema,
   type CreateInvoiceResponse,
   type InvoiceAdjustmentInput,
@@ -151,14 +153,24 @@ export interface InvoiceViewReader {
 type InvoiceListQuery = z.infer<typeof invoiceApiContract.query.list>
 type InvoiceListResponse = z.infer<typeof invoiceApiContract.response.list>
 type InvoiceDetailResponse = z.infer<typeof invoiceApiContract.response.detail>
+type InvoiceItemListResponse = z.infer<typeof invoiceItemListResponseSchema>
 
-export interface InvoiceListResult {
-  items: InvoiceListResponse[]
+export interface InvoiceListResult<TItem = InvoiceListResponse> {
+  items: TItem[]
   pagination: {
     total: number
     page: number
     perPage: number
     totalPages: number
+  }
+}
+
+function paginateInvoiceRows<TItem>(rows: TItem[], page: number, perPage: number): InvoiceListResult<TItem> {
+  const total = rows.length
+  const start = (page - 1) * perPage
+  return {
+    items: rows.slice(start, start + perPage),
+    pagination: { total, page, perPage, totalPages: Math.ceil(total / perPage) },
   }
 }
 
@@ -170,6 +182,10 @@ function asNumber(value: unknown): number {
 
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : ''
+}
+
+function trimmedCellText(value: unknown): string {
+  return String(value ?? '').trim()
 }
 
 function asNullableString(value: unknown): string | null {
@@ -729,18 +745,68 @@ export class InvoiceService {
     const filtered = rows.filter((row) => this.matchesListQuery(row, validQuery))
     filtered.sort((left, right) => compareInvoiceRows(left, right, validQuery))
 
-    const total = filtered.length
-    const start = (validQuery.page - 1) * validQuery.perPage
+    const { items, pagination } = paginateInvoiceRows(filtered, validQuery.page, validQuery.perPage)
+    return { items: items.map((row) => this.projectListRow(row)), pagination }
+  }
+
+  async listItems(query: ApiQueryParams): Promise<InvoiceListResult<InvoiceItemListResponse>> {
+    const { customerId, orderId, sku, keyword, invoiceItemIds, page, perPage } =
+      parseOrThrow(invoiceItemListQuerySchema, query)
+    const ids = invoiceItemIds === undefined ? undefined : new Set(invoiceItemIds.split(','))
+    const search = keyword?.toLowerCase()
+    const [invoices, items] = await this.readInvoiceSources()
+    const invoicesByNumber = new Map(invoices
+      .filter((invoice) => !trimmedCellText(invoice.deleted_at)
+        && trimmedCellText(invoice.status).toUpperCase() === 'ISSUED')
+      .map((invoice) => [trimmedCellText(invoice.invoice_number), invoice]))
+    const matches: Array<{ itemNo: number; row: InvoiceItemListResponse }> = []
+
+    for (const item of items) {
+      const invoiceNumber = trimmedCellText(item.invoice_number)
+      const invoiceItemId = trimmedCellText(item.invoice_item_id)
+      if (!invoiceNumber || !invoiceItemId) continue
+      const invoice = invoicesByNumber.get(invoiceNumber)
+      if (!invoice) continue
+      const lineCustomerId = trimmedCellText(invoice.customer_id)
+      const sourceOrderId = invoice.billing_type === 'CYCLE' ? null : trimmedCellText(item.source_order_id) || null
+      const lineSku = trimmedCellText(item.sku) || null
+      const description = trimmedCellText(item.description) || null
+      if (customerId !== undefined && lineCustomerId !== customerId) continue
+      if (orderId !== undefined && sourceOrderId !== orderId) continue
+      if (sku !== undefined && lineSku !== sku) continue
+      if (search && !description?.toLowerCase().includes(search)) continue
+      if (ids && !ids.has(invoiceItemId)) continue
+
+      matches.push({
+        itemNo: asNumber(item.item_no),
+        row: {
+          invoiceItemId,
+          invoiceNumber,
+          issuedDate: asDate(invoice.issued_date),
+          customerId: lineCustomerId,
+          sourceOrderId,
+          sourceItemId: trimmedCellText(item.source_item_id) || null,
+          sku: lineSku,
+          serviceType: trimmedCellText(item.service_type) || null,
+          description,
+          unit: trimmedCellText(item.unit) || null,
+          quantity: typeof item.quantity === 'number' ? item.quantity : null,
+          unitPrice: typeof item.unit_price === 'number' ? item.unit_price : null,
+          subtotal: typeof item.subtotal === 'number' ? item.subtotal : null,
+          netTotal: typeof item.net_total === 'number' ? item.net_total : null,
+        },
+      })
+    }
+
+    matches.sort((left, right) =>
+      right.row.issuedDate.localeCompare(left.row.issuedDate)
+      || right.row.invoiceNumber.localeCompare(left.row.invoiceNumber)
+      || left.itemNo - right.itemNo,
+    )
+    const result = paginateInvoiceRows(matches, page, perPage)
     return {
-      items: filtered
-        .slice(start, start + validQuery.perPage)
-        .map((row) => this.projectListRow(row)),
-      pagination: {
-        total,
-        page: validQuery.page,
-        perPage: validQuery.perPage,
-        totalPages: Math.ceil(total / validQuery.perPage),
-      },
+      items: result.items.map(({ row }) => row),
+      pagination: result.pagination,
     }
   }
 
@@ -754,10 +820,16 @@ export class InvoiceService {
     return matches[0]
   }
 
-  private async readInvoices(orderId?: string): Promise<InvoiceDetailResponse[]> {
-    const [invoices, items, payments] = await Promise.all([
+  private readInvoiceSources() {
+    return Promise.all([
       this.invoiceRepository().read(),
       this.invoiceItemReader().read(),
+    ])
+  }
+
+  private async readInvoices(orderId?: string): Promise<InvoiceDetailResponse[]> {
+    const [[invoices, items], payments] = await Promise.all([
+      this.readInvoiceSources(),
       this.paymentRepository().read(),
     ])
     const matchingInvoiceNumbers = orderId === undefined ? null : new Set(items

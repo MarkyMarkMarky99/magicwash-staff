@@ -6,7 +6,7 @@ import { StaffService } from '../../../../server/modules/staff/staff.service.js'
 import { SheetsApiClient, type SheetsApiValue } from '../../../../server/shared/repositories/sheets-api.client.js'
 import { employeeRoles, isEmployeeRole, registerStaffBodySchema, staffRoleSchema, staffSchema, updateStaffBodySchema } from '../../../../contracts/staff/staff-api.schema.js'
 
-assert.deepEqual(employeeRoles, ['staff', 'intake', 'customer_service', 'delivery'])
+assert.deepEqual(employeeRoles, ['staff', 'intake', 'customer_service', 'delivery', 'billing'])
 for (const role of employeeRoles) {
   assert.equal(isEmployeeRole(role), true)
   assert.equal(staffRoleSchema.parse(role), role)

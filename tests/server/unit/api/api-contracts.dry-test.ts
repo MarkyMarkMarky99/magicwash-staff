@@ -62,9 +62,14 @@ for (const role of employeeRoles) {
   assert.ok(keys.has('GET /contracts'))
   if (role === 'customer_service') {
     assert.ok(keys.has('GET /customers/:id'))
+    assert.ok(keys.has('GET /invoice-items'))
     assert.ok(keys.has('POST /customers'))
     assert.ok(!keys.has('POST /invoices'))
     assert.ok(!keys.has('PATCH /customers/:id'))
+  }
+  if (role === 'billing') {
+    assert.ok(keys.has('GET /invoice-items'))
+    assert.ok(routes.every(({ method }) => method === 'GET'))
   }
 }
 

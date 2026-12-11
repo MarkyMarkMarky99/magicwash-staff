@@ -86,6 +86,9 @@ A native Sheets date or datetime cell only matches a typed literal (`date '...'`
 
 Invoice list and detail reads load the complete `Invoices`, `InvoiceItems`, and `Payments` tabs in parallel. `InvoiceService` assembles the read model and applies filters, sorting, and pagination in memory; `InvoicesView` is not an API read source.
 
+`GET /api/invoice-items` reuses the full `Invoices` and `InvoiceItems` reads and joins them in
+memory to return the stored line amounts for live issued invoices without a `Payments` read.
+
 ## Writes
 
 `SheetRepository.append`, `batchAppend`, and `update` use `SheetsApiClient` in `server/shared/repositories/sheets-api.client.ts`.
