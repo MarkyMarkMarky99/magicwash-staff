@@ -97,7 +97,12 @@ memory to return the stored line amounts for live issued invoices without a `Pay
 
 Writes authenticate with a service-account JWT from `google-auth.ts` using `GOOGLE_SERVICE_ACCOUNT_KEY`.
 
-`delete` is gated by write capability: it rejects up front when `writes.delete` is false, and when the capability is enabled it currently always throws `'delete is not supported yet'` — the operation is stubbed, not implemented.
+Physical row deletion is enabled only for InvoiceItems and is used when replacing a draft's
+items. The repository resolves the tab ID and reads the current rows through the authenticated
+Sheets API. It deletes all rows matching the invoice number in one spreadsheet batch update,
+processing the highest row index first. Row positions can change between the lookup and the
+write. Deleting a draft updates its Invoices header with deletion metadata and retains the
+header and item rows.
 
 There is no Apps Script row-write path.
 

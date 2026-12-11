@@ -108,6 +108,7 @@ test('billing history keeps checked drafts and drops invalid proposals without l
     warnings: [{ message: 'Check the photo match', lineIndex: 0 }],
   }
   const invalid = { ...proposal, lines: [{ ...proposal.lines[0], unitPrice: '150' }] }
+  const savedDraft = { ...proposal, draftInvoiceNumber: 'INV261200000043' }
   assert.deepEqual(billingDraftSchema.parse(proposal), proposal)
   assert.equal(billingDraftSchema.safeParse(invalid).success, false)
 
@@ -116,6 +117,7 @@ test('billing history keeps checked drafts and drops invalid proposals without l
     return Response.json({
       events: [
         { ...event, id: 'valid', kind: 'agent', proposal },
+        { ...event, id: 'saved', kind: 'agent', proposal: savedDraft },
         { ...event, id: 'invalid', kind: 'agent', proposal: invalid },
         { ...event, id: 'null', kind: 'agent', proposal: null },
         event,
@@ -124,7 +126,7 @@ test('billing history keeps checked drafts and drops invalid proposals without l
     })
   } })
   assert.deepEqual(history.events.map(({ id, proposal }) => [id, proposal]), [
-    ['valid', proposal], ['invalid', null], ['null', null], [event.id, undefined],
+    ['valid', proposal], ['saved', savedDraft], ['invalid', null], ['null', null], [event.id, undefined],
   ])
 })
 

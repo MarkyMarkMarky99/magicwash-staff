@@ -20,11 +20,12 @@ export function normalizeInvoiceNumber(input: unknown): string {
 }
 
 /** Validates input, translates a 404 to `null`, and rethrows other failures. */
-export async function getInvoiceDetail(input: unknown): Promise<InvoiceDetailDto | null> {
+export async function getInvoiceDetail(input: unknown, requireFresh = false): Promise<InvoiceDetailDto | null> {
   const invoiceNumber = normalizeInvoiceNumber(input)
 
   try {
-    return await apiGet<InvoiceDetailDto>(`/api/invoices/${encodeURIComponent(invoiceNumber)}`)
+    return await apiGet<InvoiceDetailDto>(`/api/invoices/${encodeURIComponent(invoiceNumber)}`,
+      requireFresh ? { deduplicate: false } : undefined)
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null
     throw error

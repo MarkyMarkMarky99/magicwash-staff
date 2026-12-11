@@ -29,5 +29,5 @@ export const invoiceItemsDbContract = {
   spreadsheetId: 'INVOICES_SPREADSHEET_ID',
   // No column needs a USER_ENTERED override; all values are plain text/number/enum, not real Sheets date/number types.
   valueInput: {},
-  writes: { append: true, update: false, delete: false },
+  writes: { append: true, update: false, delete: true },
 } satisfies SheetContract

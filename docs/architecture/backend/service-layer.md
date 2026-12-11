@@ -72,6 +72,23 @@ and uppercasing, and requires a matching header, invoice number, and line ID. It
 and never match this filter. Results sort by issue date descending, invoice number descending,
 then line number ascending before pagination.
 
+## Invoice drafts
+
+Draft writes share invoice creation's request validation, source item checks, row mapping,
+and totals. Creation generates an invoice number from the Bangkok year and month plus eight
+random digits and checks for collisions with an authenticated read. Creation and editing
+reject an order covered by another live draft or issued invoice. Editing replaces the item
+rows and updates the same header. Deleting stamps the header with the Bangkok deletion timestamp
+and the acting staff ID, keeping its item rows. Staff list and detail omit deleted headers. A
+deleted draft returns 404 on draft writes and releases its order for billing. Its invoice number
+remains reserved.
+
+Approval sets the status to issued and uses the current Bangkok date, then links the source
+order when present and refreshes InvoicesView. It checks for another live issued invoice
+covering the order. Repeating approval on an issued invoice retries the order link and view
+refresh while preserving its issue date. The response reports which steps succeeded.
+The customer portal omits drafts and their lines.
+
 ## Placement Rule
 
 Declare `fieldMap` and `jsonColumns` on the module or the named service that owns it (e.g. `customer.module.ts`, or `invoice.service.ts` for invoices), never on the repository.

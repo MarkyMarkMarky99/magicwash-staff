@@ -1,7 +1,13 @@
+import { randomInt } from 'node:crypto'
 import type { z } from 'zod'
 import {
   invoiceApiContract,
   invoiceCreateSchema,
+  invoiceDraftWriteSchema,
+  type InvoiceDraftWriteRequest,
+  type InvoiceDraftWriteResponse,
+  type InvoiceDraftDeleteResponse,
+  type InvoiceDraftApproveResponse,
   invoiceItemListQuerySchema,
   invoiceItemListResponseSchema,
   invoiceStatusUpdateSchema,
@@ -30,6 +36,7 @@ import type { orderItemFormsRowSchema } from '../../sheets/OrderItemForms/OrderI
 import { syncInvoiceView as defaultSyncInvoiceView } from './invoice-view-sync-client.js'
 import type { InvoiceViewSyncResult } from './invoice-view-sync-client.js'
 import { classifySheetWriteFailure } from '../../shared/repositories/write-failure.js'
+import { formatBangkokTimestamp } from '../../shared/utils/bangkok-timestamp.js'
 import { ReadQueryDTO } from '../../shared/dtos/read-query.dto.js'
 import { parseOrThrow } from '../../shared/http/validate.js'
 import { ApiError } from '../../shared/http/api-error.js'
@@ -129,9 +136,12 @@ export interface InvoiceHeaderPort {
   read(query?: ReadQueryDTO<Partial<InvoicesDbRow>>): Promise<Array<Partial<InvoicesDbRow>>>
   append(data: Partial<InvoicesDbRow>): Promise<unknown>
   update(keyValue: string, patch: Partial<InvoicesDbRow>): Promise<unknown>
+  readFresh(): Promise<Array<Partial<InvoicesDbRow>>>
 }
 export interface InvoiceItemWriter {
   batchAppend(rows: Array<Partial<InvoiceItemsDbRow>>): Promise<unknown[]>
+  readFresh(): Promise<Array<Partial<InvoiceItemsDbRow>>>
+  deleteByInvoiceNumber(invoiceNumber: string): Promise<void>
 }
 export interface InvoiceItemReader {
   read(): Promise<Array<Partial<InvoiceItemsDbRow>>>
@@ -302,7 +312,8 @@ function deriveInvoiceStatus(
   dueDate: string,
   today: string,
 ): InvoiceDetailResponse['status'] {
-  if (sourceStatus === 'DRAFT' || sourceStatus === 'CANCELLED' || sourceStatus === 'VOID') return sourceStatus
+  const status = trimmedCellText(sourceStatus).toUpperCase()
+  if (status === 'DRAFT' || status === 'CANCELLED' || status === 'VOID') return status
   if (paidAmount >= grandTotal) return 'PAID'
   if (dueDate < today) return 'OVERDUE'
   if (paidAmount > 0) return 'PARTIALLY_PAID'
@@ -413,7 +424,16 @@ export interface InvoiceServiceOptions {
   invoiceViewRepository?: InvoiceViewReader
   syncInvoiceView?: ViewSyncFn
   generateItemId?: () => string
+  generateDraftDigits?: () => number
   now?: () => Date
+}
+
+class DraftItemsWriteError extends ApiError {
+  constructor(message: string, details: unknown) {
+    super('INTERNAL_ERROR', message, details)
+  }
+
+  override get status() { return 502 }
 }
 
 /**
@@ -439,6 +459,7 @@ export class InvoiceService {
   private readonly orderItemRepository: () => OrderItemReader
   private readonly syncInvoiceView: ViewSyncFn
   private readonly generateItemId: () => string
+  private readonly generateDraftDigits: () => number
   private readonly now: () => Date
 
   constructor(options: InvoiceServiceOptions = {}) {
@@ -455,6 +476,7 @@ export class InvoiceService {
 
     this.syncInvoiceView = options.syncInvoiceView ?? defaultSyncInvoiceView
     this.generateItemId = options.generateItemId ?? defaultGenerateItemId
+    this.generateDraftDigits = options.generateDraftDigits ?? (() => randomInt(100_000_000))
     this.now = options.now ?? (() => new Date())
   }
 
@@ -485,28 +507,8 @@ export class InvoiceService {
 
     const request = parsed.data
 
-    if (request.items.some((item) => item.sourceItemId !== undefined)) {
-      const orderItems = request.sourceOrderId
-        ? await this.orderItemRepository().read({
-            select: ['id', 'order_id'],
-            where: { order_id: request.sourceOrderId },
-          })
-        : []
-      const orderItemIds = new Set(orderItems
-        .filter((item) => item.order_id === request.sourceOrderId)
-        .map((item) => item.id))
-      const issues = request.items.flatMap((item, index) =>
-        item.sourceItemId !== undefined && !orderItemIds.has(item.sourceItemId)
-          ? [{
-              path: `items.${index}.sourceItemId`,
-              message: request.sourceOrderId
-                ? 'source item must belong to the source order'
-                : 'source item requires a source order',
-            }]
-          : [],
-      )
-      if (issues.length > 0) return { kind: 'validation_error', issues }
-    }
+    const issues = await this.validateSourceItems(request)
+    if (issues.length > 0) return { kind: 'validation_error', issues }
 
     if (await this.invoiceNumberAlreadyUsed(request.invoiceNumber)) {
       return {
@@ -515,8 +517,92 @@ export class InvoiceService {
       }
     }
 
-    // ── Compute every line server-side; nothing the browser sent for
-    //    subtotal/netTotal is read anywhere in this function. ──
+    const { itemCommands, totals } = this.buildItems(request.invoiceNumber, request)
+
+    // ── Items first, as ONE batch — never a loop. This ordering decides what
+    //    a failure leaves behind: orphan item rows nothing references, never
+    //    an issued invoice with no lines. Because the header is always status
+    //    ISSUED, header-first failure would leave a staff-visible billable
+    //    invoice with no lines. ──
+    try {
+      await this.invoiceItemRepository().batchAppend(itemCommands)
+    } catch (error) {
+      const failure = classifySheetWriteFailure(error)
+      console.error('items_write_failed', error instanceof Error ? error.stack ?? error.message : String(error))
+      return { kind: 'items_write_failed', message: failure.message, certainty: failure.certainty }
+    }
+
+    try {
+      await this.invoiceRepository().append({
+        ...this.buildHeader(request),
+        invoice_number: request.invoiceNumber,
+        status: 'ISSUED',
+        created_by: staffId,
+      })
+    } catch (error) {
+      // ⚠ Worst-case outcome: the item batch above already succeeded, so
+      // itemCommands.length rows now exist referencing an invoice_number
+      // with no header row. Reported as its own distinct kind — never
+      // collapsed into items_write_failed — because a person now has to
+      // reconcile this by hand, and a plain retry would append a second set
+      // of items, regardless of `certainty`. This outcome carries no
+      // `message` field in the public contract — only `certainty`.
+      const failure = classifySheetWriteFailure(error)
+      console.error('invoice_write_failed', error instanceof Error ? error.stack ?? error.message : String(error))
+      return {
+        kind: 'invoice_write_failed',
+        invoiceNumber: request.invoiceNumber,
+        itemCount: itemCommands.length,
+        certainty: failure.certainty,
+      }
+    }
+
+    if (request.sourceOrderId) {
+      const failure = await this.linkOrder(request.invoiceNumber, request.sourceOrderId, staffId)
+      if (failure) return failure
+    }
+
+    const viewSync = await this.refreshInvoiceView(request.invoiceNumber)
+    if (viewSync.outcome !== 'confirmed') {
+      return {
+        kind: 'invoice_view_sync_failed',
+        invoiceNumber: request.invoiceNumber,
+        message: viewSync.message,
+        certainty: viewSync.certainty,
+      }
+    }
+
+    return {
+      kind: 'created',
+      invoiceNumber: request.invoiceNumber,
+      ...totals,
+    }
+  }
+
+  private async validateSourceItems(request: InvoiceDraftWriteRequest) {
+    if (!request.items.some((item) => item.sourceItemId !== undefined)) return []
+    const orderItems = request.sourceOrderId
+      ? await this.orderItemRepository().read({
+          select: ['id', 'order_id'],
+          where: { order_id: request.sourceOrderId },
+        })
+      : []
+    const orderItemIds = new Set(orderItems
+      .filter((item) => item.order_id === request.sourceOrderId)
+      .map((item) => item.id))
+    return request.items.flatMap((item, index) =>
+      item.sourceItemId !== undefined && !orderItemIds.has(item.sourceItemId)
+        ? [{
+            path: `items.${index}.sourceItemId`,
+            message: request.sourceOrderId
+              ? 'source item must belong to the source order'
+              : 'source item requires a source order',
+          }]
+        : [],
+    )
+  }
+
+  private buildItems(invoiceNumber: string, request: InvoiceDraftWriteRequest) {
     const lineCalculations = request.items.map((item) =>
       computeInvoiceLine({
         quantity: item.quantity,
@@ -526,7 +612,7 @@ export class InvoiceService {
     )
 
     const itemCommands: Array<Partial<InvoiceItemsDbRow>> = request.items.map((item, index) => ({
-      invoice_number: request.invoiceNumber,
+      invoice_number: invoiceNumber,
       invoice_item_id: this.generateItemId(),
       item_no: index + 1, // 1-based, derived from array position — never client-sent
       // Package purchases have no source order. Order invoices fan out the
@@ -546,99 +632,6 @@ export class InvoiceService {
       net_total: lineCalculations[index].netTotal,
     }))
 
-    // ── Items first, as ONE batch — never a loop. This ordering decides what
-    //    a failure leaves behind: orphan item rows nothing references, never
-    //    an issued invoice with no lines. Because the header is always status
-    //    ISSUED, header-first failure would leave a staff-visible billable
-    //    invoice with no lines. ──
-    try {
-      await this.invoiceItemRepository().batchAppend(itemCommands)
-    } catch (error) {
-      const failure = classifySheetWriteFailure(error)
-      console.error('items_write_failed', error instanceof Error ? error.stack ?? error.message : String(error))
-      return { kind: 'items_write_failed', message: failure.message, certainty: failure.certainty }
-    }
-
-    const customerSnapshot = {
-      customer_code: request.customer.customerCode,
-      customer_name: request.customer.customerName,
-      ...(request.customer.phone !== undefined ? { phone: request.customer.phone } : {}),
-      ...(request.customer.address !== undefined ? { address: request.customer.address } : {}),
-    }
-    const invoiceCommand: Partial<InvoicesDbRow> = {
-      invoice_number: request.invoiceNumber,
-      status: 'ISSUED',
-      billing_type: request.billingType ?? 'ORDER',
-      issued_date: request.issuedDate,
-      due_date: request.dueDate,
-      // The registry requires a CYCLE row to carry its period, and the
-      // contract's CYCLE branch makes both dates mandatory, so they are
-      // present exactly when billingType is CYCLE.
-      ...(request.billingType === 'CYCLE'
-        ? {
-            billing_period_start: request.billingPeriodStart,
-            billing_period_end: request.billingPeriodEnd,
-          }
-        : {}),
-      // Denormalized so GViz can filter without reaching into the JSON
-      // snapshot — must equal customer.customer_code exactly.
-      customer_id: request.customer.customerCode,
-      // Invoices.customer and Invoices.adjustments are text cells; serialize
-      // them before the row reaches the sheet repository.
-      customer: JSON.stringify(customerSnapshot),
-      adjustments: JSON.stringify(request.adjustments.map(toDbAdjustment)),
-      created_by: staffId,
-    }
-
-    try {
-      await this.invoiceRepository().append(invoiceCommand)
-    } catch (error) {
-      // ⚠ Worst-case outcome: the item batch above already succeeded, so
-      // itemCommands.length rows now exist referencing an invoice_number
-      // with no header row. Reported as its own distinct kind — never
-      // collapsed into items_write_failed — because a person now has to
-      // reconcile this by hand, and a plain retry would append a second set
-      // of items, regardless of `certainty`. This outcome carries no
-      // `message` field in the public contract — only `certainty`.
-      const failure = classifySheetWriteFailure(error)
-      console.error('invoice_write_failed', error instanceof Error ? error.stack ?? error.message : String(error))
-      return {
-        kind: 'invoice_write_failed',
-        invoiceNumber: request.invoiceNumber,
-        itemCount: itemCommands.length,
-        certainty: failure.certainty,
-      }
-    }
-
-    // ── Mark the source order as invoiced. The invoice IS fully and
-    //    correctly recorded at this point (items + header both written) —
-    //    only the OrderForm-side linkage is missing if this step fails.
-    //    Reported as its own distinct kind, never folded into
-    //    invoice_write_failed, so the caller never offers a retry here: a
-    //    retry would create a SECOND invoice for money that's already
-    //    correctly billed. ──
-    // Keyed on whether there is a source order at all, not on the billing
-    // type. An invoice with no order to link to simply skips this stage —
-    // that is the whole condition, and it does not need a billing type
-    // invented for it.
-    if (request.sourceOrderId) {
-      try {
-        await this.orderFormRepository().update(request.sourceOrderId, {
-          invoice_id: request.invoiceNumber,
-          updated_by: staffId,
-        })
-      } catch (error) {
-        const failure = classifySheetWriteFailure(error)
-        console.error('order_link_failed', error instanceof Error ? error.stack ?? error.message : String(error))
-        return {
-          kind: 'order_link_failed',
-          invoiceNumber: request.invoiceNumber,
-          sourceOrderId: request.sourceOrderId,
-          certainty: failure.certainty,
-        }
-      }
-    }
-
     // Line netTotals are already rounded money, but summing several 2-decimal
     // floats can itself reintroduce binary drift — round the sum once, same
     // as computeInvoiceTotal does for its linesTotal.
@@ -650,50 +643,187 @@ export class InvoiceService {
       request.adjustments,
     )
 
-    // This MUST remain the final external write. The source invoice and any
-    // applicable order link are complete before refreshing the materialized view used
-    // by the UI.
-    //
-    // `this.syncInvoiceView` is injectable (`InvoiceServiceOptions`), and the
-    // real `syncInvoiceView` (invoice-view-sync-client.ts) is written to
-    // never throw — but this is the one stage whose implementation this
-    // service does not fully control, unlike the repository operations
-    // above. Left unwrapped, a thrown error here would propagate past this
-    // method entirely: `invoice.module.ts`'s route returns
-    // `CreateInvoiceResponse` directly (not the generic `{success,data,meta}`
-    // envelope), but a thrown error is caught by `ApiHandler`'s GENERIC
-    // catch, which DOES return that generic envelope — a body with no
-    // `kind` at all. The frontend's `result.kind` checks would then all
-    // miss, rendering a blank result panel after a fully successful,
-    // already-committed invoice. Wrapping this call closes that gap at the
-    // source (the frontend also hardens against it independently — see
-    // `invoice.service.ts` (frontend) and `synthesizeNetworkFailureOutcome`).
-    let viewSync: Awaited<ReturnType<ViewSyncFn>>
+    return { itemCommands, totals: { itemCount: itemCommands.length, itemsTotal, invoiceTotal } }
+  }
+
+  private buildHeader(request: InvoiceDraftWriteRequest): Partial<InvoicesDbRow> {
+    const customerSnapshot = {
+      customer_code: request.customer.customerCode,
+      customer_name: request.customer.customerName,
+      ...(request.customer.phone !== undefined ? { phone: request.customer.phone } : {}),
+      ...(request.customer.address !== undefined ? { address: request.customer.address } : {}),
+    }
+    return {
+      billing_type: request.billingType ?? 'ORDER',
+      issued_date: request.issuedDate,
+      due_date: request.dueDate,
+      ...(request.billingType === 'CYCLE'
+        ? { billing_period_start: request.billingPeriodStart, billing_period_end: request.billingPeriodEnd }
+        : {}),
+      // Denormalized so GViz can filter without reaching into the JSON
+      // snapshot — must equal customer.customer_code exactly.
+      customer_id: request.customer.customerCode,
+      // Invoices.customer and Invoices.adjustments are text cells; serialize
+      // them before the row reaches the sheet repository.
+      customer: JSON.stringify(customerSnapshot),
+      adjustments: JSON.stringify(request.adjustments.map(toDbAdjustment)),
+    }
+  }
+
+  private async linkOrder(invoiceNumber: string, sourceOrderId: string, staffId: string) {
     try {
-      viewSync = await this.syncInvoiceView(request.invoiceNumber)
+      await this.orderFormRepository().update(sourceOrderId, { invoice_id: invoiceNumber, updated_by: staffId })
+      return null
     } catch (error) {
-      viewSync = {
+      const failure = classifySheetWriteFailure(error)
+      console.error('order_link_failed', error instanceof Error ? error.stack ?? error.message : String(error))
+      return { kind: 'order_link_failed' as const, invoiceNumber, sourceOrderId, certainty: failure.certainty }
+    }
+  }
+
+  private async refreshInvoiceView(invoiceNumber: string): Promise<InvoiceViewSyncResult> {
+    try {
+      return await this.syncInvoiceView(invoiceNumber)
+    } catch (error) {
+      return {
         outcome: 'failed',
         certainty: 'unknown',
         message: error instanceof Error ? error.message : String(error),
       }
     }
-    if (viewSync.outcome !== 'confirmed') {
-      return {
-        kind: 'invoice_view_sync_failed',
-        invoiceNumber: request.invoiceNumber,
-        message: viewSync.message,
-        certainty: viewSync.certainty,
-      }
+  }
+
+  async createDraft(payload: unknown, staffId: string): Promise<InvoiceDraftWriteResponse> {
+    const request = await this.parseDraftRequest(payload)
+    const prefix = 'INV' + bangkokToday(this.now()).slice(2, 7).replace('-', '')
+    const items = request.sourceOrderId ? await this.invoiceItemRepository().readFresh() : []
+    for (let attempt = 0; attempt <= 5; attempt += 1) {
+      const invoiceNumber = prefix + String(this.generateDraftDigits()).padStart(8, '0')
+      const headers = await this.invoiceRepository().readFresh()
+      if (request.sourceOrderId) this.requireUnbilledOrder(headers, items, request.sourceOrderId)
+      if (headers.some((row) => trimmedCellText(row.invoice_number) === invoiceNumber)) continue
+
+      const totals = await this.writeDraftItems(invoiceNumber, request)
+      await this.invoiceRepository().append({
+        ...this.buildHeader(request),
+        invoice_number: invoiceNumber,
+        status: 'DRAFT',
+        created_by: staffId,
+      })
+      return { invoiceNumber, status: 'DRAFT', ...totals }
+    }
+    throw ApiError.conflict('Unable to allocate an unused invoice number')
+  }
+
+  async updateDraft(invoiceNumber: string, payload: unknown, staffId: string): Promise<InvoiceDraftWriteResponse> {
+    const request = await this.parseDraftRequest(payload)
+    invoiceNumber = invoiceNumber.trim()
+    const headers = await this.invoiceRepository().readFresh()
+    this.requireDraftTarget(headers, invoiceNumber)
+    if (request.sourceOrderId) {
+      const items = await this.invoiceItemRepository().readFresh()
+      this.requireUnbilledOrder(headers, items, request.sourceOrderId, invoiceNumber)
+    }
+    const totals = await this.writeDraftItems(invoiceNumber, request, true)
+    await this.invoiceRepository().update(invoiceNumber, {
+      billing_period_start: null,
+      billing_period_end: null,
+      ...this.buildHeader(request),
+      updated_by: staffId,
+    })
+    return { invoiceNumber, status: 'DRAFT', ...totals }
+  }
+
+  async deleteDraft(invoiceNumber: string, staffId: string): Promise<InvoiceDraftDeleteResponse> {
+    invoiceNumber = invoiceNumber.trim()
+    const headers = await this.invoiceRepository().readFresh()
+    this.requireDraftTarget(headers, invoiceNumber)
+    await this.invoiceRepository().update(invoiceNumber, {
+      deleted_at: formatBangkokTimestamp(this.now()),
+      deleted_by: staffId,
+    })
+    return { invoiceNumber, deleted: true }
+  }
+
+  async approveDraft(invoiceNumber: string, staffId: string): Promise<InvoiceDraftApproveResponse> {
+    invoiceNumber = invoiceNumber.trim()
+    const headers = await this.invoiceRepository().readFresh()
+    const status = this.requireDraftTarget(headers, invoiceNumber, true)
+    const items = await this.invoiceItemRepository().readFresh()
+    const orderIds = new Set(items
+      .filter((item) => trimmedCellText(item.invoice_number) === invoiceNumber)
+      .map((item) => trimmedCellText(item.source_order_id))
+      .filter(Boolean))
+    if (orderIds.size > 1) throw ApiError.conflict(`Invoice '${invoiceNumber}' has multiple source orders`)
+    const [sourceOrderId] = orderIds
+    if (sourceOrderId) this.requireUnbilledOrder(headers, items, sourceOrderId, invoiceNumber, true)
+
+    if (status === 'DRAFT') {
+      await this.invoiceRepository().update(invoiceNumber, {
+        status: 'ISSUED',
+        issued_date: bangkokToday(this.now()),
+        updated_by: staffId,
+      })
     }
 
-    return {
-      kind: 'created',
-      invoiceNumber: request.invoiceNumber,
-      itemCount: itemCommands.length,
-      itemsTotal,
-      invoiceTotal,
+    const linkFailure = sourceOrderId ? await this.linkOrder(invoiceNumber, sourceOrderId, staffId) : null
+    const orderLinked = Boolean(sourceOrderId) && !linkFailure
+    const viewSynced = !linkFailure && (await this.refreshInvoiceView(invoiceNumber)).outcome === 'confirmed'
+    return { invoiceNumber, status: 'ISSUED', viewSynced, orderLinked }
+  }
+
+  private async parseDraftRequest(payload: unknown): Promise<InvoiceDraftWriteRequest> {
+    const request = parseOrThrow(invoiceDraftWriteSchema, payload)
+    const issues = await this.validateSourceItems(request)
+    if (issues.length > 0) throw ApiError.validation('Invalid request payload', { issues })
+    return request
+  }
+
+  private requireDraftTarget(headers: Array<Partial<InvoicesDbRow>>, invoiceNumber: string, allowIssued = false) {
+    const matches = headers.filter((row) =>
+      invoiceNumber && trimmedCellText(row.invoice_number) === invoiceNumber && !trimmedCellText(row.deleted_at),
+    )
+    if (matches.length > 1) throw ApiError.conflict(`Invoice '${invoiceNumber}' resolved to multiple rows`)
+    const invoice = matches[0]
+    if (!invoice) throw ApiError.notFound(`Invoice '${invoiceNumber}' not found`)
+    const status = trimmedCellText(invoice.status).toUpperCase()
+    if (status !== 'DRAFT' && !(allowIssued && status === 'ISSUED')) {
+      throw ApiError.conflict(`Invoice '${invoiceNumber}' is not a live draft`)
     }
+    return status
+  }
+
+  private requireUnbilledOrder(
+    headers: Array<Partial<InvoicesDbRow>>,
+    items: Array<Partial<InvoiceItemsDbRow>>,
+    orderId: string,
+    excludedInvoiceNumber?: string,
+    issuedOnly = false,
+  ): void {
+    const numbers = new Set(items
+      .filter((item) => trimmedCellText(item.source_order_id) === orderId)
+      .map((item) => trimmedCellText(item.invoice_number))
+      .filter(Boolean))
+    const conflict = headers.some((row) => {
+      const number = trimmedCellText(row.invoice_number)
+      const status = trimmedCellText(row.status).toUpperCase()
+      return number !== excludedInvoiceNumber && numbers.has(number) && !trimmedCellText(row.deleted_at)
+        && (status === 'ISSUED' || (!issuedOnly && status === 'DRAFT'))
+    })
+    if (conflict) throw ApiError.conflict(`Order '${orderId}' already has an invoice`)
+  }
+
+  private async writeDraftItems(invoiceNumber: string, request: InvoiceDraftWriteRequest, replace = false) {
+    const { itemCommands, totals } = this.buildItems(invoiceNumber, request)
+    const repository = this.invoiceItemRepository()
+    if (replace) await repository.deleteByInvoiceNumber(invoiceNumber)
+    try {
+      await repository.batchAppend(itemCommands)
+    } catch (error) {
+      const failure = classifySheetWriteFailure(error)
+      throw new DraftItemsWriteError(failure.message, { stage: 'items_write_failed', certainty: failure.certainty })
+    }
+    return totals
   }
 
   async update(invoiceNumber: string, payload: unknown, staffId: string): Promise<UpdateInvoiceResponse> {
@@ -702,10 +832,13 @@ export class InvoiceService {
       throw ApiError.notFound('Invoice number is required')
     }
 
-    const rows = await this.invoiceRepository().read({ select: ['invoice_number', 'status'] })
-    const invoice = rows.find((row) => row.invoice_number === invoiceNumber)
+    const rows = await this.invoiceRepository().read({ select: ['invoice_number', 'status', 'deleted_at'] })
+    const invoice = rows.find((row) => row.invoice_number === invoiceNumber && !trimmedCellText(row.deleted_at))
     if (invoice === undefined) {
       throw ApiError.notFound(`Invoice '${invoiceNumber}' not found`)
+    }
+    if (trimmedCellText(invoice.status).toUpperCase() === 'DRAFT') {
+      throw ApiError.conflict(`Invoice '${invoiceNumber}' is a draft. Use /invoice-drafts to change it.`)
     }
 
     if (invoice.status !== request.status) {
@@ -835,9 +968,10 @@ export class InvoiceService {
     const matchingInvoiceNumbers = orderId === undefined ? null : new Set(items
       .filter((item) => item.source_order_id === orderId)
       .map((item) => item.invoice_number))
-    const matchingInvoices = matchingInvoiceNumbers === null
-      ? invoices
-      : invoices.filter((invoice) => matchingInvoiceNumbers.has(invoice.invoice_number))
+    const matchingInvoices = invoices.filter((invoice) =>
+      !trimmedCellText(invoice.deleted_at)
+      && (matchingInvoiceNumbers === null || matchingInvoiceNumbers.has(invoice.invoice_number)),
+    )
     return assembleInvoiceRows(matchingInvoices, items, payments, bangkokToday(this.now()))
   }
 

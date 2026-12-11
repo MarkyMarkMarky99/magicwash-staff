@@ -229,6 +229,8 @@ assert.deepEqual(Object.keys(washQueueDbContract.row.shape), [
   'weight_before_kg', 'weight_after_kg', 'unload_photo_url', 'machine_id', 'tag_code', 'wash_options',
 ])
 assert.deepEqual(washQueueDbContract.writes, { append: true, update: true, delete: false })
+assert.deepEqual(invoicesDbContract.writes, { append: true, update: true, delete: false })
+assert.deepEqual(invoiceItemsDbContract.writes, { append: true, update: false, delete: true })
 assert.deepEqual(washQueueDbContract.audit, { onAppend: ['created_at', 'updated_at'], onUpdate: ['updated_at'] })
 
 assert.deepEqual(Object.keys(machinesDbContract.row.shape), [

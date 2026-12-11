@@ -26,6 +26,7 @@ assert.equal(invoiceCreateSchema.safeParse({ ...orderReq, billingType: 'ORDER', 
 const calls: string[] = []
 const service = new InvoiceService({
   invoiceRepository: () => ({
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
     async read() { return [] },
     async append(row) {
       calls.push('invoice')
@@ -38,6 +39,8 @@ const service = new InvoiceService({
     async update(_id, row) { return row },
   }),
   invoiceItemRepository: () => ({
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
+    deleteByInvoiceNumber: async () => assert.fail('Unexpected deleteByInvoiceNumber call'),
     async batchAppend(rows) {
       calls.push('items')
       assert.equal(rows.length, 1)

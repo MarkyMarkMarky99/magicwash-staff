@@ -193,8 +193,14 @@ async function main(): Promise<void> {
   const service = new InvoiceService({
     invoiceRepository: () =>
       new SheetRepository({ contract: invoicesDbContract, now: () => fixedNow }),
-    invoiceItemRepository: () =>
-      new SheetRepository({ contract: invoiceItemsDbContract, now: () => fixedNow }),
+    invoiceItemRepository: () => {
+      const repository = new SheetRepository({ contract: invoiceItemsDbContract, now: () => fixedNow })
+      return {
+        batchAppend: (rows) => repository.batchAppend(rows),
+        readFresh: () => repository.readFresh(),
+        deleteByInvoiceNumber: async () => assert.fail('Unexpected deleteByInvoiceNumber call'),
+      }
+    },
     orderFormRepository: () =>
       new SheetRepository({ contract: orderFormDbContract, now: () => fixedNow }),
     // The Apps Script view-sync integration is a separate URL/endpoint;

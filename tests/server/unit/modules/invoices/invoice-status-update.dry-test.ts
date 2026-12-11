@@ -38,6 +38,7 @@ function createService(config: FakeConfig): Fakes {
   const syncs: string[] = []
 
   const invoiceRepository: InvoiceHeaderPort = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
     async read(query) {
       reads.push(query)
       return config.rows ?? []
@@ -52,6 +53,8 @@ function createService(config: FakeConfig): Fakes {
     },
   }
   const invoiceItemRepository: InvoiceItemWriter = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
+    deleteByInvoiceNumber: async () => assert.fail('Unexpected deleteByInvoiceNumber call'),
     async batchAppend(rows) {
       return rows
     },
@@ -99,7 +102,7 @@ async function main(): Promise<void> {
     const fakes = createService({ rows: row('ISSUED') })
     const result = await fakes.service.update('INV-0001', { status: 'CANCELLED' }, 'session-staff')
     assert.deepEqual(result, { invoiceNumber: 'INV-0001', status: 'CANCELLED', viewSynced: true })
-    assert.deepEqual(fakes.reads, [{ select: ['invoice_number', 'status'] }])
+    assert.deepEqual(fakes.reads, [{ select: ['invoice_number', 'status', 'deleted_at'] }])
     assert.deepEqual(fakes.writes, [{
       invoiceNumber: 'INV-0001',
       patch: { status: 'CANCELLED', updated_by: 'session-staff' },

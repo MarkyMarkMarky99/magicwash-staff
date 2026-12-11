@@ -103,12 +103,16 @@ const service = new PortalService({
   customers: reader(() => []), appointments: reader(() => []), customerPackages: reader(() => []),
   packages: reader(() => []), packageTransactions: reader(() => []),
   orders: reader(() => liveOrders), orderItems: reader(() => orderItems),
-  invoices: reader(() => [invoice]), invoiceItems: reader(() => items), payments: reader(() => payments),
+  invoices: reader(() => [invoice, { ...invoice, invoice_number: 'DRAFT-1', status: ' draft ' }]),
+  invoiceItems: reader(() => [...items, { invoice_number: 'DRAFT-1', description: 'Draft-only item' }]),
+  payments: reader(() => payments),
 }, () => now)
 assert.equal((await service.orders({ customerId: 'C', orderId: 'second' })).length, 1)
 assert.equal((await service.orders({ customerId: ' C' })).length, 0)
 assert.equal((await service.invoices({ invoiceNumber: ' INV' })).length, 0)
 assert.equal((await service.invoices({ customerId: 'C', invoiceNumber: 'INV' })).length, 1)
+assert.deepEqual((await service.invoices({ customerId: 'C' })).map((row) => row.invoiceNumber), ['INV'])
+assert.equal((await service.invoices({ invoiceNumber: 'DRAFT-1' })).length, 0)
 const beforeInvalid = reads
 await assert.rejects(service.orders({ customerId: ['C'] }))
 await assert.rejects(service.invoices({ invoiceNumber: 123 }))

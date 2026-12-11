@@ -2,7 +2,7 @@ import type { CreateInvoiceResponse } from '../../../contracts/invoices/invoice-
 import { requireStaffId } from '../../shared/http/session-actor.js'
 import { ApiHandler } from '../../shared/http/api-handler.js'
 import type { GatewayModuleRoutes } from '../../shared/http/gateway.types.js'
-import { ok, paginatedBody, type ApiResult } from '../../shared/http/response.js'
+import { created, ok, paginatedBody, type ApiResult } from '../../shared/http/response.js'
 import { InvoiceService } from './invoice.service.js'
 
 /**
@@ -74,4 +74,21 @@ export const invoiceItemRoutes: GatewayModuleRoutes = {
       return { status: 200, body: paginatedBody(items, pagination) }
     },
   }),
+}
+
+export const invoiceDraftRoutes: GatewayModuleRoutes = {
+  collection: new ApiHandler({
+    POST: async (req) => created(await invoiceService.createDraft(req.body, requireStaffId(req))),
+  }),
+  item: new ApiHandler({
+    PUT: async (req) => ok(await invoiceService.updateDraft(req.params.id, req.body, requireStaffId(req))),
+    DELETE: async (req) => ok(await invoiceService.deleteDraft(req.params.id, requireStaffId(req))),
+  }),
+  itemActions: {
+    approve: {
+      collection: new ApiHandler({
+        POST: async (req) => ok(await invoiceService.approveDraft(req.params.id, requireStaffId(req))),
+      }),
+    },
+  },
 }

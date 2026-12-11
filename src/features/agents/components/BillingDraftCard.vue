@@ -121,7 +121,14 @@ function listPrice(line: BillingDraftLine): number | null {
       <span>{{ warning.message }}</span>
     </p>
     <div class="mt-3 grid gap-2">
-      <button type="button" class="flex h-[46px] items-center justify-center gap-1.5 rounded-full bg-primary px-4 font-body text-sm font-extrabold text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime" @click="$emit('open', draft)">
+      <RouterLink
+        v-if="draft.draftInvoiceNumber"
+        :to="{ name: 'invoice-detail', params: { invoiceNumber: draft.draftInvoiceNumber } }"
+        class="flex h-[46px] items-center justify-center gap-1.5 rounded-full bg-primary px-4 font-body text-sm font-extrabold text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+      >
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">receipt_long</span>Open draft
+      </RouterLink>
+      <button v-else type="button" class="flex h-[46px] items-center justify-center gap-1.5 rounded-full bg-primary px-4 font-body text-sm font-extrabold text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime" @click="$emit('open', draft)">
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">receipt_long</span>Open in invoice form
       </button>
     </div>

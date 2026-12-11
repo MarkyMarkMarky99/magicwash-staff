@@ -27,11 +27,14 @@ const request: CreateInvoiceRequest = {
 
 function serviceWithOrderLinkError(error: unknown): InvoiceService {
   const invoiceItemRepository: InvoiceItemWriter = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
+    deleteByInvoiceNumber: async () => assert.fail('Unexpected deleteByInvoiceNumber call'),
     async batchAppend(rows) {
       return rows
     },
   }
   const invoiceRepository: InvoiceHeaderPort = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
     async read() {
       return []
     },

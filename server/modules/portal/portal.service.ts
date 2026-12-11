@@ -32,6 +32,7 @@ export class PortalService {
       this.sources.invoices().read(), this.sources.invoiceItems().read(), this.sources.payments().read(),
     ])
     const invoices = selectRows(selectRows(allInvoices, 'customer_id', query.customerId), 'invoice_number', query.invoiceNumber)
+      .filter((invoice) => String(invoice.status ?? '').trim().toUpperCase() !== 'DRAFT')
     return assemblePortalInvoices(invoices, relatedRows(items, 'invoice_number', invoices, 'invoice_number'),
       relatedRows(payments, 'invoice_number', invoices, 'invoice_number'), this.now())
   }

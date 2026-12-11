@@ -28,6 +28,10 @@ the same roles. Admins pass the table. Employees need a matching method and path
 module-level checks still apply. Public routes, session bootstrap, Firebase onboarding, and the
 exact invoice print-key request have dedicated checks.
 
+Invoice draft writes use the `/invoice-drafts` collection, item, and item approval action.
+Staff read live drafts through the existing invoice routes. Deleting a draft stamps its header
+and retains its item rows. The four write routes are admin-only under the current permission export.
+
 Job-ticket PATCH checks the persisted department. Start, advance and bulk completion check the
 requested department. Bag item writes and packaging confirmation require Packaging. Admins bypass
 department checks. Empty Staff departments allow no department-scoped writes. Completing a delivery

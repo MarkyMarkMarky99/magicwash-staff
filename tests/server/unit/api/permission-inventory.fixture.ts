@@ -2,6 +2,7 @@
 export const routeInventory = `
 DELETE /after-photos/:id -
 DELETE /attendance/:id -
+DELETE /invoice-drafts/:id billing
 DELETE /laundry-photos/:id -
 DELETE /order-intakes/:id/garments/:id intake
 DELETE /order-items/:id -
@@ -93,6 +94,8 @@ POST /auth/staff-key exempt
 POST /bag-items staff,intake,customer_service,delivery
 POST /customer-packages -
 POST /customers intake,customer_service
+POST /invoice-drafts billing
+POST /invoice-drafts/:id/approve -
 POST /invoice-prints -
 POST /invoices -
 POST /issue-reports staff,intake,customer_service,delivery
@@ -131,10 +134,14 @@ POST /stock-takes/resolutions -
 POST /stock-takes/scans -
 POST /wash-queue -
 POST /work-orders intake
+PUT /invoice-drafts/:id billing
 `.trim().split('\n').map(line => {
   const [method, path, grant] = line.split(' ')
   return { method, path, grant }
 })
+
+// Routes added to the API before the permission export grants them; empty while the export is current.
+export const pendingPermissionExport = new Set<string>()
 
 // Handler slots that dispatch on request.params.id internally.
 export const handlerAliases: Readonly<Record<string, readonly string[]>> = {

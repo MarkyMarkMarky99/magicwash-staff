@@ -33,6 +33,7 @@ function createService(config: FakeConfig = {}): Fakes {
   const invoiceReadCalls: unknown[] = []
 
   const invoiceRepository: InvoiceHeaderPort = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
     async read(query) {
       invoiceReadCalls.push(query)
       if (config.invoiceReadError) throw config.invoiceReadError
@@ -48,6 +49,8 @@ function createService(config: FakeConfig = {}): Fakes {
   }
 
   const invoiceItemRepository: InvoiceItemWriter = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
+    deleteByInvoiceNumber: async () => assert.fail('Unexpected deleteByInvoiceNumber call'),
     async batchAppend(rows) {
       calls.push('InvoiceItem.batchAppend')
       return rows.map((row) => ({ ...row }))

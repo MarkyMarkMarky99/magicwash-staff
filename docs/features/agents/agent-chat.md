@@ -64,7 +64,13 @@ The billing agent appears as **น้องออกบิล** with the role li
 
 `BillingDraftCard` lists each line's citations once per `invoiceItemId`, with that invoice item's distinct photos as 64 px thumbnails under it. A thumbnail opens the shared `PhotoViewer` with every distinct photo of the card. The open photo is route-owned: `?billingPhoto=<eventId>~<index>` (`useBillingPhotoRoute`), so Back closes it and keeps the chat.
 
-`TeamAgentChatPage.openBillingDraft(draft: BillingDraft)` puts the draft in a one-shot, in-memory slot and pushes `/invoices/create` with `customerId` and `orderId`. Invoice creation consumes the slot on context load and checks both IDs against the loaded order. A fresh invoice list request filtered by `orderId` checks for an existing invoice even when the order link is empty. If one exists, the page shows the existing duplicate warning and keeps the seeded lines.
+When a proposal carries a draft invoice number, **Open draft** links to its invoice detail.
+Staff with permission can approve or delete it there. A deleted draft link opens the invoice
+not-found state. Older proposals offer **Open in invoice form**.
+That action puts the proposal in a one-shot, in-memory slot and opens the invoice form with
+the customer and order IDs. The form checks both IDs against the loaded order. A fresh invoice
+list request filtered by order ID checks for an existing invoice even when the order link is
+empty. If one exists, the page shows the duplicate warning and keeps the seeded lines.
 
 The draft lines replace the lines seeded from the order: description, quantity, unit and price as the agent wrote them, a blank price when it is null. A line covering exactly one item of the opened order keeps it as `sourceItemId`; a line from another order of the customer keeps none, and the invoice links only the opened order; a cited PriceList row's `itemCode` becomes `sku`. The form retains `photoMatch` and `source` as optional local fields. Staff review and submit the invoice through the normal create form. See [invoice API provenance and order filtering](../../architecture/backend/service-layer.md#invoice-provenance-and-order-filtering).
 

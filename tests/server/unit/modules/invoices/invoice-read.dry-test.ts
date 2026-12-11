@@ -71,11 +71,16 @@ function createService(input: {
   now?: Date
 }) {
   const invoiceRepository: InvoiceHeaderPort = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
     read: async () => input.invoices ?? [],
     append: async (row) => row,
     update: async (_key, row) => row,
   }
-  const invoiceItemRepository: InvoiceItemWriter = { batchAppend: async (rows) => rows }
+  const invoiceItemRepository: InvoiceItemWriter = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
+    deleteByInvoiceNumber: async () => assert.fail('Unexpected deleteByInvoiceNumber call'),
+    batchAppend: async (rows) => rows,
+  }
   const invoiceItemReader: InvoiceItemReader = { read: async () => input.items ?? [] }
   const paymentRepository: PaymentReader = {
     read: async () => {
@@ -160,7 +165,12 @@ test('all three source reads start before any one read resolves', async () => {
   const started: string[] = []
   const resolvers = new Map<string, (rows: never[]) => void>()
   const pending = (name: string) => new Promise<never[]>((resolve) => { started.push(name); resolvers.set(name, resolve) })
-  const invoiceRepository: InvoiceHeaderPort = { read: () => pending('Invoices'), append: async (row) => row, update: async (_key, row) => row }
+  const invoiceRepository: InvoiceHeaderPort = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
+    read: () => pending('Invoices'),
+    append: async (row) => row,
+    update: async (_key, row) => row,
+  }
   const invoiceItemReader: InvoiceItemReader = { read: () => pending('InvoiceItems') }
   const paymentRepository: PaymentReader = { read: () => pending('Payments') }
   const service = new InvoiceService({

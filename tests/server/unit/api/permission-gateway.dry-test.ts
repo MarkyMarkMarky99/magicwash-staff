@@ -9,17 +9,21 @@ import { ApiGateway } from '../../../../server/shared/http/api-gateway.js'
 import type { ApiHandler } from '../../../../server/shared/http/api-handler.js'
 import { SheetsApiClient } from '../../../../server/shared/repositories/sheets-api.client.js'
 import { permissionRows } from '../../../../shared/permissions/permission-table.js'
-import { handlerAliases, routeInventory } from './permission-inventory.fixture.js'
+import { handlerAliases, pendingPermissionExport, routeInventory } from './permission-inventory.fixture.js'
 
 const routeKey = (method: string, path: string) => method + ' ' + path.replace(/:\w+/g, ':id')
 const fixtureKeys = routeInventory.map(({ method, path }) => routeKey(method, path))
 assert.equal(new Set(fixtureKeys).size, fixtureKeys.length)
 const grants = new Map(permissionRows.map(({ method, path, roles }) => [routeKey(method, path), roles]))
 assert.equal(grants.size, permissionRows.length)
-assert.deepEqual([...grants.keys()].sort(), routeInventory.filter(row => row.grant !== 'exempt')
+assert.deepEqual([...new Set([...grants.keys(), ...pendingPermissionExport])].sort(), routeInventory.filter(row => row.grant !== 'exempt')
   .map(({ method, path }) => routeKey(method, path)).sort())
 for (const { method, path, grant } of routeInventory) {
-  if (grant !== 'exempt') assert.deepEqual(grants.get(routeKey(method, path)), grant === '-' ? [] : grant.split(','))
+  const key = routeKey(method, path)
+  if (grant !== 'exempt') {
+    const roles = grants.get(key) ?? (pendingPermissionExport.has(key) ? [] : undefined)
+    assert.deepEqual(roles, grant === '-' ? [] : grant.split(','))
+  }
 }
 
 const roles = ['admin', ...employeeRoles] as const

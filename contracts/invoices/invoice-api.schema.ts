@@ -117,7 +117,6 @@ export type InvoiceLineInput = z.infer<typeof invoiceLineInputSchema>
 
 const invoiceCreateFieldsSchema = z
   .object({
-    invoiceNumber: invoiceNumberSchema,
     issuedDate: isoDateSchema,
     dueDate: isoDateSchema,
     customer: invoiceCustomerSnapshotInputSchema,
@@ -132,18 +131,24 @@ const invoiceCreateFieldsSchema = z
 // own start and expiry dates — it has no source order, which is exactly what
 // keeps it out of the OrderForm linkage stage. Existing order callers stay
 // valid without passing a billingType.
+const orderInvoiceFieldsSchema = invoiceCreateFieldsSchema.extend({
+  billingType: z.literal('ORDER').optional(),
+  sourceOrderId: z.string().trim().min(1),
+})
+const cycleInvoiceFieldsSchema = invoiceCreateFieldsSchema.extend({
+  billingType: z.literal('CYCLE'),
+  sourceOrderId: z.null().optional(),
+  // Required by the schema registry: a CYCLE row must carry its period.
+  billingPeriodStart: isoDateSchema,
+  billingPeriodEnd: isoDateSchema,
+})
+
+export const invoiceDraftWriteSchema = z.union([orderInvoiceFieldsSchema, cycleInvoiceFieldsSchema])
+export type InvoiceDraftWriteRequest = z.infer<typeof invoiceDraftWriteSchema>
+
 export const invoiceCreateSchema = z.union([
-  invoiceCreateFieldsSchema.extend({
-    billingType: z.literal('ORDER').optional(),
-    sourceOrderId: z.string().trim().min(1),
-  }),
-  invoiceCreateFieldsSchema.extend({
-    billingType: z.literal('CYCLE'),
-    sourceOrderId: z.null().optional(),
-    // Required by the schema registry: a CYCLE row must carry its period.
-    billingPeriodStart: isoDateSchema,
-    billingPeriodEnd: isoDateSchema,
-  }),
+  orderInvoiceFieldsSchema.extend({ invoiceNumber: invoiceNumberSchema }),
+  cycleInvoiceFieldsSchema.extend({ invoiceNumber: invoiceNumberSchema }),
 ])
 
 export type CreateInvoiceRequest = z.infer<typeof invoiceCreateSchema>
@@ -251,6 +256,26 @@ export const createInvoiceSuccessSchema = z.object({
   itemsTotal: z.number(),
   invoiceTotal: z.number(),
 })
+
+export const invoiceDraftWriteResponseSchema = createInvoiceSuccessSchema.omit({ kind: true }).extend({
+  status: z.literal('DRAFT'),
+})
+
+export const invoiceDraftDeleteResponseSchema = z.object({
+  invoiceNumber: z.string(),
+  deleted: z.literal(true),
+})
+
+export const invoiceDraftApproveResponseSchema = z.object({
+  invoiceNumber: z.string(),
+  status: z.literal('ISSUED'),
+  viewSynced: z.boolean(),
+  orderLinked: z.boolean(),
+})
+
+export type InvoiceDraftWriteResponse = z.infer<typeof invoiceDraftWriteResponseSchema>
+export type InvoiceDraftDeleteResponse = z.infer<typeof invoiceDraftDeleteResponseSchema>
+export type InvoiceDraftApproveResponse = z.infer<typeof invoiceDraftApproveResponseSchema>
 
 export const createInvoiceValidationErrorSchema = z.object({
   kind: z.literal('validation_error'),

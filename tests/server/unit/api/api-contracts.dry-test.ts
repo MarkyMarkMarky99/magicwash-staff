@@ -7,9 +7,10 @@ import type { StaffMember } from '../../../../server/shared/auth/staff-list.js'
 import { ApiError } from '../../../../server/shared/http/api-error.js'
 import { ApiGateway } from '../../../../server/shared/http/api-gateway.js'
 import { can, permissionRows } from '../../../../shared/permissions/permission-table.js'
+import { pendingPermissionExport } from './permission-inventory.fixture.js'
 
 const routeKey = ({ method, path }: { method: string; path: string }) => `${method} ${path}`
-const expectedKeys = [...new Set(permissionRows.map(routeKey))].sort()
+const expectedKeys = [...new Set([...permissionRows.map(routeKey), ...pendingPermissionExport])].sort()
 assert.deepEqual(apiCatalog.map(routeKey).sort(), expectedKeys)
 
 const gateway = new ApiGateway(routeRegistry, async (request) => {
@@ -69,7 +70,10 @@ for (const role of employeeRoles) {
   }
   if (role === 'billing') {
     assert.ok(keys.has('GET /invoice-items'))
-    assert.ok(routes.every(({ method }) => method === 'GET'))
+    assert.deepEqual(
+      routes.filter(({ method }) => method !== 'GET').map(({ method, path }) => method + ' ' + path).sort(),
+      ['DELETE /invoice-drafts/:id', 'POST /invoice-drafts', 'PUT /invoice-drafts/:id'],
+    )
   }
 }
 

@@ -2,8 +2,10 @@
 import { computed, onActivated, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/shared/layouts/AppLayout.vue'
+import ConfirmOverlay from '@/shared/layouts/ConfirmOverlay.vue'
 import ScrollRegion from '@/shared/components/ScrollRegion.vue'
 import BaseBadge from '@/shared/components/BaseBadge.vue'
+import InlineNotice from '@/shared/components/InlineNotice.vue'
 import InvoiceCustomerCard from '../components/InvoiceCustomerCard.vue'
 import InvoicePaymentsMenu from '../components/InvoicePaymentsMenu.vue'
 import InvoiceProofLightbox from '../components/InvoiceProofLightbox.vue'
@@ -13,6 +15,7 @@ import {
   InvalidInvoiceNumberError,
 } from '@/data/invoices/invoice-detail.service'
 import type { InvoiceDetailDto } from '@/data/invoices/invoice-detail.service'
+import { approveInvoiceDraft, deleteInvoiceDraft } from '@/data/invoices/invoice-draft.service'
 import { useInvoicePrint } from '../composables/useInvoicePrint'
 import { useCan } from '@/data/auth/use-can'
 import { formatSheetDate } from '@/shared/utils/sheet-date'
@@ -27,6 +30,10 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const notFound = ref(false)
 const proofUrl = ref<string | null>(null)
+const draftAction = ref<'approve' | 'delete' | null>(null)
+const savingDraft = ref(false)
+const draftError = ref('')
+const draftWarning = ref('')
 const { printing, printSuccess, printError, resetPrintStatus, print } = useInvoicePrint()
 let latestRequest = 0
 
@@ -34,6 +41,11 @@ const canRecordPayment = computed(() => {
   const status = invoice.value?.status
   return status !== undefined && status !== 'DRAFT' && status !== 'CANCELLED' && status !== 'VOID' && can('POST', '/payments')
 })
+const draftPath = computed(() => `/invoice-drafts/${encodeURIComponent(props.invoiceNumber)}`)
+const canApproveDraft = computed(() => invoice.value?.status === 'DRAFT' && can('POST', `${draftPath.value}/approve`))
+const canDeleteDraft = computed(() => invoice.value?.status === 'DRAFT' && can('DELETE', draftPath.value))
+
+const primaryActionClass = 'flex h-[49px] min-w-0 flex-1 basis-0 items-center justify-center gap-2 rounded-[10px] bg-primary px-3 text-on-primary shadow-[0_4px_0_color-mix(in_srgb,var(--color-primary)_55%,black)] transition-all hover:bg-primary/90 active:translate-y-[2px] active:shadow-[0_2px_0_color-mix(in_srgb,var(--color-primary)_55%,black)] focus:outline-none focus-visible:ring-2 focus-visible:ring-lime/60 disabled:cursor-wait disabled:opacity-60'
 
 function formatMoney(value: number | null) {
   if (value === null || !Number.isFinite(value)) return '—'
@@ -52,7 +64,7 @@ function formatAdjustment(adjustment: { calculation: string | null, value: numbe
 
 // A silent reload keeps the current invoice on screen; it refreshes payments and
 // balance after returning from the payment form.
-async function loadInvoice(silent = false) {
+async function loadInvoice(silent = false, requireFresh = false) {
   const requestId = ++latestRequest
   if (!silent) {
     loading.value = true
@@ -64,7 +76,7 @@ async function loadInvoice(silent = false) {
   }
 
   try {
-    const result = await getInvoiceDetail(props.invoiceNumber)
+    const result = await getInvoiceDetail(props.invoiceNumber, requireFresh)
     if (requestId !== latestRequest) return
     if (!result) {
       notFound.value = true
@@ -89,7 +101,51 @@ async function handlePrint() {
   await print(invoiceNumber, () => invoice.value?.invoiceNumber === invoiceNumber)
 }
 
-watch(() => props.invoiceNumber, () => loadInvoice(), { immediate: true })
+function closeDraftConfirm() {
+  if (!savingDraft.value) draftAction.value = null
+}
+
+async function confirmDraftAction() {
+  const action = draftAction.value
+  const current = invoice.value
+  if (!action || !current || savingDraft.value) return
+  if (action === 'approve' ? !canApproveDraft.value : !canDeleteDraft.value) return
+
+  savingDraft.value = true
+  draftError.value = ''
+  draftWarning.value = ''
+  try {
+    if (action === 'approve') {
+      const result = await approveInvoiceDraft(current.invoiceNumber)
+      if (props.invoiceNumber !== current.invoiceNumber) return
+      draftAction.value = null
+      if (!result.orderLinked && current.billingType === 'ORDER') {
+        draftWarning.value = 'Invoice issued. The order link could not be confirmed.'
+      } else if (!result.viewSynced) {
+        draftWarning.value = 'Invoice issued. The invoice view could not be refreshed.'
+      }
+      await loadInvoice(false, true)
+    } else {
+      await deleteInvoiceDraft(current.invoiceNumber)
+      if (props.invoiceNumber !== current.invoiceNumber) return
+      draftAction.value = null
+      await router.replace({ name: 'invoice-list' })
+    }
+  } catch {
+    if (props.invoiceNumber === current.invoiceNumber) {
+      draftError.value = action === 'approve' ? 'Unable to approve this draft.' : 'Unable to delete this draft.'
+    }
+  } finally {
+    savingDraft.value = false
+  }
+}
+
+watch(() => props.invoiceNumber, () => {
+  draftAction.value = null
+  draftError.value = ''
+  draftWarning.value = ''
+  return loadInvoice()
+}, { immediate: true })
 
 let activatedBefore = false
 onActivated(() => {
@@ -144,6 +200,7 @@ function openPaymentReview(paymentId: string) {
                 <h2 class="truncate font-headline text-[22px] font-bold leading-tight text-on-surface">
                   {{ invoice.invoiceNumber }}
                 </h2>
+                <BaseBadge v-if="invoice.status === 'DRAFT'" class="mt-1" label="Draft" tone="brand" />
               </div>
 
               <div class="flex min-w-[112px] shrink-0 flex-col items-end gap-2 pt-0.5">
@@ -252,6 +309,7 @@ function openPaymentReview(paymentId: string) {
         </ScrollRegion>
 
         <footer class="z-40 flex-none border-t border-outline-variant/20 bg-surface px-4 pb-4 pt-3">
+          <InlineNotice v-if="draftWarning" class="mb-2" tone="warning" size="sm">{{ draftWarning }}</InlineNotice>
           <p
             v-if="printSuccess"
             class="mb-2 rounded-xl bg-success-container px-3 py-2 font-body text-xs text-on-success-container"
@@ -270,7 +328,7 @@ function openPaymentReview(paymentId: string) {
             <button
               v-if="can('POST', '/invoice-prints')"
               type="button"
-              class="flex h-[49px] min-w-0 flex-1 basis-0 items-center justify-center gap-2 rounded-[10px] bg-primary px-3 text-on-primary shadow-[0_4px_0_color-mix(in_srgb,var(--color-primary)_55%,black)] transition-all hover:bg-primary/90 active:translate-y-[2px] active:shadow-[0_2px_0_color-mix(in_srgb,var(--color-primary)_55%,black)] focus:outline-none focus-visible:ring-2 focus-visible:ring-lime/60 disabled:cursor-wait disabled:opacity-60"
+              :class="primaryActionClass"
               :disabled="printing"
               :aria-busy="printing"
               @click="handlePrint"
@@ -281,6 +339,24 @@ function openPaymentReview(paymentId: string) {
                 aria-hidden="true"
               >{{ printing ? 'progress_activity' : 'print' }}</span>
               <span class="truncate font-headline text-[14px] font-extrabold">{{ printing ? 'Printing…' : 'Print' }}</span>
+            </button>
+            <button
+              v-if="canApproveDraft"
+              type="button"
+              :class="primaryActionClass"
+              :disabled="savingDraft"
+              @click="draftError = ''; draftAction = 'approve'"
+            >
+              <span class="truncate font-headline text-[14px] font-extrabold">Approve</span>
+            </button>
+            <button
+              v-if="canDeleteDraft"
+              type="button"
+              class="flex h-[49px] min-w-0 flex-1 basis-0 items-center justify-center rounded-[10px] border border-outline-variant px-3 font-headline text-[14px] font-extrabold text-error focus-visible:outline-2 focus-visible:outline-lime disabled:opacity-60"
+              :disabled="savingDraft"
+              @click="draftError = ''; draftAction = 'delete'"
+            >
+              Delete draft
             </button>
             <button
               v-if="canRecordPayment"
@@ -294,6 +370,19 @@ function openPaymentReview(paymentId: string) {
           </div>
         </footer>
       </template>
+
+      <ConfirmOverlay
+        :open="draftAction !== null"
+        :title="draftAction === 'approve' ? 'Approve this draft?' : 'Delete this draft?'"
+        :description="draftAction === 'approve' ? 'This will issue the invoice.' : 'This will remove the draft from the invoice list.'"
+        cancel-label="Cancel"
+        :confirm-label="draftAction === 'approve' ? 'Approve' : 'Delete draft'"
+        :confirm-disabled="savingDraft"
+        @close="closeDraftConfirm"
+        @confirm="confirmDraftAction"
+      >
+        <InlineNotice v-if="draftError" tone="error" size="sm">{{ draftError }}</InlineNotice>
+      </ConfirmOverlay>
 
       <InvoiceProofLightbox
         :open="proofUrl !== null"

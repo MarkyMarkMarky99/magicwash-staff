@@ -43,6 +43,8 @@ async function main(): Promise<void> {
   let persistedInvoiceCommand: unknown
 
   const invoiceItemRepository: InvoiceItemWriter = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
+    deleteByInvoiceNumber: async () => assert.fail('Unexpected deleteByInvoiceNumber call'),
     async batchAppend(rows) {
       itemBatchCallCount += 1
       calls.push('InvoiceItem.batchAppend')
@@ -51,6 +53,7 @@ async function main(): Promise<void> {
     },
   }
   const invoiceRepository: InvoiceHeaderPort = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
     async read() {
       return []
     },
@@ -128,6 +131,8 @@ async function main(): Promise<void> {
   // failed stage is called exactly once because no retry is safe without a
   // definite rejection.
   const failingItemsRepo: InvoiceItemWriter = {
+    readFresh: async () => assert.fail('Unexpected readFresh call'),
+    deleteByInvoiceNumber: async () => assert.fail('Unexpected deleteByInvoiceNumber call'),
     async batchAppend() {
       itemBatchCallCount += 1
       throw new Error('rejected')

@@ -447,6 +447,46 @@ export class SheetsApiClient {
     }
   }
 
+  async readSheetId(): Promise<number> {
+    const url = new URL(`${SHEETS_API_BASE_URL}/${encodeURIComponent(this.spreadsheetId)}`)
+    url.searchParams.set('fields', 'sheets(properties(sheetId,title))')
+    const body = await this.requestJson('readSheetId', 'GET', url.toString(), undefined, false)
+    const sheets = isRecord(body) ? body.sheets : undefined
+    if (Array.isArray(sheets)) {
+      for (const sheet of sheets) {
+        const properties = isRecord(sheet) ? sheet.properties : undefined
+        if (!isRecord(properties) || properties.title !== this.sheetName) continue
+        const id = properties.sheetId
+        if (typeof id === 'number' && Number.isInteger(id) && id >= 0) return id
+      }
+    }
+    throw new WriteTransportError('readSheetId', 'The Sheets API did not return the requested sheet ID.')
+  }
+
+  async deleteRows(sheetId: number, rowIndexes: readonly number[]): Promise<void> {
+    if (!Number.isInteger(sheetId) || sheetId < 0
+      || rowIndexes.some((index) => !Number.isInteger(index) || index < 1)) {
+      throw new WriteRejectedError('deleteRows', 'Invalid sheet ID or data row index.')
+    }
+    if (rowIndexes.length === 0) return
+
+    const requests = [...new Set(rowIndexes)].sort((left, right) => right - left).map((index) => ({
+      deleteDimension: {
+        range: { sheetId, dimension: 'ROWS', startIndex: index, endIndex: index + 1 },
+      },
+    }))
+    const body = await this.requestJson(
+      'deleteRows',
+      'POST',
+      `${SHEETS_API_BASE_URL}/${encodeURIComponent(this.spreadsheetId)}:batchUpdate`,
+      { requests },
+      true,
+    )
+    if (!isRecord(body) || !Array.isArray(body.replies) || body.replies.length !== requests.length) {
+      throw new WriteCommittedUnreadableError('deleteRows')
+    }
+  }
+
   private async requestJson(
     operation: string,
     method: 'GET' | 'POST',

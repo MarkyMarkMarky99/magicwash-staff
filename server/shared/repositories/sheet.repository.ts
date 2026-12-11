@@ -104,7 +104,7 @@ export class SheetRepository<TDbRow extends object>
     this.now = input.now ?? (() => new Date())
     this.preserveNullValues = input.preserveNullValues ?? false
 
-    if (!this.contract.writes.append && !this.contract.writes.update) {
+    if (!this.contract.writes.append && !this.contract.writes.update && !this.contract.writes.delete) {
       this.sheetsApiClient = undefined
       this.sheetHeaderMapLoader = undefined
       return
@@ -745,9 +745,25 @@ export class SheetRepository<TDbRow extends object>
   }
 
   async delete(keyValue: string, _deletedBy: string): Promise<TDbRow> {
+    const [row] = await this.deleteMatchingRows(this.contract.primaryKey, keyValue)
+    if (!row) throw new WriteRejectedError('delete', `No row found for key '${keyValue}'`)
+    return row as TDbRow
+  }
+
+  protected async deleteMatchingRows(column: string, value: string): Promise<Array<Partial<TDbRow>>> {
     this.requireWriteCapability('delete')
-    this.resolveWhere({ id: keyValue }, 'delete')
-    throw new Error('delete is not supported yet')
+    this.resolveWhere({ id: value }, 'delete')
+    const client = this.sheetsApiClient!
+    const sheetId = await client.readSheetId()
+    const rows = await this.readFresh()
+    const rowIndexes: number[] = []
+    const matches = rows.filter((row, index) => {
+      if (String((row as Record<string, unknown>)[column] ?? '').trim() !== value.trim()) return false
+      rowIndexes.push(index + 1)
+      return true
+    })
+    await client.deleteRows(sheetId, rowIndexes)
+    return matches
   }
 
   private normalizeReadQuery(query?: ReadQueryDTO<Partial<TDbRow>>): GvizReadQuery | undefined {

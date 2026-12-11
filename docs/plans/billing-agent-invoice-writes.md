@@ -12,7 +12,7 @@ version (split routes on `/invoices`). Reverses the 2026-11-25 decision in
 - 2026-12-11: the billing account must not hold `customer_service`: that role creates customers,
   edits orders, closes tickets and spends package credit. It gets its own role: reads everything an
   employee can read, writes only invoice drafts.
-- 2026-12-11: drafts get their own resource, `/invoice-drafts`, instead of changing `/invoices`.
+- 2026-12-11: drafts are `DRAFT` rows in the existing Invoices tabs, written through `/invoice-drafts`.
   It is named for the data, not the caller; any role granted it may use it.
 - 2026-12-11: the invoice number is assigned when the draft is created; its month is the creation
   month. Approve keeps the number and sets the issue date.
@@ -77,68 +77,53 @@ Ships without any draft write. Goal: น้องออกบิล on the webap
    than one page of lines if one exists, exact citation IDs, older history pages, an effective
    price, and a legacy photo URL.
 
-## Stage 2 — `/invoice-drafts`
+## Stage 2 — invoice drafts
 
-Drafts use the existing `Invoices` / `InvoiceItems` tabs with status `DRAFT` (in the sheet contract,
-never written today) and share `InvoiceService` validation and totals. `/invoices` and
-`/invoice-items` stay issued-facing; admin's create page still issues in one step.
+Status: owner decision 2026-12-11, building. Drafts are ordinary rows in the existing `Invoices` /
+`InvoiceItems` tabs with status `DRAFT` (already in the sheet contract). `/invoice-drafts` is plain
+CRUD that only ever touches `DRAFT` invoices; an admin approves `DRAFT` → `ISSUED`. The agent is
+told to use only issued invoices as pricing evidence; no extra filtering is built for it.
 
-| Route | Does | Rule | Table |
-|---|---|---|---|
-| `GET /invoice-drafts`, `GET /invoice-drafts/:id` | read drafts | `DRAFT` only | admin, billing |
-| `POST /invoice-drafts` | create | always `DRAFT` | admin, billing |
-| `PUT /invoice-drafts/:id` | replace header + lines | `DRAFT` only | admin, billing |
-| `POST /invoice-drafts/:id/cancel` | cancel | `DRAFT` only | admin, billing |
-| `POST /invoice-drafts/:id/approve` | issue | `DRAFT` → `ISSUED` | admin |
+### Routes
 
-### Must be designed before the first draft write
+| Route | Does | Table |
+|---|---|---|
+| `POST /invoice-drafts` | create a `DRAFT` invoice; the server assigns the number | admin, billing |
+| `PUT /invoice-drafts/:id` | edit a `DRAFT` in place: header fields and lines, same number | admin, billing |
+| `DELETE /invoice-drafts/:id` | soft-delete a `DRAFT` header (`deleted_at`, `deleted_by`) | admin, billing |
+| `POST /invoice-drafts/:id/approve` | `DRAFT` → `ISSUED` | admin |
 
-- **Order reservation on the server.** Today nothing on the server stops two invoices for one
-  order: `create` checks only the invoice number, then overwrites `OrderForm.invoice_id`. Add one
-  server rule used by admin issue, draft create, replace, cancel and approve: an order in a live
-  `DRAFT` or `ISSUED` invoice cannot be billed again. Cancel releases it. `OrderForm.invoice_id` is
-  written on draft approve and on admin one-step issue, never on draft create, so an order never
-  advertises a pending bill.
-- **Line replacement.** `InvoiceItems` is append-only and has no delete. `PUT` needs a concrete
-  strategy (e.g. a line generation or a soft-delete column) so old and new lines are never summed.
-- **State races and retries.** Status updates today read then write. Edit and cancel must not race
-  approve; retries after an unknown outcome must be idempotent; approve must recover when the
-  status commits but order linking or view sync fails.
-- **Never-issued vs issued cancellation.** A cancelled draft must stay out of every issued-facing
-  read; mark it distinctly (e.g. a separate status or an issued-at field) rather than reusing
-  plain `CANCELLED`.
-- **Invoice number.** Assigned at draft create (owner decision; numbers are random, so cancelled
-  drafts leave no gaps); set the issue date on approve. Make uniqueness real: today's preflight is advisory and the
-  header append does no duplicate check.
-- **Draft contract and review.** Today's proposal carries several orders, several order items per
-  line, unpriced lines and evidence; the create contract has one source order and numeric prices.
-  Decide what a saved draft supports, what must be resolved before approve, and give the draft link
-  a detail/edit page showing its evidence, not only an approve list.
+Drafts are read through the existing `GET /invoices` and `GET /invoices/:id`.
 
-### Draft isolation
+- Every write refuses a target that is not `DRAFT`; approve also accepts an already `ISSUED` target
+  so a retry after an unknown outcome can finish the order link and view sync.
+- Body of create and edit = the invoice create request without `invoiceNumber`; numeric prices.
+- Number: generated on the server at create (`INV` + Bangkok `YYMM` + 8 random digits), checked
+  unused with a fresh read. Approve keeps the number and sets `issued_date` to the Bangkok date.
+- Edit replaces the draft's lines: hard-delete its item rows (never issued, no history to keep),
+  append the new ones, update the header. `InvoiceItems` has no soft-delete column.
+- Staff invoice list and detail skip soft-deleted headers.
+- Create and edit refuse an order that already has another `DRAFT` or an `ISSUED` invoice.
+- Drafts do not link `OrderForm.invoice_id` and are not synced to `InvoicesView`; approve does both.
 
-Every reader below must exclude never-issued rows (server-side, before pagination) before a draft
-can be written:
+### Readers
 
-- `/invoices` list, detail and totals; the customer invoice tab. No `status=DRAFT` on `/invoices`
-  (the table ignores query strings, so it would open drafts to every reader of `/invoices`).
-- `/invoice-items`.
-- Print: the print route and the printer's detail read (MagicwashInvoice).
-- Payments: create, verify and slip recording accept only an issued invoice, including the React
-  customer portal's `verify-slip`; ordinary payment reads never show a payment linked to a draft
-  as collectible.
-- Customer portal (Vue source reader and React `InvoicesView` path, including its Apps Script
-  fallback), and what the deployed `InvoicesView` rebuild writes.
+- Staff invoice list shows `DRAFT` with its label; detail hides payment for a `DRAFT`.
+- Customer portal (Vue) skips `DRAFT`; `InvoicesView` never holds a draft.
+- `/invoice-items` already returns `ISSUED` lines only.
 
-### MagicwashAI in Stage 2
+### UI
 
-- The billing role gets `GET /invoice-drafts`, `GET /invoice-drafts/:id`, `POST /invoice-drafts`,
-  `PUT /invoice-drafts/:id` and `POST /invoice-drafts/:id/cancel`, never approve; the request tool
-  allows writes.
-- น้องออกบิล writes drafts instead of chat-card proposals and replies with the draft link.
-  Interrupted turns check for a committed draft before retrying.
+- Invoice detail of a `DRAFT`: Approve (admin) and Delete draft buttons.
+- Billing chat card: when the event carries the draft's number, an Open draft link to its detail.
+
+### MagicwashAI
+
+- `api.mjs` allows writes; the role table decides what is allowed.
+- `AGENTS.md`: price from issued invoices only; create, edit or delete drafts with
+  `/invoice-drafts`; report the draft number.
+- The proposal keeps its evidence card and gains the draft number.
 
 ## Open questions
 
-- Role id `billing` and label — owner to confirm.
 - Notify the admin when a draft is created (push/DM)?

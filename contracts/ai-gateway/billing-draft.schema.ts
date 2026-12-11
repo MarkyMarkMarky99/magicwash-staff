@@ -37,6 +37,7 @@ const billingDraftLineSchema = z.object({
 })
 
 export const billingDraftSchema = z.object({
+  draftInvoiceNumber: z.string().optional(),
   orderId: z.string(),
   customerId: z.string(),
   lines: z.array(billingDraftLineSchema),

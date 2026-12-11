@@ -1,4 +1,4 @@
-import permissionExport from './permissions-v4-v15.json' with { type: 'json' }
+import permissionExport from './permissions-v4-v16.json' with { type: 'json' }
 
 const routeMappings: Readonly<Record<string, readonly string[]>> = {
   'DELETE /order-intakes/:id/garments/:garmentId': ['DELETE /order-intakes/:orderId/garments/:photoId'],

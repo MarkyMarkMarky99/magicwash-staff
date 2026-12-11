@@ -172,10 +172,6 @@ async function run(): Promise<void> {
     () => repository.delete('   ', 'operator-1'),
     { message: 'Repository delete requires a non-empty id' },
   )
-  await assert.rejects(
-    () => repository.delete('W-3', 'operator-1'),
-    { message: 'delete is not supported yet' },
-  )
 
   const readOnlyRepository = new SheetRepository<WidgetRow>({
     contract: readOnlyContract,

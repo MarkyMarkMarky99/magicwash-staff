@@ -11,6 +11,7 @@ import {
 import { customerApiContract as customers } from '../../../contracts/customers/customer-api.schema.js'
 import {
   createInvoiceResponseSchema, invoiceApiContract as invoices, invoiceItemListQuerySchema,
+  invoiceDraftWriteSchema, invoiceDraftWriteResponseSchema, invoiceDraftDeleteResponseSchema, invoiceDraftApproveResponseSchema,
   invoiceItemListResponseSchema, invoicePrintRequestSchema, invoicePrintResponseSchema,
 } from '../../../contracts/invoices/invoice-api.schema.js'
 import { issueReportApiContract as issueReports } from '../../../contracts/issue-reports/issue-report-api.schema.js'
@@ -105,6 +106,10 @@ export const apiCatalog = [
   route('GET', '/invoices/:id', 'Get an invoice with its items and payments.', { response: invoices.response.detail }),
   route('POST', '/invoices', 'Create an invoice.', { body: invoices.request.create, response: createInvoiceResponseSchema }),
   route('PATCH', '/invoices/:id', 'Update an invoice’s status.', { body: invoices.request.update, response: invoices.response.update }),
+  route('POST', '/invoice-drafts', 'Create a DRAFT invoice.', { body: invoiceDraftWriteSchema, response: invoiceDraftWriteResponseSchema }),
+  route('PUT', '/invoice-drafts/:id', 'Edit a DRAFT invoice.', { body: invoiceDraftWriteSchema, response: invoiceDraftWriteResponseSchema }),
+  route('DELETE', '/invoice-drafts/:id', 'Soft-delete a DRAFT invoice.', { response: invoiceDraftDeleteResponseSchema }),
+  route('POST', '/invoice-drafts/:id/approve', 'Approve a DRAFT invoice into an issued invoice.', { response: invoiceDraftApproveResponseSchema }),
   route('GET', '/invoice-items', 'List invoice lines across invoices with their IDs.', { query: invoiceItemListQuerySchema, response: invoiceItemListResponseSchema }),
 
   route('GET', '/issue-reports', 'List reported issues.', { query: issueReports.query.list, response: issueReports.response.list }),

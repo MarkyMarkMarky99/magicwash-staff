@@ -48,6 +48,11 @@ Field requirements inside `create` and `update` are feature-specific. Check the 
 - The invoice list returns the shared paginated envelope with a real total.
 - `GET /api/invoice-items` lists live issued invoice lines in the same envelope, with a default page size of 50 and a maximum of 500.
 
+Invoice draft creation and replacement use the strict invoice creation shape with a
+server-assigned invoice number. Their responses include the draft status and calculated totals.
+Deleting a draft soft-deletes its header and returns its invoice number and deletion confirmation.
+Approval returns the issued status and whether order linking and view refresh succeeded.
+
 ## Boundary
 
 API Contract ≠ DB Contract. DB ↔ API mapping belongs to the owning backend module or service. Do not import DB contracts into frontend code.
