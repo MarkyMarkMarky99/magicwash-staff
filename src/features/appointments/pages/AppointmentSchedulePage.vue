@@ -6,9 +6,11 @@ import AppLayout from '@/shared/layouts/AppLayout.vue'
 import ScrollRegion from '@/shared/components/ScrollRegion.vue'
 import { invalidate } from '@/shared/api/response-cache'
 import ListContainer from '@/shared/components/ListContainer.vue'
+import type { AppointmentListDto } from '@/data/appointments/appointment.service'
 import { useAppointmentStore } from '@/data/appointments/appointment.store'
 import { useCan } from '@/data/auth/use-can'
 import { appointmentDateFromString, toAppointmentDate } from '../utils/appointment-date'
+import { appointmentTarget } from '../utils/appointment-target'
 import AppointmentCard from '../components/AppointmentCard.vue'
 import AppointmentTypeSwitch from '../components/AppointmentTypeSwitch.vue'
 import DateTabs from '@/shared/components/DateTabs.vue'
@@ -65,9 +67,9 @@ function openReschedule(appointmentId: string) {
   router.push({ name: 'appointment-reschedule', params: { appointmentId } })
 }
 
-function openCustomer(customerId: string) {
-  if (!can('GET', `/customers/${customerId}`)) return
-  router.push({ name: 'customer-detail', params: { customerId } })
+function openAppointment(appointment: AppointmentListDto) {
+  const target = appointmentTarget(appointment, can)
+  if (target) router.push(target)
 }
 
 async function refreshList(): Promise<void> {
@@ -106,7 +108,7 @@ async function refreshList(): Promise<void> {
           :appointment="appointment"
           :on-status-update="store.updateStatus"
           @reschedule="openReschedule"
-          @open-customer="openCustomer"
+          @open="openAppointment"
         />
       </ListContainer>
       <div class="h-12" aria-hidden="true" />

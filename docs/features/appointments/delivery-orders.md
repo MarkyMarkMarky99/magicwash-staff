@@ -17,6 +17,9 @@ The Appointments sheet stores the comma-joined list in DeliveryOrderID. List,
 detail, create, and update responses return deliveryOrderIds. Detail, create,
 and update also return deliveryOrderId for a single link and null otherwise.
 
+Tapping an appointment card opens the linked order when there is exactly one link. With no link or
+several links, or when the signed-in role cannot read orders, it opens the customer page.
+
 Completing a delivery appointment closes the linked work orders and their open tickets. A partial
 cascade returns the order IDs in `failedOrderIds`. The completed appointment card offers
 **Finish closing** for appointments with delivery links so staff can repeat the same status

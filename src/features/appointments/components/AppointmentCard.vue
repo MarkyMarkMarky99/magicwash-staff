@@ -49,7 +49,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   reschedule: [appointmentId: string]
-  'open-customer': [customerId: string]
+  open: [appointment: AppointmentListDto]
 }>()
 
 const can = useCan()
@@ -125,7 +125,7 @@ function openMaps() {
       {{ toast.message }}
     </div>
 
-    <BaseSwipeCard ref="baseCard" :disabled="updating" :swipeable="true" :pressable="true" :right-actions="1" :left-actions="3" @swipe-right="advanceStatus" @tap="emit('open-customer', appointment.customerId)">
+    <BaseSwipeCard ref="baseCard" :disabled="updating" :swipeable="true" :pressable="true" :right-actions="1" :left-actions="3" @swipe-right="advanceStatus" @tap="emit('open', appointment)">
       <template #right-panel>
         <div class="absolute inset-0 bg-primary flex items-center text-on-primary">
           <div class="flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 text-center" :class="!next ? 'opacity-50' : ''">

@@ -6,8 +6,10 @@ import AppLayout from '@/shared/layouts/AppLayout.vue'
 import ScrollRegion from '@/shared/components/ScrollRegion.vue'
 import { invalidate } from '@/shared/api/response-cache'
 import ListContainer from '@/shared/components/ListContainer.vue'
+import type { AppointmentListDto } from '@/data/appointments/appointment.service'
 import { useAppointmentStore } from '@/data/appointments/appointment.store'
 import { useCan } from '@/data/auth/use-can'
+import { appointmentTarget } from '../utils/appointment-target'
 import AppointmentCard from '../components/AppointmentCard.vue'
 
 const router = useRouter()
@@ -21,9 +23,9 @@ function openReschedule(appointmentId: string) {
   router.push({ name: 'appointment-reschedule', params: { appointmentId } })
 }
 
-function openCustomer(customerId: string) {
-  if (!can('GET', `/customers/${customerId}`)) return
-  router.push({ name: 'customer-detail', params: { customerId } })
+function openAppointment(appointment: AppointmentListDto) {
+  const target = appointmentTarget(appointment, can)
+  if (target) router.push(target)
 }
 
 async function refreshList(): Promise<void> {
@@ -69,7 +71,7 @@ async function refreshList(): Promise<void> {
           variant="pending"
           :on-status-update="store.updateStatus"
           @reschedule="openReschedule"
-          @open-customer="openCustomer"
+          @open="openAppointment"
         />
       </ListContainer>
     </ScrollRegion>
