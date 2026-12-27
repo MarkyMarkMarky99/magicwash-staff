@@ -51,7 +51,7 @@ export const useAppointmentStore = defineStore('appointments', () => {
         const result = await listAppointments({
           perPage: MAX_APPOINTMENTS_PER_PAGE,
           sortBy: 'appointmentDate',
-          sortOrder: 'asc',
+          sortOrder: 'desc',
         })
         items.value = result.items.map(normalizeAppointmentItem)
         loaded = true

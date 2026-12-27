@@ -67,10 +67,10 @@ await withStore(
     assert.equal(calls.length, 1)
     const url = calls[0]!.url
     assert.equal(url.pathname, '/api/appointments')
-    assert.equal(url.searchParams.get('perPage'), '1000')
+    assert.equal(url.searchParams.get('perPage'), '5000')
     assert.equal(url.searchParams.get('page'), '1')
     assert.equal(url.searchParams.get('sortBy'), 'appointmentDate')
-    assert.equal(url.searchParams.get('sortOrder'), 'asc')
+    assert.equal(url.searchParams.get('sortOrder'), 'desc')
     assert.equal(url.searchParams.has('appointmentDate'), false)
     assert.equal(url.searchParams.has('status'), false)
     assert.deepEqual(store.dailyItems.map((item) => item.appointmentId), ['APPT-2', 'APPT-1'])
