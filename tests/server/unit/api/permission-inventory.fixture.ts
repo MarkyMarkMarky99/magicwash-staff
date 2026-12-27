@@ -6,6 +6,7 @@ DELETE /invoice-drafts/:id billing
 DELETE /laundry-photos/:id -
 DELETE /order-intakes/:id/garments/:id intake
 DELETE /order-items/:id -
+GET /active-orders intake,customer_service,delivery,billing
 GET /after-photos staff,intake,customer_service,delivery,billing
 GET /after-photos/:id staff,intake,customer_service,delivery,billing
 GET /appointments staff,intake,customer_service,delivery,billing

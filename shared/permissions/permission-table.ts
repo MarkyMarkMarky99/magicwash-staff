@@ -35,6 +35,7 @@ export const permissionRows = [
   // The export grants no employee role access to stock-take scanning.
   { method: 'POST', path: '/stock-takes/scans', roles: [] },
   { method: 'GET', path: '/contracts', roles: employeeRolesForTable },
+  { method: 'GET', path: '/active-orders', roles: ['intake', 'customer_service', 'delivery', 'billing'] },
 ]
 
 const matchers = permissionRows.map(({ method, path, roles }) => {

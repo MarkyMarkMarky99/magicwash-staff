@@ -7,6 +7,7 @@ import { useAuthStore } from '@/data/auth/auth.store'
 import { createMemoryHistory, createRouter, type RouteLocationRaw, type RouteRecordRaw } from 'vue-router'
 import { can } from '@shared/permissions/permission-table'
 import { LANDING_LOCATIONS, landingFor, routeAccess, routeAllowed, routePermission } from '@/shared/navigation/route-permission'
+import { activeOrderRoutes } from '@/features/active-orders/routes'
 import { agentRoutes } from '@/features/agents/routes'
 import { appointmentRoutes } from '@/features/appointments/routes'
 import { attendanceRoutes } from '@/features/attendance/routes'
@@ -29,7 +30,7 @@ import { washQueueRoutes } from '@/features/wash-queue/routes'
 // The gallery routes import their page component statically, which Node cannot load.
 const routes: RouteRecordRaw[] = [
   ...washQueueRoutes, ...appointmentRoutes, ...customerRoutes, ...invoiceRoutes, ...customerPackageRoutes,
-  ...priceListRoutes, ...packageRoutes, ...issueReportRoutes, ...orderRoutes,
+  ...priceListRoutes, ...packageRoutes, ...issueReportRoutes, ...orderRoutes, ...activeOrderRoutes,
   ...tagScannerRoutes, ...jobTicketRoutes, ...staffRoutes, ...attendanceRoutes, ...orderReportRoutes,
   ...deliveryTrackingRoutes, ...agentRoutes, ...laundryItemRoutes, ...stockTakeRoutes,
 ]
@@ -54,19 +55,22 @@ for (const record of router.getRoutes()) {
 }
 
 // Menu filtering: the same check the nav sidebar runs for each entry.
-const menu = ['/', '/customers', '/orders', '/customer-packages', '/invoices', '/price-list', '/issue-reports', '/staff',
+const menu = ['/', '/customers', '/orders', '/active-orders', '/customer-packages', '/invoices', '/price-list', '/issue-reports', '/staff',
   '/wash-queue', '/departments/washing', '/stock-take']
 const scope = (role: string | null, departments = ['Washing']) => role === null ? null : { role, departments }
 const visible = (role: string | null, departments?: string[]) =>
   menu.filter((path) => routeAllowed(canFor(role), resolve(path), scope(role, departments)))
 assert.deepEqual(visible('admin'), menu)
 assert.deepEqual(visible('staff'), ['/', '/issue-reports', '/staff', '/departments/washing'])
-assert.deepEqual(visible('intake'), ['/', '/customers', '/orders', '/price-list', '/issue-reports', '/staff', '/departments/washing'])
-assert.deepEqual(visible('customer_service'), ['/', '/customers', '/orders', '/customer-packages', '/invoices', '/price-list', '/issue-reports', '/staff', '/departments/washing'])
-assert.deepEqual(visible('delivery'), ['/', '/customers', '/orders', '/issue-reports', '/staff', '/departments/washing'])
+assert.deepEqual(visible('intake'), ['/', '/customers', '/orders', '/active-orders', '/price-list', '/issue-reports', '/staff', '/departments/washing'])
+assert.deepEqual(visible('customer_service'), ['/', '/customers', '/orders', '/active-orders', '/customer-packages', '/invoices', '/price-list', '/issue-reports', '/staff', '/departments/washing'])
+assert.deepEqual(visible('delivery'), ['/', '/customers', '/orders', '/active-orders', '/issue-reports', '/staff', '/departments/washing'])
 assert.deepEqual(visible(null), [], 'no role: no table page')
+assert.equal(routeAllowed(canFor('billing'), resolve('/active-orders'), scope('billing')), true)
 
 // Guard: direct links face the same table, and a denied page lands on one the role can use.
+assert.deepEqual(routePermission(resolve('/active-orders')), { method: 'GET', path: '/active-orders' })
+assert.deepEqual(routeAccess(canFor('staff'), resolve('/active-orders'), resolve, scope('staff')), { name: 'appointment-schedule' })
 assert.equal(routeAccess(canFor('staff'), resolve('/departments/washing'), resolve, scope('staff')), true)
 assert.deepEqual(routeAccess(canFor('staff'), resolve('/customers'), resolve, scope('staff')), { name: 'appointment-schedule' })
 assert.deepEqual(routeAccess(canFor('staff'), resolve('/customers/new'), resolve, scope('staff')), { name: 'appointment-schedule' })

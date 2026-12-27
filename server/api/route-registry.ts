@@ -66,6 +66,8 @@ export const routeRegistry = {
     import('../modules/order-items/order-item.module.js').then((module) => module.orderItemRoutes),
   'order-reports': (): ReturnType<RouteLoader> =>
     import('../modules/order-reports/order-report.module.js').then((module) => module.orderReportRoutes),
+  'active-orders': (): ReturnType<RouteLoader> =>
+    import('../modules/active-orders/active-order.module.js').then((module) => module.activeOrderRoutes),
   'order-snapshots': (): ReturnType<RouteLoader> =>
     import('../modules/order-snapshots/order-snapshot.module.js').then((module) => module.orderSnapshotRoutes),
   // Collection and order-scoped intake actions share the catch-all function.

@@ -13,6 +13,7 @@ import { priceListRoutes } from '@/features/price-list/routes'
 import { packageRoutes } from '@/features/packages/routes'
 import { issueReportRoutes } from '@/features/issue-reports/routes'
 import { orderRoutes } from '@/features/orders/routes'
+import { activeOrderRoutes } from '@/features/active-orders/routes'
 import { tagScannerRoutes } from '@/features/tag-scanner/routes'
 import { jobTicketRoutes } from '@/features/job-tickets/routes'
 import { staffRoutes } from '@/features/staff/routes'
@@ -34,6 +35,7 @@ const routes = [
   ...packageRoutes,
   ...issueReportRoutes,
   ...orderRoutes,
+  ...activeOrderRoutes,
   ...tagScannerRoutes,
   ...jobTicketRoutes,
   ...staffRoutes,

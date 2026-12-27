@@ -44,6 +44,7 @@
   - Next perf items (1, 3, 5–7) in `.user/memory/perf-research-2026-10-09.md`.
   - No backfill: bags weighed before 2026-10-08 have no LOG-BAG ticket, so those orders never reach the Logistics list.
   - Watch: legacy OrderImages `DELIVERY` (2) and `PICKUP` (271) rows; tracking proof may pick a legacy DELIVERY row.
+- **Active Orders (`/active-orders`)** — live; open checks and one owner decision in `.user/memory/active-orders-followups.md`.
 - **Orders report (`/reports/orders`)**
   - Check `/api/order-reports` and the `/api/work-orders` date/keyword path for callers (delete if none); deferred: status cards show current status, check orders reach COMPLETED.
 - **Staff KPI (WorkTransactions / WorkRates)**

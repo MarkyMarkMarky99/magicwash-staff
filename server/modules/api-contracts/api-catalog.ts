@@ -1,4 +1,5 @@
 import type { z, ZodSchema } from 'zod'
+import { activeOrderRowSchema } from '../../../contracts/active-orders/active-order-api.schema.js'
 import { afterPhotoApiContract as afterPhotos, afterPhotoReassignResponseSchema, afterPhotoReassignSchema } from '../../../contracts/after-photos/after-photo-api.schema.js'
 import { appointmentApiContract as appointments } from '../../../contracts/appointments/appointment-api.schema.js'
 import { attendanceApiContract as attendance, attendanceDayOffSchema } from '../../../contracts/attendance/attendance-api.schema.js'
@@ -69,6 +70,8 @@ function route(
 }
 
 export const apiCatalog = [
+  route('GET', '/active-orders', 'List unfinished orders with their current stage and job counts.', { response: activeOrderRowSchema.array() }),
+
   route('GET', '/after-photos', 'List after-service photos.', { query: afterPhotos.query.list, response: afterPhotos.response.list }),
   route('GET', '/after-photos/:id', 'Get an after-service photo by ID.', { response: afterPhotos.response.detail }),
   route('POST', '/after-photos', 'Record an after-service photo.', { body: afterPhotos.request.create, response: afterPhotos.response.create }),
