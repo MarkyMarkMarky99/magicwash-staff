@@ -12,6 +12,8 @@ const dryCleaning = { department: 'DryCleaning', status: 'In Progress' }
 const dryDone = { ...dryCleaning, status: 'Completed' }
 const ironing = { department: 'Ironing', status: 'Pending' }
 const ironDone = { ...ironing, status: 'Completed' }
+const folding = { department: 'Folding', status: 'Pending' }
+const foldDone = { ...folding, status: 'Completed' }
 const packaging = { department: 'Packaging', status: 'Pending' }
 const packDone = { ...packaging, status: 'Completed' }
 const cancelled = { ...dryCleaning, status: 'Cancelled' }
@@ -27,6 +29,10 @@ const stages = [
   ['blank status beside completed', [washDone, { ...washing, status: '' }, { ...washing, status: null }], 'WASHING', 1, 3, false],
   ['iron after both washing services finish', [washDone, dryDone, ironing, ironDone, packDone], 'IRONING', 1, 2, false],
   ['skip washing', [ironing, packaging], 'IRONING', 0, 1, false],
+  ['iron before fold in a mixed order', [washDone, ironing, folding, packaging], 'IRONING', 0, 1, false],
+  ['fold after washing', [washDone, folding, foldDone, packaging], 'FOLDING', 1, 2, false],
+  ['pack after folding', [washDone, foldDone, packaging], 'PACKAGING', 0, 1, false],
+  ['fold left open behind packaging', [washDone, folding, packDone], 'FOLDING', 0, 1, false],
   ['skip ironing and disregard cancelled and deleted', [washDone, cancelled, deleted, packaging, packDone], 'PACKAGING', 1, 2, false],
   ['skip washing and ironing', [packaging], 'PACKAGING', 0, 1, false],
   ['all jobs completed with ignored open jobs', [washDone, dryDone, ironDone, packDone, ...ignored], 'READY', 0, 0, false],
@@ -81,7 +87,7 @@ const ticketReader = {
 const service = new ActiveOrderService(() => orderReader, () => ticketReader)
 const pending = service.get()
 assert.deepEqual(orderQueries, ["select A, B, C, E, F, G, H where (G = 'PENDING' or G = 'RECEIVED' or G = 'SUBMITTED' or G = 'APPROVED')"])
-assert.deepEqual(ticketQueries, ["select B, F, M, V\nwhere D = 'ITEM' and (F = 'Washing' or F = 'DryCleaning' or F = 'Ironing' or F = 'Packaging')"])
+assert.deepEqual(ticketQueries, ["select B, F, M, V\nwhere D = 'ITEM' and (F = 'Washing' or F = 'DryCleaning' or F = 'Ironing' or F = 'Folding' or F = 'Packaging')"])
 const rows = await pending
 assert.deepEqual(rows.map(row => [row.orderId, row.dueDate, row.quantity]), [
   ['42', '2026-12-27', 0],

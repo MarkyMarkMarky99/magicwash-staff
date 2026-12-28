@@ -8,12 +8,13 @@ below Orders. It needs `GET /active-orders`, held by the same roles as `GET /wor
 
 The API decides the stage and the browser never recomputes it. The input is orders with status
 PENDING, RECEIVED, SUBMITTED or APPROVED and their ITEM-scope job tickets of Washing, DryCleaning,
-Ironing and Packaging that are neither deleted nor Cancelled. The first matching rule wins:
+Ironing, Folding and Packaging that are neither deleted nor Cancelled. The first matching rule wins:
 
 - Not APPROVED: `BEFORE_APPROVE`.
 - No counted ticket: `NO_JOBS`.
 - A Washing or DryCleaning ticket not Completed: `WASHING`.
 - An Ironing ticket not Completed: `IRONING`.
+- A Folding ticket not Completed: `FOLDING`.
 - A Packaging ticket not Completed: `PACKAGING`.
 - Otherwise: `READY`.
 
@@ -22,9 +23,9 @@ current stage only.
 
 ## Page
 
-- Tabs: All, Washing, Ironing, Packaging, Ready. Before approve and No jobs yet appear only in All.
+- Tabs: All, Washing, Ironing, Folding, Packaging, Ready. Before approve and No jobs yet appear only in All.
   Tab counts are taken after the search.
-- URL: `tab` (`washing`, `ironing`, `packaging`, `ready`; otherwise All) and `keyword`, both replace-only.
+- URL: `tab` (`washing`, `ironing`, `folding`, `packaging`, `ready`; otherwise All) and `keyword`, both replace-only.
 - Search: customer fields and order number.
 - Order of the list: the server's, by due date with the most overdue first.
 - Refresh: on activation, on returning to a visible tab, every two minutes while active and visible,

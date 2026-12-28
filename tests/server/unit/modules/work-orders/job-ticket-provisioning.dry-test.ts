@@ -26,16 +26,16 @@ function ratesOf(...entries: Array<[string, JobTicketDepartment, number]>): Work
   ]))
 }
 
-const rates = ratesOf(['WSH-STANDARD', 'Washing', 12], ['DRC-STANDARD', 'DryCleaning', 20], ['IRN-STANDARD', 'Ironing', 0])
+const rates = ratesOf(['WSH-STANDARD', 'Washing', 12], ['DRC-STANDARD', 'DryCleaning', 20], ['IRN-STANDARD', 'Ironing', 0], ['FLD-STANDARD', 'Folding', 2])
 
 const expectedRoutes = {
-  WASH: [['Washing', 'WSH-STANDARD'], ['Packaging', 'PCK-STANDARD']],
+  WASH: [['Washing', 'WSH-STANDARD'], ['Folding', 'FLD-STANDARD'], ['Packaging', 'PCK-STANDARD']],
   WSIR: [['Washing', 'WSH-STANDARD'], ['Ironing', 'IRN-STANDARD'], ['Packaging', 'PCK-STANDARD']],
   DRCL: [['DryCleaning', 'DRC-STANDARD'], ['Ironing', 'IRN-STANDARD'], ['Packaging', 'PCK-STANDARD']],
   IRON: [['Ironing', 'IRN-STANDARD'], ['Packaging', 'PCK-STANDARD']],
 } as const
 
-const idPrefixes: Record<string, string> = { Washing: 'WSH', DryCleaning: 'DRC', Ironing: 'IRN', Packaging: 'PCK' }
+const idPrefixes: Record<string, string> = { Washing: 'WSH', DryCleaning: 'DRC', Ironing: 'IRN', Folding: 'FLD', Packaging: 'PCK' }
 
 const step = (department: JobTicketDepartment, taskCode: string) => ({ department, taskCode })
 const garmentOf = (laundryItemId: string, serviceType: string, taggedBy: string | null = null) => ({
@@ -60,6 +60,7 @@ assert.deepEqual([
 ])
 assert.equal(departmentForJobTicketId('PCK-075f2236-AU829dj0-CHECK_PACK'), 'Packaging')
 assert.equal(departmentForJobTicketId('WSH-075f2236-AU829dj0'), 'Washing')
+assert.equal(departmentForJobTicketId('FLD-075f2236-AU829dj0-FLD-STANDARD'), 'Folding')
 
 for (const [serviceType, steps] of Object.entries(expectedRoutes)) {
   assert.deepEqual(serviceRoutes[serviceType as keyof ServiceRoutes].map((route) => [route.department, route.taskCode]), steps)
@@ -144,24 +145,35 @@ assert.deepEqual(legacyWashWithSplitRoute.rows.map((row) => row.task_code), ['WS
 const mismatchedLegacy = buildJobTickets(order, [garmentOf('tag-1', 'WASH')], [
   { id: 'WSH-order-1-tag-1', laundryItemId: 'tag-1', department: 'Ironing', taskCode: null },
 ], rates)
-assert.deepEqual(mismatchedLegacy.rows.map((row) => row.task_code), ['WSH-STANDARD', 'PCK-STANDARD'])
+assert.deepEqual(mismatchedLegacy.rows.map((row) => row.task_code), ['WSH-STANDARD', 'FLD-STANDARD', 'PCK-STANDARD'])
 
 const otherGarmentLegacy = buildJobTickets(order, [garmentOf('tag-2', 'WASH')], [
   { id: 'WSH-order-1-tag-1', laundryItemId: 'tag-1', department: 'Washing', taskCode: null },
 ], rates)
-assert.deepEqual(otherGarmentLegacy.rows.map((row) => row.task_code), ['WSH-STANDARD', 'PCK-STANDARD'])
+assert.deepEqual(otherGarmentLegacy.rows.map((row) => row.task_code), ['WSH-STANDARD', 'FLD-STANDARD', 'PCK-STANDARD'])
 
 const collidingId = buildJobTickets(order, [garmentOf('tag-1', 'WASH')], [
   { id: 'WSH-order-1-tag-1-WSH-STANDARD', laundryItemId: 'tag-1', department: 'Washing', taskCode: null },
 ], rates)
-assert.deepEqual(collidingId.rows.map((row) => row.task_code), ['PCK-STANDARD'])
+assert.deepEqual(collidingId.rows.map((row) => row.task_code), ['FLD-STANDARD', 'PCK-STANDARD'])
+
+// Re-approving a WASH order made before Folding existed must not tie Folding with Packaging at step 2.
+const washTicket = (prefix: string, department: string, stepNo: number, laundryItemId = 'tag-1'): ExistingJobTicket => ({
+  id: `${prefix}-order-1-${laundryItemId}-${prefix}-STANDARD`, laundryItemId, department, taskCode: `${prefix}-STANDARD`, stepNo,
+})
+const reapprove = (...tickets: ExistingJobTicket[]) =>
+  buildJobTickets(order, [garmentOf('tag-1', 'WASH')], tickets, rates).rows.map((row) => [row.department, row.step_no])
+assert.deepEqual(reapprove(washTicket('WSH', 'Washing', 1), washTicket('PCK', 'Packaging', 2)), [])
+assert.deepEqual(reapprove(washTicket('WSH', 'Washing', 1), washTicket('PCK', 'Packaging', 3)), [['Folding', 2]])
+assert.deepEqual(reapprove(washTicket('WSH', 'Washing', 1), washTicket('FLD', 'Folding', 2), washTicket('PCK', 'Packaging', 3)), [])
+assert.deepEqual(reapprove(washTicket('PCK', 'Packaging', 2, 'tag-2')), [['Washing', 1], ['Folding', 2], ['Packaging', 3]])
 
 const duplicatePhotos = buildJobTickets(order, [
   { ...garmentOf('tag-2', 'WASH'), photoEvidenceUrl: '' },
   { ...garmentOf('tag-2', 'WASH'), photoEvidenceUrl: 'https://example.test/first.jpg' },
   { ...garmentOf('tag-2', 'WASH'), photoEvidenceUrl: 'https://example.test/later.jpg' },
 ], [], rates)
-assert.equal(duplicatePhotos.rows.length, 2)
+assert.equal(duplicatePhotos.rows.length, 3)
 assert.ok(duplicatePhotos.rows.every((row) => row.photo_evidence_url === 'https://example.test/first.jpg'))
 
 const emptyPhoto = buildJobTickets(order, [

@@ -14,6 +14,7 @@ const ACTIVE_STATUSES = ['PENDING', 'RECEIVED', 'SUBMITTED', 'APPROVED']
 const DEPARTMENT_STAGES = [
   { stage: 'WASHING', departments: ['Washing', 'DryCleaning'] },
   { stage: 'IRONING', departments: ['Ironing'] },
+  { stage: 'FOLDING', departments: ['Folding'] },
   { stage: 'PACKAGING', departments: ['Packaging'] },
 ] as const
 const COUNTED_DEPARTMENTS = DEPARTMENT_STAGES.flatMap(({ departments }) => [...departments])

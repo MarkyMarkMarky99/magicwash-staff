@@ -14,7 +14,7 @@ import {
 
 assert.deepEqual(jobTicketCompleteOrderRequestSchema.parse({ orderId: ' 123 ', department: 'Packaging', scannedBy: 'forged' }),
   { orderId: '123', department: 'Packaging' })
-for (const department of ['Washing', 'DryCleaning', 'Ironing', 'Packaging', 'Logistics'])
+for (const department of ['Washing', 'DryCleaning', 'Ironing', 'Folding', 'Packaging', 'Logistics'])
   assert.equal(jobTicketCompleteOrderRequestSchema.parse({ orderId: '123', department }).department, department)
 for (const payload of [{ orderId: ' ', department: 'Packaging' }, { orderId: '123', department: 'Tagging' }])
   assert.throws(() => jobTicketCompleteOrderRequestSchema.parse(payload))

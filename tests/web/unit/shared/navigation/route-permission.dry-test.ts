@@ -102,8 +102,9 @@ function departmentMenu(role: string, assigned: string[]): string[] {
   return new Function('computed', 'allowed', sidebarDepartments + '\nreturn visibleDepartments.value.map(entry => entry.path)')(computed, allowed)
 }
 assert.deepEqual(departmentMenu('admin', []), ['/wash-queue', '/departments/washing', '/departments/drycleaning',
-  '/departments/ironing', '/departments/packaging', '/departments/logistics', '/stock-take'])
+  '/departments/ironing', '/departments/folding', '/departments/packaging', '/departments/logistics', '/stock-take'])
 assert.deepEqual(departmentMenu('staff', ['DryCleaning', 'Logistics']), ['/departments/drycleaning', '/departments/logistics'])
+assert.deepEqual(departmentMenu('staff', ['Folding']), ['/departments/folding'])
 assert.deepEqual(departmentMenu('staff', []), [])
 for (const path of ['/departments/logistics', '/departments/logistics/O1', '/departments/packaging/O1']) {
   assert.deepEqual(routeAccess(canFor('staff'), resolve(path), resolve, scope('staff')), { name: 'appointment-schedule' })

@@ -6,7 +6,7 @@ import type { StockTakeScan } from '@/data/stock-takes/stock-take.service'
 import { normalizeGarmentTagId } from '@/shared/utils/garment-tag-id'
 import { readScanCode } from '@/shared/utils/scan-code'
 
-export type CountDepartment = 'Washing' | 'DryCleaning' | 'Ironing' | 'Packaging'
+export type CountDepartment = 'Washing' | 'DryCleaning' | 'Ironing' | 'Folding' | 'Packaging'
 export type CountStatus = 'Pending' | 'In Progress'
 export type CountZone = { department: CountDepartment; status: CountStatus } | { department: null; status: 'Packed' }
 export type BagContext = { mode: 'unset' } | { mode: 'bag'; bagId: string } | { mode: 'none' }
@@ -24,6 +24,7 @@ export const countDepartments: readonly { code: CountDepartment; label: string }
   { code: 'Washing', label: 'Washing' },
   { code: 'DryCleaning', label: 'Dry Cleaning' },
   { code: 'Ironing', label: 'Ironing' },
+  { code: 'Folding', label: 'Folding' },
   { code: 'Packaging', label: 'Packaging' },
 ]
 export const countStatuses: readonly CountStatus[] = ['Pending', 'In Progress']

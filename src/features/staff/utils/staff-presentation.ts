@@ -27,6 +27,7 @@ export const STAFF_DEPARTMENT_LABELS: Record<StaffDepartment, string> = {
   Washing: 'Washing',
   DryCleaning: 'Dry cleaning',
   Ironing: 'Ironing',
+  Folding: 'Folding',
   Packaging: 'Packing',
   Logistics: 'Delivery',
 }

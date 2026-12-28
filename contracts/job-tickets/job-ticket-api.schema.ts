@@ -8,6 +8,7 @@ export const jobTicketDepartmentSchema = z.enum([
   'Washing',
   'DryCleaning',
   'Ironing',
+  'Folding',
   'Packaging',
   'Logistics',
 ])
@@ -70,7 +71,7 @@ export const jobTicketStartOrderRequestSchema = z.object({
   scannedBy: z.string().trim().min(1),
 })
 
-const jobTicketCloseDepartmentSchema = z.enum(['Washing', 'DryCleaning', 'Ironing', 'Packaging', 'Logistics'])
+const jobTicketCloseDepartmentSchema = z.enum(['Washing', 'DryCleaning', 'Ironing', 'Folding', 'Packaging', 'Logistics'])
 
 export const jobTicketCompleteOrderRequestSchema = z.object({
   orderId: z.string().trim().min(1),

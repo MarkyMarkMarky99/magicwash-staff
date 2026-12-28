@@ -3,7 +3,7 @@ import type { ModuleApiContract } from '../shared/module-api-contract.js'
 
 const id = z.string().trim().min(1).refine(value => !value.startsWith('='), 'A cell formula is not allowed')
 export const stockTakeStatusSchema = z.enum(['OPEN', 'CLOSED', 'APPLIED', 'CANCELLED'])
-export const stockTakeDepartmentSchema = z.enum(['Washing', 'DryCleaning', 'Ironing', 'Packaging'])
+export const stockTakeDepartmentSchema = z.enum(['Washing', 'DryCleaning', 'Ironing', 'Folding', 'Packaging'])
 export const stockTakeResolutionSchema = z.enum(['RETURNED', 'OFF_SITE', 'LOST', 'KEEP_LOOKING', 'LINK_CONFIRMED', 'TASK_PICK'])
 
 export const stockTakeSessionSchema = z.object({

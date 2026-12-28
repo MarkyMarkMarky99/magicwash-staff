@@ -24,6 +24,7 @@ const standardRates = () => [
   { task_code: 'TAG-PHOTO', department: 'Tagging', active: true, minutes: 3 },
   { task_code: 'WSH-STANDARD', department: 'Washing', active: true, minutes: 12 },
   { task_code: 'IRN-STANDARD', department: 'Ironing', active: true, minutes: 5 },
+  { task_code: 'FLD-STANDARD', department: 'Folding', active: true, minutes: 2 },
 ]
 
 function createService(appendError?: Error, workRateError?: Error, scoreError?: Error, staffError?: Error, rateRows: Array<Record<string, unknown>> = standardRates(), garmentSource: 'none' | 'deleted' | 'live' = 'none') {
@@ -35,7 +36,7 @@ function createService(appendError?: Error, workRateError?: Error, scoreError?: 
   }
   const appendCalls: Array<Array<Record<string, unknown>>> = []
   const scoreCalls: Array<Array<Record<string, unknown>>> = []
-  const existingRows: Array<{ id: string; order_id: string; laundry_item_id: string | null; department: 'Washing' | 'Tagging' | 'Ironing' | 'Packaging'; task_code?: string | null }> = [
+  const existingRows: Array<{ id: string; order_id: string; laundry_item_id: string | null; department: 'Washing' | 'Tagging' | 'Ironing' | 'Folding' | 'Packaging'; task_code?: string | null; step_no?: number }> = [
     { id: 'WSH-order-1-tag-1', order_id: 'order-1', laundry_item_id: 'tag-1', department: 'Washing', task_code: 'WSIR' },
     { id: 'PCK-order-1-image-1-PCK-WEIGHT-KG', order_id: 'order-1', laundry_item_id: null, department: 'Packaging', task_code: 'PCK-WEIGHT-KG' },
   ]
@@ -107,27 +108,28 @@ const response = await successful.service.update('order-1', {
 })
 assert.equal(response.status, 'APPROVED')
 assert.deepEqual(response.ticketProvisioning, {
-  ticketsCreated: 5, scoreFailed: 0, skippedGarments: [], failure: null,
+  ticketsCreated: 6, scoreFailed: 0, skippedGarments: [], failure: null,
 })
 assert.equal(successful.appendCalls.length, 1)
 assert.deepEqual(successful.workRateCalls, { getters: 1, reads: 1 })
-assert.deepEqual(successful.appendCalls[0]?.map((row) => row.work_minutes), [3, 5, null, 12, null])
+assert.deepEqual(successful.appendCalls[0]?.map((row) => row.work_minutes), [3, 5, null, 12, 2, null])
 assert.deepEqual(successful.appendCalls[0]?.map((row) => row.item_id), [
-  'catalog-item-1', 'catalog-item-1', 'catalog-item-1', null, null,
+  'catalog-item-1', 'catalog-item-1', 'catalog-item-1', null, null, null,
 ])
 assert.deepEqual(successful.appendCalls[0]?.map((row) => [row.laundry_item_id, row.department]), [
-  ['tag-1', 'Tagging'], ['tag-1', 'Ironing'], ['tag-1', 'Packaging'], ['tag-2', 'Washing'], ['tag-2', 'Packaging'],
+  ['tag-1', 'Tagging'], ['tag-1', 'Ironing'], ['tag-1', 'Packaging'], ['tag-2', 'Washing'], ['tag-2', 'Folding'], ['tag-2', 'Packaging'],
 ])
 assert.deepEqual(successful.appendCalls[0]?.map((row) => [row.id, row.task_code]), [
   ['TAG-order-1-tag-1-TAG-PHOTO', 'TAG-PHOTO'],
   ['IRN-order-1-tag-1-IRN-STANDARD', 'IRN-STANDARD'],
   ['PCK-order-1-tag-1-PCK-STANDARD', 'PCK-STANDARD'],
   ['WSH-order-1-tag-2-WSH-STANDARD', 'WSH-STANDARD'],
+  ['FLD-order-1-tag-2-FLD-STANDARD', 'FLD-STANDARD'],
   ['PCK-order-1-tag-2-PCK-STANDARD', 'PCK-STANDARD'],
 ])
 assert.ok(successful.appendCalls[0]?.every((row) => !('service_type' in row)))
 assert.deepEqual(successful.appendCalls[0]?.map((row) => row.photo_evidence_url), [
-  'https://example.test/tag-1.jpg', 'https://example.test/tag-1.jpg', 'https://example.test/tag-1.jpg', null, null,
+  'https://example.test/tag-1.jpg', 'https://example.test/tag-1.jpg', 'https://example.test/tag-1.jpg', null, null, null,
 ])
 assert.ok(successful.appendCalls[0]?.every((row) => row.department !== 'Washing' || row.laundry_item_id !== 'tag-1'))
 
@@ -206,9 +208,29 @@ legacy.existingRows.push(
   { id: 'PCK-order-1-tag-1', order_id: 'order-1', laundry_item_id: 'tag-1', department: 'Packaging', task_code: 'WSIR' },
 )
 const legacyResult = await legacy.service.update('order-1', { status: 'APPROVED', updatedBy: 'staff-2' })
-assert.equal(legacyResult.ticketProvisioning.ticketsCreated, 2)
-assert.deepEqual(legacy.appendCalls[0]?.map((row) => row.id), ['WSH-order-1-tag-2-WSH-STANDARD', 'PCK-order-1-tag-2-PCK-STANDARD'])
+assert.equal(legacyResult.ticketProvisioning.ticketsCreated, 3)
+assert.deepEqual(legacy.appendCalls[0]?.map((row) => row.id), ['WSH-order-1-tag-2-WSH-STANDARD', 'FLD-order-1-tag-2-FLD-STANDARD', 'PCK-order-1-tag-2-PCK-STANDARD'])
 assert.equal(legacy.scoreCalls.length, 0)
+
+// A WASH garment provisioned before Folding keeps its two-step route on re-approval.
+const beforeFolding = createService()
+beforeFolding.existingRows.push(
+  { id: 'WSH-order-1-tag-2-WSH-STANDARD', order_id: 'order-1', laundry_item_id: 'tag-2', department: 'Washing', task_code: 'WSH-STANDARD', step_no: 1 },
+  { id: 'PCK-order-1-tag-2-PCK-STANDARD', order_id: 'order-1', laundry_item_id: 'tag-2', department: 'Packaging', task_code: 'PCK-STANDARD', step_no: 2 },
+)
+await beforeFolding.service.update('order-1', { status: 'APPROVED', updatedBy: 'staff-2' })
+assert.ok(beforeFolding.appendCalls[0]?.every((row) => row.laundry_item_id !== 'tag-2'))
+
+const numericTag = createService()
+numericTag.existingRows.push(
+  { id: 'WSH-order-1-00001234-WSH-STANDARD', order_id: 'order-1', laundry_item_id: 1234 as unknown as string, department: 'Washing', task_code: 'WSH-STANDARD', step_no: 1 },
+  { id: 'PCK-order-1-00001234-PCK-STANDARD', order_id: 'order-1', laundry_item_id: 1234 as unknown as string, department: 'Packaging', task_code: 'PCK-STANDARD', step_no: 2 },
+)
+await numericTag.service.update('order-1', { status: 'APPROVED', updatedBy: 'staff-2' }, { approvalRows: {
+  orderName: null, photos: [{ item_id: '00001234', orderitem_id: 'w', created_by: 'nobody', image_url: null }],
+  lines: [{ id: 'w', order_id: 'order-1', service_type: 'WASH' }],
+} })
+assert.equal(numericTag.appendCalls.length, 0)
 
 const rateChanged = createService(undefined, undefined, undefined, undefined, [
   { task_code: 'TAG-PHOTO', department: 'Tagging', active: true, minutes: 60 },
@@ -229,8 +251,8 @@ try {
     { task_code: 'TAG-PHOTO', department: 'Tagging', active: true, minutes: 9 },
   ])
   const duplicateResult = await duplicateTagRate.service.update('order-1', { status: 'APPROVED', updatedBy: 'staff-2' })
-  assert.equal(duplicateResult.ticketProvisioning.ticketsCreated, 5)
-  assert.deepEqual(duplicateTagRate.appendCalls[0]?.map((row) => row.work_minutes), [null, 5, null, 12, null])
+  assert.equal(duplicateResult.ticketProvisioning.ticketsCreated, 6)
+  assert.deepEqual(duplicateTagRate.appendCalls[0]?.map((row) => row.work_minutes), [null, 5, null, 12, 2, null])
   assert.equal(duplicateTagRate.scoreCalls.length, 0)
 } finally {
   console.error = originalConsoleErrorForRates
@@ -251,14 +273,14 @@ try {
   const staffError = new Error('Staff unavailable')
   const failedStaff = createService(undefined, undefined, undefined, staffError)
   const staffResult = await failedStaff.service.update('order-1', { status: 'APPROVED', updatedBy: 'staff-2' })
-  assert.equal(staffResult.ticketProvisioning.ticketsCreated, 4)
+  assert.equal(staffResult.ticketProvisioning.ticketsCreated, 5)
   assert.equal(staffResult.ticketProvisioning.scoreFailed, 0)
   assert.ok(failedStaff.appendCalls[0]?.every(row => row.department !== 'Tagging'))
   assert.equal(failedStaff.scoreCalls.length, 0)
   const scoreError = new Error('Scores unavailable')
   const failedScore = createService(undefined, undefined, scoreError)
   const scoreResult = await failedScore.service.update('order-1', { status: 'APPROVED', updatedBy: 'staff-2' })
-  assert.deepEqual(scoreResult.ticketProvisioning, { ticketsCreated: 5, scoreFailed: 1, skippedGarments: [], failure: null })
+  assert.deepEqual(scoreResult.ticketProvisioning, { ticketsCreated: 6, scoreFailed: 1, skippedGarments: [], failure: null })
   assert.equal(failedScore.appendCalls.length, 1)
   assert.equal(failedScore.scoreCalls.length, 1)
   assert.deepEqual(loggedErrors, [
@@ -274,18 +296,18 @@ assert.deepEqual((await deletedGarments.service.update('order-1', { status: 'APP
 assert.deepEqual(deletedGarments.appendCalls, successful.appendCalls)
 const intakeGarments = createService(undefined, undefined, undefined, undefined, standardRates(), 'live')
 const intakeResponse = await intakeGarments.service.update('order-1', { status: 'APPROVED', updatedBy: 'staff-2' })
-assert.equal(intakeResponse.ticketProvisioning.ticketsCreated, 6)
+assert.equal(intakeResponse.ticketProvisioning.ticketsCreated, 7)
 assert.deepEqual(intakeGarments.appendCalls[0]?.map(row => row.item_id), [
-  'catalog-item-1', 'catalog-item-1', 'catalog-item-1', 'catalog-item-1', null, null,
+  'catalog-item-1', 'catalog-item-1', 'catalog-item-1', 'catalog-item-1', null, null, null,
 ])
 assert.deepEqual(intakeGarments.appendCalls[0]?.map(row => [row.laundry_item_id, row.department, row.photo_evidence_url]), [
   ['TAG00001', 'Tagging', 'https://example.test/registered.jpg'],
   ['TAG00001', 'Washing', 'https://example.test/registered.jpg'],
   ['TAG00001', 'Ironing', 'https://example.test/registered.jpg'],
   ['TAG00001', 'Packaging', 'https://example.test/registered.jpg'],
-  ['TAG00002', 'Washing', null], ['TAG00002', 'Packaging', null],
+  ['TAG00002', 'Washing', null], ['TAG00002', 'Folding', null], ['TAG00002', 'Packaging', null],
 ])
-assert.equal(intakeResponse.ticketProvisioning.ticketsCreated, 6)
+assert.equal(intakeResponse.ticketProvisioning.ticketsCreated, 7)
 intakeGarments.existingRows.push(...intakeGarments.appendCalls[0]!.map(row => ({
   id: String(row.id), order_id: String(row.order_id), laundry_item_id: String(row.laundry_item_id),
   department: row.department as typeof intakeGarments.existingRows[number]['department'], task_code: String(row.task_code),

@@ -1,5 +1,6 @@
 export function usesDepartmentRouteSync(department: string): boolean {
-  return department === 'Washing' || department === 'DryCleaning' || department === 'Ironing' || department === 'Packaging'
+  return department === 'Washing' || department === 'DryCleaning' || department === 'Ironing'
+    || department === 'Folding' || department === 'Packaging'
 }
 
 export function isDepartmentWorkTicket(ticket: {

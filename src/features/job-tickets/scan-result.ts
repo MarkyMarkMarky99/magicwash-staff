@@ -27,6 +27,7 @@ export const departmentLabels: Record<z.infer<typeof jobTicketDepartmentSchema>,
   Washing: 'Washing',
   DryCleaning: 'Dry Cleaning',
   Ironing: 'Ironing',
+  Folding: 'Folding',
   Packaging: 'Packaging',
   Logistics: 'Logistics',
 }

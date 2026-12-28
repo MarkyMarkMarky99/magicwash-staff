@@ -34,6 +34,7 @@ const departmentEntries = [
   { path: '/departments/washing', label: 'Washing', icon: 'local_laundry_service' },
   { path: '/departments/drycleaning', label: 'Dry Cleaning', icon: 'dry_cleaning' },
   { path: '/departments/ironing', label: 'Ironing', icon: 'iron' },
+  { path: '/departments/folding', label: 'Folding', icon: 'layers' },
   { path: '/departments/packaging', label: 'Packaging', icon: 'inventory_2' },
   { path: '/departments/logistics', label: 'Logistics', icon: 'local_shipping' },
   { path: '/stock-take', label: 'Stock-take', icon: 'inventory' },

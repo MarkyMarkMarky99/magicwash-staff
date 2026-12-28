@@ -8,7 +8,7 @@ export const stockTakeEntriesRowSchema = z.object({
   order_id: z.string().nullable(),
   laundry_item_id: z.string(),
   bag_id: z.string().nullable(),
-  department: z.enum(['Washing', 'DryCleaning', 'Ironing', 'Packaging']).nullable(),
+  department: z.enum(['Washing', 'DryCleaning', 'Ironing', 'Folding', 'Packaging']).nullable(),
   status: z.enum(['Pending', 'In Progress', 'Packed']).nullable(),
   resolution: z.enum(['RETURNED', 'OFF_SITE', 'LOST', 'KEEP_LOOKING', 'LINK_CONFIRMED', 'TASK_PICK']).nullable(),
   reason: z.string().nullable(),

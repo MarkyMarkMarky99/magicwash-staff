@@ -18,6 +18,7 @@ function ticket(id: string, orderId: string, status: JobTicketDto['status'], com
 assert.equal(readDepartment('washing')?.code, 'Washing')
 assert.equal(readDepartment('drycleaning')?.code, 'DryCleaning')
 assert.equal(readDepartment('ironing')?.code, 'Ironing')
+assert.equal(readDepartment('folding')?.code, 'Folding')
 assert.equal(readDepartment('packaging')?.code, 'Packaging')
 assert.equal(readDepartment('logistics')?.code, 'Logistics')
 assert.equal(readDepartment('__proto__'), null)

@@ -9,7 +9,7 @@ import { normalizeGarmentTagId } from '@/shared/utils/garment-tag-id'
 import type { JobTicketAdvanceResult } from '@/data/job-tickets/job-ticket.service'
 import { blockedSummary, routeChangeSummary, presentScanPopup, type ScanDisplay, type ScanTone } from './scan-result'
 
-export type Department = Extract<z.infer<typeof jobTicketDepartmentSchema>, 'Washing' | 'DryCleaning' | 'Ironing' | 'Packaging' | 'Logistics'>
+export type Department = Extract<z.infer<typeof jobTicketDepartmentSchema>, 'Washing' | 'DryCleaning' | 'Ironing' | 'Folding' | 'Packaging' | 'Logistics'>
 export type TicketStatus = z.infer<typeof jobTicketStatusSchema>
 export type StatusFilter = 'ALL' | 'PENDING' | 'IN PROGRESS' | 'COMPLETED'
 export type Grouper = 'item' | 'order'
@@ -198,6 +198,7 @@ export const departments: Record<string, { code: Department; label: string }> = 
   washing: { code: 'Washing', label: 'Washing' },
   drycleaning: { code: 'DryCleaning', label: 'Dry Cleaning' },
   ironing: { code: 'Ironing', label: 'Ironing' },
+  folding: { code: 'Folding', label: 'Folding' },
   packaging: { code: 'Packaging', label: 'Packaging' },
   logistics: { code: 'Logistics', label: 'Logistics' },
 }

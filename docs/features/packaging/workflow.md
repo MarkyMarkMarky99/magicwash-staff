@@ -20,7 +20,8 @@ Packaging staff put each order's garments into bags (packages) so the order is r
 5. In the bottom sheet, staff add garments to the bag by tapping a garment's image or by scanning
    its tag with the camera or a barcode gun. This is the same pick-by-image-or-scan mechanism the
    garment department pages (Washing, Ironing) use; Packaging reuses it rather than building a
-   second one. Garments are labelled by item name, never by tag code.
+   second one. Garments are labelled by item name, never by tag code. A garment with an earlier
+   unfinished step, such as Folding, cannot be added and shows the department it is waiting for.
 6. Creating bags and assigning garments stay on the device. No request reaches the backend until
    staff press **Confirm**.
 7. On this page, the Logistics page's Scan button is replaced by a **Confirm** button.

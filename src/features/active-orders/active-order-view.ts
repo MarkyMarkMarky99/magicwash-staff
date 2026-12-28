@@ -2,12 +2,13 @@ import type { ActiveOrderDto } from '@/data/active-orders/active-order.service'
 import { containsKeyword, matchesCustomerKeyword, type CustomerSearchFields } from '@shared/utils/customer-search'
 import { sheetDateDaysBetween } from '@/shared/utils/sheet-date'
 
-export type ActiveOrderTab = 'all' | 'washing' | 'ironing' | 'packaging' | 'ready'
+export type ActiveOrderTab = 'all' | 'washing' | 'ironing' | 'folding' | 'packaging' | 'ready'
 
 export const ACTIVE_ORDER_TABS: readonly { key: ActiveOrderTab; label: string; stage: ActiveOrderDto['stage'] | null }[] = [
   { key: 'all', label: 'All', stage: null },
   { key: 'washing', label: 'Washing', stage: 'WASHING' },
   { key: 'ironing', label: 'Ironing', stage: 'IRONING' },
+  { key: 'folding', label: 'Folding', stage: 'FOLDING' },
   { key: 'packaging', label: 'Packaging', stage: 'PACKAGING' },
   { key: 'ready', label: 'Ready', stage: 'READY' },
 ]
@@ -17,6 +18,7 @@ export const STAGE_PRESENTATION: Record<ActiveOrderDto['stage'], { label: string
   NO_JOBS: { label: 'No jobs yet', tone: 'text-on-surface-variant' },
   WASHING: { label: 'Washing', tone: 'text-secondary' },
   IRONING: { label: 'Ironing', tone: 'text-warning' },
+  FOLDING: { label: 'Folding', tone: 'text-info' },
   PACKAGING: { label: 'Packaging', tone: 'text-primary' },
   READY: { label: 'Ready', tone: 'text-success' },
 }

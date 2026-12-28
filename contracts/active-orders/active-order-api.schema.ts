@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const activeOrderStageSchema = z.enum(['BEFORE_APPROVE', 'NO_JOBS', 'WASHING', 'IRONING', 'PACKAGING', 'READY'])
+export const activeOrderStageSchema = z.enum(['BEFORE_APPROVE', 'NO_JOBS', 'WASHING', 'IRONING', 'FOLDING', 'PACKAGING', 'READY'])
 
 export const activeOrderRowSchema = z.object({
   orderId: z.string(),

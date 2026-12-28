@@ -7,6 +7,7 @@ export const jobTicketDepartmentSchema = z.enum([
   'Washing',
   'DryCleaning',
   'Ironing',
+  'Folding',
   'Packaging',
   'Logistics',
 ])

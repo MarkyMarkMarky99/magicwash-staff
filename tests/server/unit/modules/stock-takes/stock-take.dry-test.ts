@@ -127,7 +127,7 @@ test('plans every provisioned route, includes unchanged steps, and blocks cancel
     }
   }
   for (const [tickets, expected] of [
-    [[{ ...route('WASH')[0]!, status: 'Cancelled' }, route('WASH')[1]!], 'cancelled_step'],
+    [[{ ...route('WASH')[0]!, status: 'Cancelled' }, ...route('WASH').slice(1)], 'cancelled_step'],
     [[route('WASH')[1]!], 'missing_route_step'],
   ] as const) {
     const result = inspectRoute(tickets, 'WASH', pack, null, false)
@@ -142,14 +142,17 @@ test('plans every provisioned route, includes unchanged steps, and blocks cancel
     assert.ok(buildTicketPlan(result.steps, session.id, 'admin', now).every(row => row.patch === null))
   }
 
-  const [first, last] = route('WASH')
-  const tickets = [first!, { ...first!, id: 'wash2', step_no: 2 }, { ...last!, step_no: 3 }]
+  const [first, fold, last] = route('WASH')
+  const tickets = [first!, { ...first!, id: 'wash2', step_no: 2 }, { ...fold!, step_no: 3 }, { ...last!, step_no: 4 }]
   const input = inventory({ tickets })
   assert.equal(computeStockTakeReport(session, input, [scan(wash)]).report.conflicts[0]?.code, 'multiple_tasks')
   const picked = computeStockTakeReport(session, input, [
     scan(wash), { ...resolution(tag, 'TASK_PICK'), job_ticket_id: first!.id }, { ...resolution(tag, 'TASK_PICK'), job_ticket_id: 'wash2' },
   ])
-  assert.deepEqual(picked.plans[0]?.steps.map(step => step.status), ['Completed', 'In Progress', 'Pending'])
+  assert.deepEqual(picked.plans[0]?.steps.map(step => step.status), ['Completed', 'In Progress', 'Pending', 'Pending'])
+  const counted = inspectRoute(route('WASH'), 'WASH', { ...wash, department: 'Folding' }, null, false)
+  assert.ok('steps' in counted)
+  assert.deepEqual(counted.steps.map(step => step.status), ['Completed', 'In Progress', 'Pending'])
   assert.equal(computeStockTakeReport(session, inventory(), [scan({ ...wash, department: 'Ironing' })]).report.conflicts[0]?.code, 'zone_not_on_route')
   assert.equal(computeStockTakeReport(session, inventory({ tickets: [last!] }), [scan(wash)]).report.blocked[0]?.code, 'missing_route_step')
 })
@@ -175,14 +178,14 @@ test('packing verification and dispatch exceptions preserve Packaging when evide
     }), [scan(observation)])
     assert.equal(report.packingExceptions[0]?.code ?? null, code)
     assert.equal(report.dispatchExceptions.length, overrides.tickets?.at(-1)?.status === 'In Progress' ? 1 : 0)
-    assert.deepEqual(plans[0]?.steps.map(step => step.status), ['Completed', code ? 'Pending' : 'Completed'])
+    assert.deepEqual(plans[0]?.steps.map(step => step.status), ['Completed', 'Completed', code ? 'Pending' : 'Completed'])
     assert.equal(report.orders[0]?.found, 1)
   }
   const tickets = route('WASH')
-  tickets.push({ ...tickets[1]!, id: 'second-package', step_no: 3 })
+  tickets.push({ ...tickets[2]!, id: 'second-package', step_no: 4 })
   const result = inspectRoute(tickets, 'WASH', packed, 'second-package', false)
   assert.ok('steps' in result)
-  assert.deepEqual(result.steps.map(step => step.status), ['Completed', 'Pending', 'Pending'])
+  assert.deepEqual(result.steps.map(step => step.status), ['Completed', 'Completed', 'Pending', 'Pending'])
 })
 
 test('preflight compares the route and untouched state and accepts only complete readback', () => {
@@ -197,8 +200,8 @@ test('preflight compares the route and untouched state and accepts only complete
   assert.equal(preflight(rows, saved).state, 'APPLIED')
   assert.equal(preflight(rows, [...saved, { ...saved[0]!, id: 'new' }]).state, 'SKIPPED')
   assert.equal(preflight(rows, saved.slice(1)).state, 'SKIPPED')
-  assert.equal(preflight(rows, [saved[0]!, { ...saved[1]!, scanned_by: 'different' }]).state, 'SKIPPED')
-  assert.equal(preflight(rows, [tickets[0]!, { ...tickets[1]!, status: 'Cancelled' }]).state, 'SKIPPED')
+  assert.equal(preflight(rows, [saved[0]!, { ...saved[1]!, scanned_by: 'different' }, saved[2]!]).state, 'SKIPPED')
+  assert.equal(preflight(rows, [tickets[0]!, { ...tickets[1]!, status: 'Cancelled' }, tickets[2]!]).state, 'SKIPPED')
 })
 
 test('a Pending scan moves a completed target and later tickets back, clearing both timestamps', async () => {
@@ -208,15 +211,15 @@ test('a Pending scan moves a completed target and later tickets back, clearing b
     ticket.started_at = '2026-11-18 11:30:00'
     ticket.completed_at = '2026-11-18 12:00:00'
   }
-  const cancelled: Ticket = { ...tickets[1]!, id: 'cancelled', department: 'Logistics', step_no: 3, status: 'Cancelled' }
+  const cancelled: Ticket = { ...tickets[1]!, id: 'cancelled', department: 'Logistics', step_no: 4, status: 'Cancelled' }
   tickets.push(cancelled)
   const { id } = await service.open(null, 'admin')
   await service.scans(id, [{ ...wash, status: 'Pending' }], 'staff')
   assert.equal((await service.finish(id, 'admin')).status, 'APPLIED')
-  assert.deepEqual(tickets.slice(0, 2).map(({ status, started_at, completed_at }) => [status, started_at, completed_at]),
-    [['Pending', '', ''], ['Pending', '', '']])
-  assert.deepEqual(tickets[2], cancelled)
-  assert.equal(entries.filter(row => row.plan_state === 'APPLIED').length, 3)
+  assert.deepEqual(tickets.slice(0, 3).map(({ status, started_at, completed_at }) => [status, started_at, completed_at]),
+    [['Pending', '', ''], ['Pending', '', ''], ['Pending', '', '']])
+  assert.deepEqual(tickets[3], cancelled)
+  assert.equal(entries.filter(row => row.plan_state === 'APPLIED').length, 4)
 })
 
 test('an In Progress scan on a Completed target preserves its start and clears completion', () => {
@@ -233,16 +236,16 @@ test('an In Progress scan on a Completed target preserves its start and clears c
   assert.equal(patch.status, 'In Progress')
   assert.equal(patch.started_at, undefined)
   assert.equal(patch.completed_at, '')
-  assert.equal(preflight(rows, [{ ...tickets[0], ...patch, completed_at: null }, tickets[1]!]).state, 'APPLIED')
+  assert.equal(preflight(rows, [{ ...tickets[0], ...patch, completed_at: null }, ...tickets.slice(1)]).state, 'APPLIED')
   const overwrite = { ...rows[0]!, patch: JSON.stringify({ ...patch, completed_at: now }) }
-  assert.throws(() => preflight([overwrite, rows[1]!], tickets), /overwrites an existing ticket timestamp/)
+  assert.throws(() => preflight([overwrite, ...rows.slice(1)], tickets), /overwrites an existing ticket timestamp/)
 })
 
 test('planned completions preserve historical actors, times, and notes', () => {
-  const [first, second] = route('WASH')
+  const [first, ...rest] = route('WASH')
   const result = inspectRoute([
     { ...first!, status: 'In Progress', started_at: '2026-11-18 11:30:00', scanned_by: 'original', notes: 'Preserve me' },
-    second!,
+    ...rest,
   ], 'WASH', pack, null, false)
   assert.ok('steps' in result)
   const rows = buildTicketPlan(result.steps, session.id, 'admin', now)
@@ -333,7 +336,7 @@ test('a scan outside the only order route is rejected and never stored', async (
   const ironing: Scan = { ...wash, department: 'Ironing' }
   const result = await service.scans(id, [{ ...ironing, tag: 'MWG-' + tag }, packed], 'staff')
   assert.deepEqual(stockTakeScansResponseSchema.parse(result), {
-    scans: [packed], added: 1, rejected: [{ scan: ironing, route: ['Tagging', 'Washing', 'Packaging'] }],
+    scans: [packed], added: 1, rejected: [{ scan: ironing, route: ['Tagging', 'Washing', 'Folding', 'Packaging'] }],
   })
   assert.equal(ticketReads(), 1)
   assert.deepEqual(entries.map(entry => entry.status), ['Packed'])
@@ -357,6 +360,7 @@ test('tags without live item tickets are accepted and stored', async () => {
   const { service, entries, tickets } = memory()
   tickets[0]!.deleted_at = now
   tickets[1]!.scope = 'ORDER'
+  tickets[2]!.scope = 'ORDER'
   const { id } = await service.open(null, 'admin')
   const ironing: Scan = { ...wash, department: 'Ironing' }
   const scans = [ironing, { ...ironing, tag: 'TAG00002' }]
@@ -385,7 +389,7 @@ test('apply retries a failed state save without another ticket write and cannot 
     await service.close(id, 'admin')
     assert.deepEqual(await service.apply(id), { applied: [], skipped: [] })
     const preview = await service.preview(id, 'admin')
-    assert.equal(preview.planned[0]?.ticketCount, 2)
+    assert.equal(preview.planned[0]?.ticketCount, 3)
     failStateSave(true)
     await assert.rejects(service.apply(id), /interrupted/)
     assert.deepEqual(writes, ['JobTickets'])
@@ -397,7 +401,7 @@ test('apply retries a failed state save without another ticket write and cannot 
     assert.deepEqual((await service.apply(id)).applied, [{ orderId: 'a', tag }])
     assert.deepEqual(writes, ['JobTickets'])
     assert.equal(unexpectedWrites, 0)
-    assert.equal(entries.filter(row => row.plan_state === 'APPLIED').length, 2)
+    assert.equal(entries.filter(row => row.plan_state === 'APPLIED').length, 3)
     assert.equal((await service.active())?.status, 'CLOSED')
     await assert.rejects(service.cancel(id, 'admin'), /Finish/)
     assert.equal((await service.finish(id, 'admin')).status, 'APPLIED')
@@ -429,7 +433,7 @@ test('a resolution retires pending plans before Apply and leaves ticket writes u
   await service.close(id, 'admin')
   await service.preview(id, 'admin')
   await service.resolutions(id, [{ orderId: 'a', tag, resolution: 'LINK_CONFIRMED' }], 'admin')
-  assert.equal(entries.filter(row => row.kind === 'PLAN' && row.plan_state === 'SUPERSEDED').length, 2)
+  assert.equal(entries.filter(row => row.kind === 'PLAN' && row.plan_state === 'SUPERSEDED').length, 3)
   assert.deepEqual(await service.apply(id), { applied: [], skipped: [] })
   assert.deepEqual(writes, [])
   await service.cancel(id, 'admin')
@@ -448,7 +452,7 @@ test('skipped plans can be replaced without applying stale patches, and zero-wri
   assert.equal((await service.report(id)).skipped.length, 1)
   tickets[0]!.status = 'In Progress'
   assert.equal((await service.preview(id, 'admin')).planned[0]?.changeCount, 0)
-  assert.equal(entries.filter(row => row.plan_state === 'SUPERSEDED').length, 2)
+  assert.equal(entries.filter(row => row.plan_state === 'SUPERSEDED').length, 3)
   assert.deepEqual((await service.apply(id)).applied, [{ orderId: 'a', tag }])
   assert.equal(writes.length, 0)
   assert.equal((await service.finish(id, 'admin')).status, 'APPLIED')

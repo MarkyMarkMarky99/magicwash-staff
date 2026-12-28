@@ -20,7 +20,7 @@ Loads the active session on open and when returning to the page. States:
 
 The counting view has:
 
-- A zone picker. The zone is a department (Washing, Dry Cleaning, Ironing, Packaging) crossed with a status (Pending, In Progress), plus Packed. The chosen zone stays selected between scans and is restated as "Counting <zone>". Changing zone clears the current bag.
+- A zone picker. The zone is a department (Washing, Dry Cleaning, Ironing, Folding, Packaging) crossed with a status (Pending, In Progress), plus Packed. The chosen zone stays selected between scans and is restated as "Counting <zone>". Changing zone clears the current bag.
 - In Packed, a Bag panel. Scanning a bag QR (an `MWB-` code or a `/b/<bagId>` URL) sets the current bag and shows it; every following garment scan carries that bag. Scanning another bag QR switches bag. "Bag has no QR" sets the bag to none, and garment scans then carry no bag; pressing it again clears that choice. A garment scan in Packed with no bag chosen is refused with a message. A bag QR scanned outside Packed is refused.
 - Zones other than Packed never send a bag.
 - An acknowledgement strip for the last scan (tag, zone and bag, or the refusal reason), with sound and vibration through the shared scan feedback. A repeated tag in the same zone (and bag) is refused locally with "Already scanned here".

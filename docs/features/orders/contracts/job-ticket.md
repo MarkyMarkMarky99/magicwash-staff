@@ -9,7 +9,7 @@ today every route holds exactly one task per department, so a garment still has 
 The order and order-item `serviceType` only select the route. It is not copied onto the ticket.
 Routes are fixed by `serviceType`, each step written as department (`stepNo`) `taskCode`:
 
-- `WASH` — Washing (1) `WSH-STANDARD`, Packaging (2) `PCK-STANDARD`
+- `WASH` — Washing (1) `WSH-STANDARD`, Folding (2) `FLD-STANDARD`, Packaging (3) `PCK-STANDARD`
 - `WSIR` — Washing (1) `WSH-STANDARD`, Ironing (2) `IRN-STANDARD`, Packaging (3) `PCK-STANDARD`
 - `DRCL` — DryCleaning (1) `DRC-STANDARD`, Ironing (2) `IRN-STANDARD`, Packaging (3) `PCK-STANDARD`
 - `IRON` — Ironing (1) `IRN-STANDARD`, Packaging (2) `PCK-STANDARD`
@@ -45,7 +45,7 @@ ORDER tickets and garments with a missing link or blank catalog item ID have a n
 The column is last, after `started_by`.
 
 New ticket ids are deterministic: `XXX-<orderId>-<laundryItemId>-<taskCode>`. Department prefixes are
-`TAG`, `WSH`, `DRC`, `IRN`, `PCK`, and `LOG` for Tagging, Washing, DryCleaning, Ironing, Packaging, and
+`TAG`, `WSH`, `DRC`, `IRN`, `FLD`, `PCK`, and `LOG` for Tagging, Washing, DryCleaning, Ironing, Folding, Packaging, and
 Logistics respectively; the prefix is the department, not the start of the task code. Tickets created
 before task codes keep their id `XXX-<orderId>-<laundryItemId>`, which is never rewritten.
 
@@ -78,7 +78,7 @@ as the completing `scanned_by` actor; other statuses leave `scanned_by` unchange
 ## Shared department transition
 
 Start all pending, department batch advancement (including Logistics), and Packaging Confirm share
-`JobTicketTransitionService`. Only Start and advance in Washing, DryCleaning, Ironing, and Packaging
+`JobTicketTransitionService`. Only Start and advance in Washing, DryCleaning, Ironing, Folding, and Packaging
 opt into route sync. Other callers and tickets ineligible for route sync retain their existing
 transition policy. Legacy gating reports `earlier_unfinished` and names the lowest earlier
 unfinished department. Packaging Confirm accepts Pending or In Progress for direct completion.
@@ -148,7 +148,7 @@ reason, and the nonnegative `scoreFailed` count. A write failure returns `write_
 ## `POST /api/job-tickets/complete-order`
 
 Department closure accepts `{ orderId, department }`, with a trimmed nonempty order ID and
-Washing, DryCleaning, Ironing, Packaging, or Logistics. Admins can close tickets in any of those
+Washing, DryCleaning, Ironing, Folding, Packaging, or Logistics. Admins can close tickets in any of those
 departments. Other eligible Staff roles can close tickets in their assigned departments. The scan
 and update actor is always `req.staff.staffId`. The single-order service ignores request-body actors.
 
@@ -253,11 +253,16 @@ existing started_by. The request actor is recorded as scanned_by and updated_by;
 ## Provisioning
 
 Tickets are provisioned after a work-order status write succeeds with `APPROVED`. The service reads
-the order's LaundryPhotos rows, resolves each photo's `orderitem_id` against OrderItemForms, and
+the order's live OrderGarments rows, or its LaundryPhotos rows when there are none, resolves each
+row's `orderitem_id` against that order's OrderItemForms, and
 uses the order service type only when the referenced line cannot be resolved. It then reads existing
 tickets and appends every missing `(laundryItemId, department, taskCode)` ticket in one batch.
+Existing tickets are never renumbered. A garment whose step 2 already belongs to another department
+(WASH orders approved before Folding existed, with Packaging at step 2) gets no Folding ticket on
+re-approval, because two tickets on one step break gating;
+`scripts/one-off/backfill-jobtickets-folding.ts` moves Packaging to step 3 and adds Folding: Pending, or Completed without KPI when the garment already reached Packaging or a bag.
 Each new ticket's `work_minutes` is the `minutes` of the active WorkRates row whose `task_code` is the ticket's `taskCode` and whose `department` matches the ticket. It is left blank when no such row exists, the code is duplicated, or WorkRates cannot be read (approval still succeeds). Minutes are stored on the ticket and never recomputed when WorkRates later changes.
-Each new department ticket defaults `photoEvidenceUrl` to the first non-empty `LaundryPhotos.image_url` for its garment tag, or null when none exists.
+Each new department ticket defaults `photoEvidenceUrl` to the first non-empty image for its garment tag (the registered LaundryItems image for OrderGarments rows, otherwise `LaundryPhotos.image_url`), or null when none exists.
 
 Approval also creates one Tagging ticket at step 0 per distinct non-blank tag whose
 LaundryPhotos `created_by` matches an active StaffId. The first matching photo author is the
@@ -270,7 +275,7 @@ to the tagger. Existing Tagging tickets are skipped and earn no additional score
 Repeating an `APPROVED` update is safe for already-created tickets and fills tickets for garments that
 were tagged later. An existing ticket occupies its garment, department, and `taskCode`. A ticket whose id
 is the old form `XXX-<orderId>-<laundryItemId>` and whose department matches its prefix also occupies that
-department's default task (`TAG-PHOTO`, `WSH-STANDARD`, `DRC-STANDARD`, `IRN-STANDARD`, `PCK-STANDARD`,
+department's default task (`TAG-PHOTO`, `WSH-STANDARD`, `DRC-STANDARD`, `IRN-STANDARD`, `FLD-STANDARD`, `PCK-STANDARD`,
 `LOG-STANDARD`), whatever its `task_code` cell holds, so approvals made before task codes are not repeated
 and Tagging is not scored twice. It never suppresses a different task in the same department. A new ticket
 is also skipped when its id already exists. An old ticket is not retrofitted with extra tasks. A garment with a missing tag or unsupported service type is reported as skipped for routing; an unsupported service can still receive its Tagging ticket.

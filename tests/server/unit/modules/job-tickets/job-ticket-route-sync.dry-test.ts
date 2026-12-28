@@ -94,6 +94,22 @@ for (const [rows, reason, blockingDepartment] of [
   assert.deepEqual(blocked.events, ['tickets'])
 }
 
+// Folding follows the same rules as Ironing: only its own scan earns minutes.
+const washRoute = [
+  row('wash', 'Washing', 1, 'Completed'),
+  row('fold', 'Folding', 2, 'Pending', { work_minutes: 2 }),
+  row('pack', 'Packaging', 3, 'Pending', { work_minutes: 1 }),
+]
+const folded = setup(washRoute)
+await folded.advance([pair('fold', 'Pending')], 'Folding')
+assert.deepEqual(folded.earns.map(({ job_ticket_id, minutes }) => [job_ticket_id, minutes]), [['fold', 2]])
+const foldingMissed = setup(washRoute)
+assert.deepEqual((await foldingMissed.advance([pair('pack', 'Pending')], 'Packaging')).autoCompleted,
+  [{ ticketId: 'fold', department: 'Folding', laundryItemId: tag }])
+assert.deepEqual(foldingMissed.earns.map(({ job_ticket_id }) => job_ticket_id), ['pack'])
+const foldingStarted = await setup(washRoute).start('Folding')
+assert.deepEqual(foldingStarted.advanced.map(({ ticketId, status }) => [ticketId, status]), [['fold', 'In Progress']])
+
 for (const observed of [undefined, 'In Progress'] as const) {
   const stale = setup([target])
   assert.deepEqual((await stale.advance([pair('iron', observed)])).skipped, [{ ticketId: 'iron', reason: 'status_changed' }])

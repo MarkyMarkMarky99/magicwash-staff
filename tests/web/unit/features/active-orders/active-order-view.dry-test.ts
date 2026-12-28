@@ -10,7 +10,7 @@ const order = (orderId: string, stage: ActiveOrderDto['stage'], extra: Partial<A
   completedJobs: 0, totalJobs: 0, dryCleaning: false, ...extra,
 })
 
-assert.deepEqual(ACTIVE_ORDER_TABS.map((tab) => tab.label), ['All', 'Washing', 'Ironing', 'Packaging', 'Ready'])
+assert.deepEqual(ACTIVE_ORDER_TABS.map((tab) => tab.label), ['All', 'Washing', 'Ironing', 'Folding', 'Packaging', 'Ready'])
 assert.equal(parseActiveOrderTab('washing'), 'washing')
 assert.equal(parseActiveOrderTab(['ready', 'ironing']), 'ready')
 for (const value of [undefined, null, '', 'unknown', 'WASHING']) assert.equal(parseActiveOrderTab(value), 'all')
@@ -22,12 +22,14 @@ const orders = [
   order('4', 'IRONING'),
   order('5', 'PACKAGING', { customerId: 'C1' }),
   order('6', 'READY', { orderNumber: 'MW-200' }),
+  order('7', 'FOLDING'),
 ]
 const ids = (list: ActiveOrderDto[]) => list.map((entry) => entry.orderId)
 
-assert.deepEqual(ids(filterByTab(orders, 'all')), ['1', '2', '3', '4', '5', '6'])
+assert.deepEqual(ids(filterByTab(orders, 'all')), ['1', '2', '3', '4', '5', '6', '7'])
 assert.deepEqual(ids(filterByTab(orders, 'washing')), ['3'])
 assert.deepEqual(ids(filterByTab(orders, 'ironing')), ['4'])
+assert.deepEqual(ids(filterByTab(orders, 'folding')), ['7'])
 assert.deepEqual(ids(filterByTab(orders, 'packaging')), ['5'])
 assert.deepEqual(ids(filterByTab(orders, 'ready')), ['6'])
 
@@ -43,15 +45,15 @@ assert.deepEqual(ids(filterByKeyword(orders, 'thonglor', customers)), ['3'])
 assert.deepEqual(ids(filterByKeyword(orders, 'mw-200', customers)), ['6'])
 assert.deepEqual(ids(filterByKeyword(orders, 'nothing', customers)), [])
 
-assert.deepEqual(countByTab(orders), { all: 6, washing: 1, ironing: 1, packaging: 1, ready: 1 })
-assert.deepEqual(countByTab(filterByKeyword(orders, 'สมชาย', customers)), { all: 2, washing: 0, ironing: 0, packaging: 1, ready: 0 })
+assert.deepEqual(countByTab(orders), { all: 7, washing: 1, ironing: 1, folding: 1, packaging: 1, ready: 1 })
+assert.deepEqual(countByTab(filterByKeyword(orders, 'สมชาย', customers)), { all: 2, washing: 0, ironing: 0, folding: 0, packaging: 1, ready: 0 })
 
 assert.equal(emptyListText('all', ''), 'No active orders')
 assert.equal(emptyListText('packaging', ''), 'No orders in Packaging')
 assert.equal(emptyListText('ready', 'abc'), 'No orders match this search')
 
 assert.deepEqual(Object.values(STAGE_PRESENTATION).map((stage) => stage.label),
-  ['Before approve', 'No jobs yet', 'Washing', 'Ironing', 'Packaging', 'Ready'])
+  ['Before approve', 'No jobs yet', 'Washing', 'Ironing', 'Folding', 'Packaging', 'Ready'])
 
 assert.deepEqual(progressFigure(order('1', 'WASHING', { completedJobs: 1, totalJobs: 4 })), { kind: 'jobs', text: '1/4', sizeClass: 'text-[22px]' })
 assert.deepEqual(progressFigure(order('1', 'IRONING', { completedJobs: 12, totalJobs: 40 })), { kind: 'jobs', text: '12/40', sizeClass: 'text-[15px]' })

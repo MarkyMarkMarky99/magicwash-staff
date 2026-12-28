@@ -1,6 +1,6 @@
 # Department work pages
 
-The five department pages use `/departments/:department`: `washing`, `drycleaning`, `ironing`, `packaging`, and `logistics`. These map to the JobTicket department values `Washing`, `DryCleaning`, `Ironing`, `Packaging`, and `Logistics`. An unknown value shows a not-found state.
+The six department pages use `/departments/:department`: `washing`, `drycleaning`, `ironing`, `folding`, `packaging`, and `logistics`. These map to the JobTicket department values `Washing`, `DryCleaning`, `Ironing`, `Folding`, `Packaging`, and `Logistics`. An unknown value shows a not-found state.
 
 The shared `src/data/job-tickets/job-ticket.store.ts` owns all ticket rows and view loading, errors,
 and cap signals. Order loads merge shared rows without adding older Completed tickets to department
@@ -17,7 +17,7 @@ starts after it settles, so in-flight API deduplication cannot reuse the old res
 list shows at most 10,000 tickets and shows the incomplete-list warning at that cap. Loading, retry,
 and empty states use the list page pattern. Job-ticket GETs bypass the response cache; the resource
 store owns reuse. Only the first load blocks the page; loaded work keeps showing while it refreshes.
-Washing, Dry Cleaning, Ironing, and Packaging filter the loaded list to scope ITEM before cards,
+Washing, Dry Cleaning, Ironing, Folding, and Packaging filter the loaded list to scope ITEM before cards,
 counts, rings, selection, and scan queues are derived. Their ORDER tickets, including weight-photo
 Packaging credit, are hidden. Logistics keeps only non-deleted ORDER-scope Logistics LOG-BAG tickets.
 Loaded garment tags are normalized to strings, with numeric tags padded to eight digits and missing tags retained as null so those tickets remain visible.
@@ -99,7 +99,7 @@ WorkRates successful reads are indexed by task code and cached in memory for the
 a TTL, so a rate change reaches approvals and weight photos only after the instance restarts; concurrent reads share one in-flight request. Failed reads are logged and are not cached,
 so a later approval can try again. Minutes already stored on tickets are not affected by a rate change.
 
-Scan and Start in Washing, Dry Cleaning, Ironing, and Packaging use route sync. The lowest eligible
+Scan and Start in Washing, Dry Cleaning, Ironing, Folding, and Packaging use route sync. The lowest eligible
 selected step for an order and garment is the target. Other eligible selections for that garment
 are skipped. Earlier Pending or In Progress tasks become Completed without KPI credit. Later In
 Progress tasks return to Pending. An earlier Cancelled task or later Completed task blocks the

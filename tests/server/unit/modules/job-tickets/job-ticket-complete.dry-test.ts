@@ -31,7 +31,7 @@ function setup(rows: Row[], failure?: Error) {
   }
   return { service: new JobTicketCompleteService(options), reads, updates, get scores() { return scores } }
 }
-for (const department of ['Washing', 'DryCleaning', 'Ironing', 'Packaging'] as const) {
+for (const department of ['Washing', 'DryCleaning', 'Ironing', 'Folding', 'Packaging'] as const) {
   const rows = [row('pending', { department, order_id: 123 as unknown as string, started_at: '' }),
     row('progress', { department, status: 'In Progress', started_at: 'previous', started_by: 'starter-id' }),
     row('legacy-no-tag', { department, laundry_item_id: null, step_no: undefined }),

@@ -2,6 +2,7 @@ import type { z } from 'zod'
 import type { orderItemFormsRowSchema } from '../../sheets/OrderItemForms/OrderItemForms.db-contract.js'
 import type { jobTicketsRowSchema } from '../../sheets/JobTickets/JobTickets.db-contract.js'
 import type { StaffMember } from '../../shared/auth/staff-list.js'
+import { normalizeGarmentTagId } from '../../../shared/utils/garment-tag-id.js'
 import { classifySheetWriteFailure } from '../../shared/repositories/write-failure.js'
 import { buildEarnRows } from '../work-transactions/work-transaction-earn.js'
 import { buildJobTickets, type JobTicketProvisioningOrder, type JobTicketProvisioningGarment } from './job-ticket-provisioning.js'
@@ -27,11 +28,15 @@ export async function provisionOrderTickets(input: {
       ...garment,
       taggedBy: garment.taggedBy !== null && activeStaffIds.has(garment.taggedBy) ? garment.taggedBy : null,
     })),
-    input.existingTickets.flatMap(ticket =>
-      typeof ticket.id === 'string' && typeof ticket.laundry_item_id === 'string' && typeof ticket.department === 'string'
-        ? [{ id: ticket.id, laundryItemId: ticket.laundry_item_id, department: ticket.department,
-            taskCode: typeof ticket.task_code === 'string' ? ticket.task_code : null }]
-        : []),
+    input.existingTickets.flatMap(ticket => {
+      // GViz can type a numeric-looking tag as a number.
+      const laundryItemId = normalizeGarmentTagId(ticket.laundry_item_id)
+      return typeof ticket.id === 'string' && laundryItemId !== null && typeof ticket.department === 'string'
+        ? [{ id: ticket.id, laundryItemId, department: ticket.department,
+            taskCode: typeof ticket.task_code === 'string' ? ticket.task_code : null,
+            stepNo: typeof ticket.step_no === 'number' ? ticket.step_no : null }]
+        : []
+    }),
     input.rates,
   )
   const result = { ticketsCreated: 0, scoreFailed: 0, skippedGarments: provisioning.unroutableGarments, failure: null }

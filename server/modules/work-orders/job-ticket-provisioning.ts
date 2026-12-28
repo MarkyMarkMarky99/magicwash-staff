@@ -36,6 +36,7 @@ export interface ExistingJobTicket {
   laundryItemId: string
   department: string
   taskCode: string | null
+  stepNo?: number | null
 }
 
 export interface ProvisionedJobTicketRow {
@@ -79,6 +80,7 @@ const defaultTaskCodes: Record<JobTicketDepartment, string> = {
   Washing: 'WSH-STANDARD',
   DryCleaning: 'DRC-STANDARD',
   Ironing: 'IRN-STANDARD',
+  Folding: 'FLD-STANDARD',
   Packaging: 'PCK-STANDARD',
   Logistics: 'LOG-STANDARD',
 }
@@ -90,7 +92,7 @@ function defaultStep(department: JobTicketDepartment): RouteStep {
 const taggingStep = defaultStep('Tagging')
 
 export const serviceRoutes: ServiceRoutes = {
-  WASH: [defaultStep('Washing'), defaultStep('Packaging')],
+  WASH: [defaultStep('Washing'), defaultStep('Folding'), defaultStep('Packaging')],
   WSIR: [defaultStep('Washing'), defaultStep('Ironing'), defaultStep('Packaging')],
   DRCL: [defaultStep('DryCleaning'), defaultStep('Ironing'), defaultStep('Packaging')],
   IRON: [defaultStep('Ironing'), defaultStep('Packaging')],
@@ -101,6 +103,7 @@ const departmentPrefixes: Record<JobTicketDepartment, string> = {
   Washing: 'WSH',
   DryCleaning: 'DRC',
   Ironing: 'IRN',
+  Folding: 'FLD',
   Packaging: 'PCK',
   Logistics: 'LOG',
 }
@@ -137,6 +140,12 @@ function occupiedByExisting(orderId: string, existingTickets: readonly ExistingJ
     }
   }
   return occupied
+}
+
+// Orders approved before Folding existed hold Packaging at step 2; a tied step would break gating.
+function foldingStepTaken(laundryItemId: string, stepNo: number, existingTickets: readonly ExistingJobTicket[]): boolean {
+  return existingTickets.some((ticket) => ticket.laundryItemId === laundryItemId
+    && ticket.department !== 'Folding' && ticket.stepNo === stepNo)
 }
 
 function minutesForStep(rates: WorkRatesByTask, step: RouteStep): number | null {
@@ -216,6 +225,7 @@ export function buildJobTickets(
       const id = buildJobTicketId(order.orderId, garment.laundryItemId, step)
       const key = occupancyKey(garment.laundryItemId, step)
       if (occupied.has(key) || existingIds.has(id)) continue
+      if (step.department === 'Folding' && foldingStepTaken(garment.laundryItemId, index + 1, existingTickets)) continue
       occupied.add(key)
       rows.push({
         id,
