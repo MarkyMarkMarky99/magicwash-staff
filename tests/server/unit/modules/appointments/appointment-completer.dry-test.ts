@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import type { SheetRepositoryContract } from '../../../../../server/shared/repositories/sheet-repository.contract.js'
-import { AppointmentService, type AppointmentSheetDbRow } from '../../../../../server/modules/appointments/appointment.service.js'
+import { AppointmentService, type AppointmentSheetDbRow, type AppointmentSheetRepository } from '../../../../../server/modules/appointments/appointment.service.js'
 import { WorkOrderService, type JobTicketCompletionRepository } from '../../../../../server/modules/work-orders/work-order.service.js'
 import type { OrderFormDbRow } from '../../../../../server/modules/work-orders/work-order.mapping.js'
 import { getStockTakesRepository } from '../../../../../server/sheets/StockTakes/StockTakes.repository.js'
@@ -33,12 +32,16 @@ function responseRow(appointmentId: string): AppointmentSheetDbRow {
     DeletedAt: null,
     DeletedBy: null,
     Vehicle: null,
+    RouteOrder: null,
   }
 }
 
 let row = responseRow('APPT-existing')
 let updateFails = false
-const repository: Pick<SheetRepositoryContract<AppointmentSheetDbRow>, 'read' | 'append' | 'update'> = {
+const repository: AppointmentSheetRepository = {
+  readRaw() { return assert.fail('Unexpected raw read') },
+  queryBuilder() { return assert.fail('Unexpected query builder') },
+  updateMany() { return assert.fail('Unexpected batch update') },
   async read() { return [row] },
   async append() { throw new Error('unexpected append') },
   async update(id, patch) { if (updateFails) throw new Error('update failed'); row = { ...row, ...patch }; return row },

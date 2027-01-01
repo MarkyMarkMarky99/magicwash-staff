@@ -67,6 +67,7 @@ GET /work-orders/:id intake,customer_service,delivery,billing
 GET /work-transactions staff,intake,customer_service,delivery,billing
 PATCH /after-photos/:id intake
 PATCH /appointments/:id customer_service,delivery
+PATCH /appointments/route-order customer_service,delivery
 PATCH /attendance/:id -
 PATCH /customer-packages/:id -
 PATCH /customers/:id -

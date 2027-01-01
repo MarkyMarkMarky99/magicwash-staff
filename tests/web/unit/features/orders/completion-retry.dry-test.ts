@@ -66,7 +66,7 @@ const canEdit = ref(true)
 const card = component('../../../../../src/features/appointments/components/AppointmentCard.vue', {
   defineProps: () => ({ get appointment() { return appointments.dailyItems[0] }, onStatusUpdate: appointments.updateStatus }),
   withDefaults: (props: unknown) => props,
-  defineEmits: () => () => {},
+  defineEmits: () => () => {}, defineExpose: () => {},
   useCan: () => () => canEdit.value,
   appointmentCompletionFailure, computed, ref,
 }, '{ canFinishClosing, advanceStatus, finishClosing, toast }')

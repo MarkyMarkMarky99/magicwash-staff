@@ -32,6 +32,7 @@ const sampleDbRow = {
   DeletedAt: null,
   DeletedBy: null,
   Vehicle: 'VAN',
+  RouteOrder: 3,
 }
 
 const sampleCreateData: AppointmentCreateTransformerData = {
@@ -384,6 +385,7 @@ test('transformed response maps cleanly through repository mapper to API fields'
     deletedAt: null,
     deletedBy: null,
     vehicle: 'VAN',
+    routeOrder: 3,
     customerName: '',
     customerCode: 'WIX',
     phone: '',

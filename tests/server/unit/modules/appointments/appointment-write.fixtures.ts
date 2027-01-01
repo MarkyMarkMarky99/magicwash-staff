@@ -89,6 +89,7 @@ export const appointmentCreateFixtures: AppointmentCreateWriteFixture[] = [
       '',
       '',
       'VAN',
+      '',
     ],
     expectedAddressSnapshot: pickupAddressSnapshot,
     sheetsApiResponse: {
@@ -115,6 +116,7 @@ export const appointmentCreateFixtures: AppointmentCreateWriteFixture[] = [
             '',
             '',
             'VAN',
+            '',
           ]],
         },
       },
@@ -157,6 +159,7 @@ export const appointmentCreateFixtures: AppointmentCreateWriteFixture[] = [
       '',
       '',
       '',
+      '',
     ],
     expectedAddressSnapshot: deliveryAddressSnapshot,
     sheetsApiResponse: {
@@ -180,6 +183,7 @@ export const appointmentCreateFixtures: AppointmentCreateWriteFixture[] = [
             'admin@magicwash',
             '',
             'STANDARD',
+            '',
             '',
             '',
             '',

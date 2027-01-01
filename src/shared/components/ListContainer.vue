@@ -17,6 +17,8 @@ const props = defineProps({
   emptyText: { type: String, default: 'No items' },
   collapsible: { type: Boolean, default: false },
   defaultCollapsed: { type: Boolean, default: false },
+  forceOpen: { type: Boolean, default: false },
+  pullLocked: { type: Boolean, default: false },
   skeletonRows: { type: Number, default: 0 },
   skeletonAvatarClass: { type: String, default: 'w-10 h-10' },
   // Search is opt-in. Several screens render more than one ListContainer at once (the
@@ -87,7 +89,7 @@ const headingId = computed(() =>
   `${props.title.toLowerCase().replace(/\s+/g, '-')}-heading`
 )
 
-const contentVisible = computed(() => !props.collapsible || !collapsed.value)
+const contentVisible = computed(() => props.forceOpen || !props.collapsible || !collapsed.value)
 
 async function runRefresh() {
   await props.refresh?.()
@@ -97,6 +99,12 @@ function toggleCollapsed() {
   if (!props.collapsible) return
   collapsed.value = !collapsed.value
 }
+
+function expand() {
+  collapsed.value = false
+}
+
+defineExpose({ expand })
 </script>
 
 <template>
@@ -134,7 +142,7 @@ function toggleCollapsed() {
         <span
           v-if="collapsible"
           class="material-symbols-outlined text-primary text-[16px] transition-transform duration-200"
-          :class="collapsed ? '-rotate-90' : ''"
+          :class="collapsed && !forceOpen ? '-rotate-90' : ''"
           aria-hidden="true"
         >expand_more</span>
       </div>
@@ -163,7 +171,7 @@ function toggleCollapsed() {
       <slot name="search-actions" />
     </div>
 
-    <component :is="refresh ? PullToRefresh : 'div'" v-bind="refresh ? { inline: true, refresh: runRefresh } : {}">
+    <component :is="refresh ? PullToRefresh : 'div'" v-bind="refresh ? { inline: true, refresh: runRefresh, locked: pullLocked } : {}">
     <template v-if="contentVisible">
       <slot v-if="loading" name="loading">
         <div class="divide-y divide-outline-variant/10">

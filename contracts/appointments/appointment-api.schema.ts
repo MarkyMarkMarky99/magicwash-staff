@@ -106,6 +106,26 @@ export const updateAppointmentRequestSchema = z
     { message: 'At least one updatable field is required' },
   )
 
+export const reorderAppointmentsRequestSchema = z.object({
+  appointmentDate: z.string().date(),
+  timeSlot: appointmentTimeSlotSchema,
+  movedId: z.string().trim().min(1),
+  orderedIds: z.array(z.string().trim().min(1)).min(1).max(200)
+    .refine((ids) => new Set(ids).size === ids.length, 'Appointment IDs must be unique'),
+  updatedBy: z.string().trim().min(1),
+}).refine(({ movedId, orderedIds }) => orderedIds.includes(movedId), {
+  message: 'orderedIds must include movedId',
+  path: ['orderedIds'],
+})
+
+export const reorderAppointmentsResponseSchema = z.object({
+  items: z.array(z.object({
+    appointmentId: z.string(),
+    timeSlot: appointmentTimeSlotSchema,
+    routeOrder: z.number().int().positive(),
+  })),
+})
+
 // ── List query: validates/coerces/defaults the raw URL params in one pass.
 //    Its inferred output — the AppointmentFilter the repository consumes — is
 //    derived in appointment.module.ts, keeping this file to schema declarations. ──
@@ -157,6 +177,7 @@ export const appointmentListResponseSchema = z.object({
   status: appointmentStatusSchema,
   notes: z.string().nullable(),
   vehicle: vehicleSchema.nullable(),
+  routeOrder: z.number().nullable(),
   deliveryOrderIds: z.array(z.string()),
 })
 

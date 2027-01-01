@@ -369,6 +369,7 @@ test('Appointments create wiring packs Address and uses the DB primary-key colum
     'DeletedAt',
     'DeletedBy',
     'Vehicle',
+    'RouteOrder',
   ] as const
 
   await withMockFetch(
@@ -393,7 +394,7 @@ test('Appointments create wiring packs Address and uses the DB primary-key colum
           spreadsheetId: 'characterization-spreadsheet-id',
           updates: {
             updatedRows: 1,
-            updatedRange: 'Appointments!A2:R2',
+            updatedRange: 'Appointments!A2:S2',
             updatedData: { values: request.values },
           },
         })
@@ -460,6 +461,7 @@ test('Appointments create wiring packs Address and uses the DB primary-key colum
       assert.equal(row?.[16], '')
       assert.equal(row?.[17], '')
       assert.equal(result.customerName, 'ธนวดี')
+      assert.equal(result.routeOrder, null)
     },
   )
 })

@@ -5,6 +5,12 @@ import { can, employeeRolesForTable, permissionRows } from '../../../shared/perm
 assert.deepEqual(employeeRolesForTable, employeeRoles)
 assert.equal(can('admin', 'DELETE', '/anything'), true)
 assert.equal(can('staff', 'GET', '/appointments'), true)
+assert.deepEqual(permissionRows.find(row => row.method === 'PATCH' && row.path === '/appointments/route-order')?.roles,
+  ['customer_service', 'delivery'])
+for (const role of ['admin', ...employeeRoles]) {
+  assert.equal(can(role, 'PATCH', '/api/appointments/route-order'),
+    ['admin', 'customer_service', 'delivery'].includes(role))
+}
 assert.equal(can('staff', 'GET', '/customers'), false)
 assert.equal(can('intake', 'get', '/api/customers/customer-1/?page=1'), true)
 assert.equal(can('customer_service', 'GET', '/customers/customer-1'), true)

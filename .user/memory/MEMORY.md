@@ -24,6 +24,7 @@
   - Billing drafts (plan `docs/plans/billing-agent-invoice-writes.md`): Stage 1+2 deployed 2026-12-11; real-chat draft test pending; one thread per bill still open (shared thread leaked old chat into a test draft).
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
+- **Appointment reorder** — try drag on a real iPhone/Android; MagicwashAI hourly sheets mirror must learn `RouteOrder` (contract + Supabase column).
 - **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
 - **AI due-date rescheduling** — น้องนัดหมาย 08:15/20:15 (MagicwashAI `due-dates.mjs`); next: watch first live runs, owner decides the asked orders.
 - **Corporate count-sheet order** — see `docs/features/orders/corporate-order-form.md`
@@ -145,6 +146,5 @@
   - Decide: delete `src/features/orders/utils/order-price-list-items.ts` (no caller) + test; `output/price-list-images/generated/*.jpg` in repo or `.gitignore`.
   - Delete `docs/plans/scroll-region.md` and `docs/plans/overlay-frame.md` once unreferenced.
   - Two allowlisted cross-feature imports remain (`PriceListItemPicker` in invoices and orders); reopen only when a third feature needs it.
-  - `ListContainer` collapsible header is a non-focusable `div` without `aria-expanded`.
-  - Browser-check ListContainer search, theme consistency, and the order-detail dropdown at the bottom edge.
+  - `ListContainer`: header is a non-focusable `div` without `aria-expanded`; browser-check search, theme consistency, and the order-detail dropdown at the bottom edge.
   - Delete sheet test data: `Items` `ITM-0099` / `2e6b91d2`; `OrderForm` `246fde2b`, `cc4d375e`, `f68ae08d`; `LaundryPhotos` `QK0H9DT1`, `a260b2b1`, `1b7649ba`; `AfterPhoto` `0aacd052`; soft-deleted live-test rows `OrderGarments` `8f88c37d`, `LaundryItemPhotos` `ad0806c7`, `LaundryItems` `ZZTEST02`–`ZZTEST05`.

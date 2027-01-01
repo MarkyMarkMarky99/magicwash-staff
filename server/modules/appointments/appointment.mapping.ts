@@ -22,4 +22,5 @@ export const appointmentsFieldMap = {
   DeletedAt: 'deletedAt',
   DeletedBy: 'deletedBy',
   Vehicle: 'vehicle',
+  RouteOrder: 'routeOrder',
 } as const satisfies Record<keyof AppointmentsDbRow & string, string>

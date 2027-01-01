@@ -6,7 +6,7 @@ import ScrollRegion from './ScrollRegion.vue'
 
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ refresh: () => Promise<void>; inline?: boolean }>()
+const props = defineProps<{ refresh: () => Promise<void>; inline?: boolean; locked?: boolean }>()
 
 const region = ref<InstanceType<typeof ScrollRegion> | null>(null)
 const root = ref<HTMLElement | null>(null)
@@ -14,7 +14,7 @@ const body = ref<HTMLElement | null>(null)
 const ancestorScroller = ref<HTMLElement | null>(null)
 const target = computed(() => props.inline ? body.value : region.value?.el ?? null)
 const scroller = computed(() => props.inline ? ancestorScroller.value : target.value)
-const { offset, phase } = usePullToRefresh(target, () => props.refresh(), scroller)
+const { offset, phase } = usePullToRefresh(target, () => props.refresh(), scroller, () => props.locked)
 
 onMounted(() => {
   if (!props.inline) return

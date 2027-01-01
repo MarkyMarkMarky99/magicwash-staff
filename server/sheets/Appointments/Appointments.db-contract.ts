@@ -36,6 +36,7 @@ export const appointmentsRowSchema = z.object({
   DeletedAt: z.string().nullable(),
   DeletedBy: z.string().nullable(),
   Vehicle: vehicleSchema.nullable(),
+  RouteOrder: z.number().nullable(),
 })
 
 export const appointmentsDbContract = {

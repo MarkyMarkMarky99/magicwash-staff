@@ -73,6 +73,8 @@ const customerLabel = computed(() => formatCustomerLabel(props.appointment.custo
 const vehicle = computed(() => props.appointment.vehicle ? vehicleConfig[props.appointment.vehicle] : null)
 
 
+defineExpose({ cancelGesture: () => baseCard.value?.cancelGesture() })
+
 async function advanceStatus() {
   await saveStatus(next.value)
 }

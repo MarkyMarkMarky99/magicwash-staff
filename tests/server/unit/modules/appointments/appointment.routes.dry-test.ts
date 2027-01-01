@@ -14,6 +14,9 @@ let reads = 0
 const writes: Partial<AppointmentSheetDbRow>[] = []
 const service = new AppointmentService({
   repository: {
+    readRaw() { return assert.fail('Unexpected raw read') },
+    queryBuilder() { return assert.fail('Unexpected query builder') },
+    updateMany() { return assert.fail('Unexpected batch update') },
     read: async () => { reads += 1; return [{ ...row, AppointmentDate: storedDate }] },
     append: async (data) => { writes.push(data); return { ...row, ...data } },
     update: async (_id, data) => { writes.push(data); return { ...row, ...data } },
@@ -71,7 +74,9 @@ assert.equal((await routes.collection.handleRequest({ ...request('POST', fixture
 assert.equal((await routes.collection.handleRequest(request('DELETE', {}))).status, 405)
 assert.equal((await routes.item!.handleRequest(request('POST', {}))).status, 405)
 assert.equal((await routes.collection.handleRequest(request('GET', undefined))).status, 200)
-assert.equal((await routes.item!.handleRequest(request('GET', undefined))).status, 200)
+const detail = await routes.item!.handleRequest(request('GET', undefined))
+assert.equal(detail.status, 200)
+assert.equal((detail.body as { data: { routeOrder: number | null } }).data.routeOrder, null)
 
 for (const status of ['COMPLETED', 'CANCELLED', 'NO_SHOW'] as const) {
   row.Status = status

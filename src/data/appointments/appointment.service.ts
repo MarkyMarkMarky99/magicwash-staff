@@ -8,6 +8,8 @@ import {
   appointmentListResponseSchema,
   appointmentUpdateResponseSchema,
   updateAppointmentRequestSchema,
+  reorderAppointmentsRequestSchema,
+  type reorderAppointmentsResponseSchema,
 } from '@contracts/appointments/appointment-api.schema'
 import { apiErrorResponseSchema } from '@contracts/shared/api.schema'
 import { apiGet, apiGetList, ApiError, type ListResult } from '@/shared/api/api-client'
@@ -20,6 +22,8 @@ const APPOINTMENTS_ENDPOINT = '/api/appointments'
 
 type AppointmentCreateRequest = z.input<typeof createAppointmentRequestSchema>
 type AppointmentUpdateRequest = z.input<typeof updateAppointmentRequestSchema>
+type AppointmentReorderRequest = z.input<typeof reorderAppointmentsRequestSchema>
+type AppointmentReorderDto = z.infer<typeof reorderAppointmentsResponseSchema>
 type AppointmentListQuery = z.input<typeof appointmentListQuerySchema>
 type AppointmentWriteFailureCertainty = z.infer<typeof appointmentWriteFailureCertaintySchema>
 
@@ -93,6 +97,21 @@ export async function updateAppointment(
     {
       data: { ...data, updatedBy: currentActor() },
       requestSchema: updateAppointmentRequestSchema,
+    },
+  )
+  invalidate('/api/appointments')
+  return result
+}
+
+export async function reorderAppointments(
+  data: Omit<AppointmentReorderRequest, 'updatedBy'>,
+): Promise<AppointmentReorderDto> {
+  const result = await appointmentWrite<AppointmentReorderDto>(
+    `${APPOINTMENTS_ENDPOINT}/route-order`,
+    'PATCH',
+    {
+      data: { ...data, updatedBy: currentActor() },
+      requestSchema: reorderAppointmentsRequestSchema,
     },
   )
   invalidate('/api/appointments')

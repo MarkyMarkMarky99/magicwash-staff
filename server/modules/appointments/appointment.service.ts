@@ -2,10 +2,12 @@ import { parseOrThrow } from '../../shared/http/validate.js'
 import type { z } from 'zod'
 import type { RepositoryTransformer } from '../../shared/repositories/base.repository.js'
 import { BaseCrudService } from '../../shared/services/base-crud.service.js'
-import type { SheetRepositoryContract } from '../../shared/repositories/sheet-repository.contract.js'
+import type { SheetBatchUpdateContract, SheetRepositoryContract, SheetRowUpdate } from '../../shared/repositories/sheet-repository.contract.js'
 import {
   appointmentApiContract,
   appointmentWriteFailureCertaintySchema,
+  reorderAppointmentsRequestSchema,
+  type reorderAppointmentsResponseSchema,
   requestedDeliveryOrderIds,
 } from '../../../contracts/appointments/appointment-api.schema.js'
 import { appointmentsRowSchema } from '../../sheets/Appointments/Appointments.db-contract.js'
@@ -20,6 +22,7 @@ import {
 import { DuplicateRowKeyError } from '../../shared/repositories/sheet-row-lookup.js'
 import { WriteRowIdentityMismatchError } from '../../shared/repositories/sheet-row-identity.js'
 import { ApiError } from '../../shared/http/api-error.js'
+import { normalizeSheetDate } from '../../../shared/utils/bangkok-datetime.js'
 import { generateShortId } from '../../../shared/utils/id.js'
 
 export type AppointmentSheetDbRow = z.infer<typeof appointmentsRowSchema>
@@ -35,6 +38,8 @@ export type AppointmentDetailResponse = z.infer<typeof appointmentApiContract.re
 export type AppointmentCreateResponse = z.infer<typeof appointmentApiContract.response.create>
 export type AppointmentUpdateResponse = z.infer<typeof appointmentApiContract.response.update>
 
+type AppointmentReorderResponse = z.infer<typeof reorderAppointmentsResponseSchema>
+
 type AppointmentWriteFailureCertainty = z.infer<typeof appointmentWriteFailureCertaintySchema>
 
 interface AppointmentWriteFailure {
@@ -48,7 +53,9 @@ export type AppointmentCreateCommand = AppointmentCreateInput & {
   serviceTier: 'STANDARD'
 }
 
-export type AppointmentSheetRepository = Pick<SheetRepositoryContract<AppointmentSheetDbRow>, 'read' | 'append' | 'update'>
+export type AppointmentSheetRepository = Pick<
+  SheetRepositoryContract<AppointmentSheetDbRow>, 'read' | 'readRaw' | 'queryBuilder' | 'append' | 'update'
+> & SheetBatchUpdateContract<AppointmentSheetDbRow>
 
 type DeliveryOrderPort = Pick<WorkOrderService, 'update' | 'closeOpenTicketsForCompletedOrder'> & {
   getHeader(id: string): Promise<Pick<Awaited<ReturnType<WorkOrderService['getHeader']>>, 'customerId' | 'status'>>
@@ -76,17 +83,20 @@ export class AppointmentService extends BaseCrudService<
   AppointmentSheetDbRow,
   AppointmentSheetFieldMap
 > {
+  private readonly appointmentRepository: () => AppointmentSheetRepository
   private readonly workOrders?: DeliveryOrderPort
   private readonly generateAppointmentId: () => string
 
   constructor(input: AppointmentServiceOptions) {
+    const repository = classifyAppointmentWrites(input.repository)
     super({
-      repository: classifyAppointmentWrites(input.repository),
+      repository,
       api: appointmentApiContract,
       searchFields: ['appointmentId', 'customerId', 'notes'],
       fieldMap: input.fieldMap ?? appointmentsFieldMap,
       transformer: input.transformer ?? createAppointmentTransformer(),
     })
+    this.appointmentRepository = repository
     this.workOrders = input.workOrders
     this.generateAppointmentId = input.generateAppointmentId ?? defaultAppointmentId
   }
@@ -115,6 +125,63 @@ export class AppointmentService extends BaseCrudService<
     return appointment
   }
 
+  async reorder(payload: unknown): Promise<AppointmentReorderResponse> {
+    const { appointmentDate, timeSlot, movedId, orderedIds, updatedBy } =
+      parseOrThrow(reorderAppointmentsRequestSchema, payload)
+    const repository = this.appointmentRepository()
+    const query = repository.queryBuilder()
+    const idColumn = query.col('AppointmentID')
+    const selection = query.select([
+      'AppointmentID', 'AppointmentDate', 'TimeSlot', 'Status', 'DeletedAt', 'RouteOrder',
+    ]).build()
+    const reads: Array<ReturnType<AppointmentSheetRepository['readRaw']>> = []
+    for (let index = 0; index < orderedIds.length; index += 50) {
+      const ids = orderedIds.slice(index, index + 50)
+        .map((id) => `${idColumn} = ${query.lit('AppointmentID', id)}`).join(' or ')
+      reads.push(repository.readRaw(`${selection} where ${ids}`))
+    }
+    const rowsById = new Map<string, Partial<AppointmentSheetDbRow>>()
+    for (const row of (await Promise.all(reads)).flat()) {
+      const id = row.AppointmentID
+      if (!id) continue
+      if (rowsById.has(id)) throw ApiError.conflict(`Appointment '${id}' resolved to multiple rows. Refresh and try again.`)
+      rowsById.set(id, row)
+    }
+    const rows = orderedIds.map((id) => {
+      const row = rowsById.get(id)
+      if (!row || row.DeletedAt) throw ApiError.notFound(`Appointment '${id}' not found`)
+      return row
+    })
+
+    const updates: SheetRowUpdate<AppointmentSheetDbRow>[] = []
+    const items = rows.map((row, index) => {
+      const appointmentId = orderedIds[index]!
+      const isMoved = appointmentId === movedId
+      const slotChanged = row.TimeSlot !== timeSlot
+      if (normalizeSheetDate(row.AppointmentDate) !== appointmentDate || (!isMoved && slotChanged)) {
+        throw ApiError.conflict('The appointment list has changed. Refresh and try again.')
+      }
+      if (isMoved && (row.Status === 'COMPLETED' || row.Status === 'CANCELLED' || row.Status === 'NO_SHOW')) {
+        throw ApiError.badRequest('A finished appointment cannot be moved')
+      }
+      const routeOrder = index + 1
+      if (row.RouteOrder !== routeOrder || slotChanged) {
+        updates.push({
+          keyValue: appointmentId,
+          patch: {
+            UpdatedBy: updatedBy,
+            ...(row.RouteOrder !== routeOrder ? { RouteOrder: routeOrder } : {}),
+            ...(slotChanged ? { TimeSlot: timeSlot } : {}),
+          },
+        })
+      }
+      return { appointmentId, timeSlot, routeOrder }
+    })
+
+    if (updates.length > 0) await repository.updateMany(updates)
+    return { items }
+  }
+
   protected override async prepareCreate(data: AppointmentCreateInput): Promise<AppointmentCreateCommand> {
     await this.validateLinks(requestedDeliveryOrderIds(data) ?? [], data.appointmentType, data.customerId)
     return {
@@ -130,7 +197,7 @@ export class AppointmentService extends BaseCrudService<
     _id: string,
     data: AppointmentUpdateInput,
     existing: Partial<AppointmentApiRow>,
-  ): Promise<AppointmentUpdateInput> {
+  ): Promise<AppointmentUpdateInput & { routeOrder?: '' }> {
     const ids = requestedDeliveryOrderIds(data)
     const appointmentType = data.appointmentType ?? existing.appointmentType
     if (ids !== undefined) {
@@ -141,7 +208,10 @@ export class AppointmentService extends BaseCrudService<
     } else if (data.appointmentType === 'PICKUP' && existing.deliveryOrderIds?.length) {
       throw ApiError.badRequest('Only delivery appointments can link delivery orders')
     }
-    return data
+    const dateChanged = data.appointmentDate !== undefined
+      && data.appointmentDate !== normalizeSheetDate(existing.appointmentDate)
+    const slotChanged = data.timeSlot !== undefined && data.timeSlot !== existing.timeSlot
+    return dateChanged || slotChanged ? { ...data, routeOrder: '' } : data
   }
 
   private async validateLinks(
@@ -214,8 +284,11 @@ function classifyAppointmentWrites(
 
     return {
       read: (query) => repository.read(query),
+      readRaw: (query) => repository.readRaw(query),
+      queryBuilder: () => repository.queryBuilder(),
       append: (row) => runAppointmentWrite(() => repository.append(row)),
       update: (keyValue, patch) => runAppointmentWrite(() => repository.update(keyValue, patch)),
+      updateMany: (updates) => runAppointmentWrite(() => repository.updateMany(updates)),
     }
   }
 }

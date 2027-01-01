@@ -13,6 +13,10 @@ import { createAppointmentTransformer } from '../../../../../server/modules/appo
 import { formatBangkokTimestamp } from '../../../../../server/shared/utils/bangkok-timestamp.js'
 
 class RecordingRepository implements Pick<SheetRepositoryContract<AppointmentSheetDbRow>, 'read' | 'append' | 'update'> {
+  readRaw() { return assert.fail('Unexpected raw read') }
+  queryBuilder() { return assert.fail('Unexpected query builder') }
+  updateMany() { return assert.fail('Unexpected batch update') }
+
   readonly appendCalls: Record<string, unknown>[] = []
   readonly updateCalls: Array<{ id: string; data: Record<string, unknown> }> = []
   readonly readCalls: unknown[] = []
@@ -65,6 +69,7 @@ function responseRow(appointmentId: string): AppointmentSheetDbRow {
     DeletedAt: null,
     DeletedBy: null,
     Vehicle: null,
+    RouteOrder: null,
   }
 }
 
@@ -203,9 +208,13 @@ test('delivery links round-trip through create, detail, list, and update', async
   assert.deepEqual(repository.updateCalls.at(-1)?.data, { DeliveryOrderID: 'b,a', UpdatedBy: 'admin' })
   assert.equal(updated.deliveryOrderId, null)
   assert.deepEqual(updated.deliveryOrderIds, ['b', 'a'])
-  assert.deepEqual((await service.getById(created.appointmentId)).deliveryOrderIds, ['b', 'a'])
+  repository.row.RouteOrder = 4
+  const detail = await service.getById(created.appointmentId)
+  assert.deepEqual(detail.deliveryOrderIds, ['b', 'a'])
+  assert.equal(detail.routeOrder, 4)
   const [listed] = (await service.list({})).items
   assert.deepEqual(listed?.deliveryOrderIds, ['b', 'a'])
+  assert.equal(listed?.routeOrder, 4)
   assert.equal(Object.hasOwn(listed!, 'deliveryOrderId'), false)
 
   const unchanged = await service.update(created.appointmentId, {

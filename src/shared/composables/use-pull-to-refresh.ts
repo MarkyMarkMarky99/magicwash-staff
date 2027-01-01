@@ -3,7 +3,7 @@ import { PULL_HOLD_OFFSET, pullIntent, pullOffset, shouldRefresh } from '@/share
 
 export type PullPhase = 'idle' | 'pulling' | 'refreshing' | 'closing'
 
-export function usePullToRefresh(target: Ref<HTMLElement | null>, onRefresh: () => Promise<void>, scroller: Ref<HTMLElement | null> = target) {
+export function usePullToRefresh(target: Ref<HTMLElement | null>, onRefresh: () => Promise<void>, scroller: Ref<HTMLElement | null> = target, isLocked: () => boolean = () => false) {
   const offset = ref(0)
   const phase = ref<PullPhase>('idle')
 
@@ -22,6 +22,10 @@ export function usePullToRefresh(target: Ref<HTMLElement | null>, onRefresh: () 
   function move(x: number, y: number): boolean {
     const element = scroller.value
     if (!tracking || element === null) return false
+    if (isLocked()) {
+      cancel()
+      return false
+    }
     if (phase.value !== 'pulling') {
       if (element.scrollTop > 0) {
         tracking = false

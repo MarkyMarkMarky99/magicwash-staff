@@ -42,6 +42,7 @@ implemented behavior, correct the canonical document rather than adding a compet
 - [Agent chat](docs/features/agents/agent-chat.md)
 - [Tasks page](docs/features/agents/tasks-page.md)
 - [Stock-take](docs/features/stock-take/stock-take.md)
+- [Appointment schedule order](docs/features/appointments/schedule-reorder.md)
 
 ## Verification
 

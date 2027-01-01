@@ -23,6 +23,7 @@ let axis           = 'pending' // 'pending' until the finger passes DRAG_SLOP, t
 let startTranslate = 0
 let startSnapped    = 'none'
 let maxMovement     = 0
+let cancelled       = false
 const TAP_THRESHOLD = 8
 const DRAG_SLOP = 10
 const ACTION_WIDTH_REM = 4
@@ -77,6 +78,7 @@ function resolve(dx) {
 }
 
 function beginGesture(x, y) {
+  cancelled      = false
   startX         = x
   startY         = y
   axis           = 'pending'
@@ -85,6 +87,7 @@ function beginGesture(x, y) {
   maxMovement    = 0
 }
 function moveGesture(x, y) {
+  if (cancelled) return
   const dx = x - startX
   const dy = y - startY
   maxMovement = Math.max(maxMovement, Math.hypot(dx, dy))
@@ -118,6 +121,10 @@ function onTouchEnd(e) {
   // in the swipe-revealed side panels are unaffected: they are separate
   // elements outside this card, and a tap on them is its own touch
   // interaction with its own touchstart/touchend, not this one.
+  if (cancelled) {
+    if (e.cancelable) e.preventDefault()
+    return
+  }
   if (axis === 'y') return
   if (e.cancelable) e.preventDefault()
   resolve(gestureDx(e.changedTouches[0].clientX))
@@ -139,6 +146,13 @@ function onMouseDown(e) {
   document.addEventListener('mouseup',   onMouseUp)
 }
 
+function cancelGesture() {
+  cancelled = true
+  if (onMouseMove) document.removeEventListener('mousemove', onMouseMove)
+  if (onMouseUp) document.removeEventListener('mouseup',   onMouseUp)
+  snapCard('none')
+}
+
 function onKeydown(e) {
   if (!props.pressable || props.disabled) return
   if (e.target !== e.currentTarget) return
@@ -147,7 +161,7 @@ function onKeydown(e) {
   emit('tap')
 }
 
-defineExpose({ snapCard })
+defineExpose({ snapCard, cancelGesture })
 </script>
 
 <template>

@@ -162,6 +162,7 @@ export function transformResponseRow(
   return {
     ...row,
     ...snapshot,
+    RouteOrder: typeof row.RouteOrder === 'number' ? row.RouteOrder : null,
     DeliveryOrderID: deliveryOrderIds.length === 1 ? deliveryOrderIds[0] : null,
     deliveryOrderIds,
   }

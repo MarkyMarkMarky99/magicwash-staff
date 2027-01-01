@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 import { MAX_APPOINTMENTS_PER_PAGE } from '@contracts/appointments/appointment-api.schema'
+import { ApiError } from '@/shared/api/api-client'
+import { setSignedInStaffId } from '@/shared/config/actor'
 import { invalidate } from '@/shared/api/response-cache'
 import { todaySheetDate } from '@/shared/utils/sheet-date'
 
@@ -17,6 +19,7 @@ const row = (id: string, overrides: AppointmentRow = {}): AppointmentRow => ({
   appointmentDate: 'Date(2026,8,7)',
   timeSlot: '13:00-15:00',
   status: 'CONFIRMED',
+  routeOrder: null,
   ...overrides,
 })
 
@@ -25,7 +28,8 @@ interface Call {
 }
 
 async function withStore(
-  respond: (url: URL, init?: RequestInit) => AppointmentRow[] | AppointmentRow | Promise<AppointmentRow[]>,
+  respond: (url: URL, init?: RequestInit) =>
+    AppointmentRow[] | AppointmentRow | Response | Promise<AppointmentRow[] | AppointmentRow | Response>,
   run: (store: ReturnType<typeof useAppointmentStore>, calls: Call[]) => Promise<void>,
 ): Promise<void> {
   const originalFetch = globalThis.fetch
@@ -36,8 +40,10 @@ async function withStore(
     const url = new URL(String(input), 'http://localhost')
     calls.push({ url })
 
+    const result = await respond(url, init)
+    if (result instanceof Response) return result
     return new Response(
-      JSON.stringify({ data: await respond(url, init), meta: { pagination: { page: 1, perPage: MAX_APPOINTMENTS_PER_PAGE } } }),
+      JSON.stringify({ data: result, meta: { pagination: { page: 1, perPage: MAX_APPOINTMENTS_PER_PAGE } } }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     )
   }) as typeof fetch
@@ -169,5 +175,107 @@ await withStore(
     assert.equal(store.dailyItems.length, 1)
   },
 )
+
+await withStore(
+  (_url, init) => init?.method === 'PATCH'
+    ? row('UNORDERED-A', { status: 'IN_TRANSIT' })
+    : [
+        row('UNORDERED-A'),
+        row('SECOND', { routeOrder: 2 }),
+        row('UNORDERED-B'),
+        row('FIRST-A', { routeOrder: 1 }),
+        row('FIRST-B', { routeOrder: 1 }),
+        row('EARLY', { timeSlot: '10:00-12:00' }),
+      ],
+  async store => {
+    await store.loadDate('2026-09-07')
+    const order = ['EARLY', 'FIRST-A', 'FIRST-B', 'SECOND', 'UNORDERED-A', 'UNORDERED-B']
+    assert.deepEqual(store.dailyItems.map(item => item.appointmentId), order)
+    await store.updateStatus('UNORDERED-A', 'IN_TRANSIT')
+    assert.deepEqual(store.dailyItems.map(item => item.appointmentId), order)
+    assert.equal(store.dailyItems[4]!.status, 'IN_TRANSIT')
+  },
+)
+
+const move = {
+  appointmentId: 'APPT-1',
+  timeSlot: '15:00-17:00',
+  orderedIds: ['APPT-2', 'APPT-1'],
+} as const
+const moveInput = { ...move, orderedIds: [...move.orderedIds] }
+setSignedInStaffId('DRIVER-1')
+await withStore(
+  (url, init) => {
+    if (init?.method === 'PATCH') {
+      assert.equal(url.pathname, '/api/appointments/route-order')
+      assert.deepEqual(JSON.parse(String(init.body)), {
+        appointmentDate: '2026-09-07',
+        timeSlot: move.timeSlot,
+        movedId: move.appointmentId,
+        orderedIds: move.orderedIds,
+        updatedBy: 'DRIVER-1',
+      })
+      return { items: [
+        { appointmentId: 'APPT-2', timeSlot: move.timeSlot, routeOrder: 1 },
+        { appointmentId: 'APPT-1', timeSlot: move.timeSlot, routeOrder: 2, status: 'CONFIRMED', notes: 'Ignore' },
+      ] }
+    }
+    return [
+      row('APPT-1', { status: 'IN_TRANSIT', notes: 'Keep' }),
+      row('APPT-2', { timeSlot: move.timeSlot, status: 'COMPLETED' }),
+      row('APPT-3', { timeSlot: '10:00-12:00' }),
+    ]
+  },
+  async (store, calls) => {
+    await store.loadDate('2026-09-08')
+    await store.moveAppointment(moveInput)
+    assert.equal(calls.length, 2)
+    assert.deepEqual(store.dailyItems, [])
+    await store.loadDate('2026-09-07')
+    assert.deepEqual(store.dailyItems.map(({ appointmentId, timeSlot, routeOrder, status }) =>
+      [appointmentId, timeSlot, routeOrder, status]), [
+      ['APPT-3', '10:00-12:00', null, 'CONFIRMED'],
+      ['APPT-2', move.timeSlot, 1, 'COMPLETED'],
+      ['APPT-1', move.timeSlot, 2, 'IN_TRANSIT'],
+    ])
+    assert.equal(store.dailyItems[2]!.notes, 'Keep')
+  },
+)
+setSignedInStaffId(null)
+
+for (const [status, code, certainty, reload] of [
+  [409, 'CONFLICT', undefined, true],
+  [404, 'NOT_FOUND', undefined, true],
+  [500, 'INTERNAL_ERROR', 'unknown', true],
+  [500, 'INTERNAL_ERROR', 'rejected', false],
+  [400, 'BAD_REQUEST', undefined, false],
+] as const) {
+  let reads = 0
+  await withStore(
+    (_url, init) => {
+      if (init?.method === 'PATCH') {
+        return Response.json({ success: false, error: {
+          code, message: 'Original move failure', details: certainty ? { certainty } : undefined,
+        } }, { status })
+      }
+      reads += 1
+      if (reads > 1 && status === 404) throw new Error('Reload failed')
+      return reads === 1 ? [row('APPT-1')] : [row('APPT-1', { timeSlot: move.timeSlot, routeOrder: 2 })]
+    },
+    async (store, calls) => {
+      await store.loadDate('2026-09-07')
+      await assert.rejects(store.moveAppointment(moveInput), reason => {
+        assert.ok(reason instanceof ApiError)
+        assert.equal(reason.status, status)
+        assert.equal(reason.message, 'Original move failure')
+        assert.equal(reads, reload ? 2 : 1)
+        return true
+      })
+      assert.equal(calls.length, reload ? 3 : 2)
+      assert.equal(store.error, status === 404 ? 'Reload failed' : null)
+      assert.equal(store.dailyItems[0]!.routeOrder, reload && status !== 404 ? 2 : null)
+    },
+  )
+}
 
 console.log('passed - appointment store dry-tests')

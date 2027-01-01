@@ -215,6 +215,7 @@ const tests: ColumnOrderTest[] = [
       DeletedAt: 'P',
       DeletedBy: 'Q',
       Vehicle: 'R',
+      RouteOrder: 'S',
     },
     primaryKeyColumn: 'A',
   },

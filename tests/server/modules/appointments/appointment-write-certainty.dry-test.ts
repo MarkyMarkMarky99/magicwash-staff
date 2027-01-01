@@ -60,6 +60,7 @@ const persistedRow: AppointmentRow = {
   DeletedAt: null,
   DeletedBy: null,
   Vehicle: 'VAN',
+  RouteOrder: null,
 }
 
 interface Failures {
@@ -81,7 +82,12 @@ function makeRoutes(failures: Failures = {}) {
   }
 
   const service = new AppointmentService({
-    repository,
+    repository: {
+      ...repository,
+      readRaw() { return assert.fail('Unexpected raw read') },
+      queryBuilder() { return assert.fail('Unexpected query builder') },
+      updateMany() { return assert.fail('Unexpected batch update') },
+    },
     fieldMap: appointmentsFieldMap,
     transformer: createAppointmentTransformer(),
     generateAppointmentId: () => persistedRow.AppointmentID,
