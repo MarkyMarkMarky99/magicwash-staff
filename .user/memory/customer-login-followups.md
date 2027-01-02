@@ -1,0 +1,11 @@
+# Customer login: open items
+- Real-phone test with the Marky account (`a3e93305`): request, Telegram approval, sign-in, booking, slip. Real LINE sign-in, SlipOK and Telegram buttons are untried live.
+- Telegram buttons work only for people registered under "Telegram approvers" on `/#/customer-link-requests`; none are registered yet.
+- 19 legacy LINE accounts stay unlinked (owner); they use the link request. Do not link them without a new go-ahead.
+- Messenger sign-in is off: the server has no `CUSTOMER_MESSENGER_PAGE_ACCESS_TOKEN` and its Worker switch is off.
+- Keep `INVOICE_LINK_LEGACY_CUTOFF` far ahead until MagicwashAI billing notes use `GET /api/invoices/:id/link`.
+- The customer and appointment Apps Scripts refuse every POST; `scripts/managers/customer_manager.py` and `appointment_manager.py` in the Python project can no longer create.
+- The Gateway Apps Script can still write sheet tables; not reviewed.
+- Roll back the LINE bot: version `621c4664-3a95-4c57-8dee-ee27d52bb941` (before), or redeploy with `CUSTOMER_LOGIN_ENABLED:false`.
+- Chat files from LINE: plan given to the owner, waits for a yes before building.
+- Two empty Firebase users `customer:...` can be deleted by the owner.

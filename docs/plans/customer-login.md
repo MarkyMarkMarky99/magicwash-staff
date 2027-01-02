@@ -1,6 +1,6 @@
 # Customer login, customer API and account linking
 
-Status: Phases 1–4 are built on the server. Release, LINE app and Worker integration, staff UI, and database rollout are pending. The owner decisions below are approved.
+Status: Released 2027-01-02 for the staff app, LINE app and LINE bot. Messenger sign-in is still off.
 Replaces steps 2 and 3 of `single-api-gateway.md`. That plan still owns everything else.
 
 ## Goal

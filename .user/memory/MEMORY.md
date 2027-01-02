@@ -5,7 +5,6 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
-- **`feat/customer-login`** — all phases built and tested, not released; waits for the owner's setup script run; see `.user/memory/feat-customer-login.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items (incl. permission-gap point 5) in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.
@@ -26,7 +25,8 @@
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
 - **Appointments on Supabase** — open: DB role limited to `app_data`; see `docs/features/appointments/sheet-sync.md`. Drag untried on a real phone.
-- **Customers on Supabase** — open: linking old customers and the chatbot (phases 2-4 of `docs/plans/customer-login.md`); the 28 duplicate codes stay as they are (owner); see `docs/features/customers/sheet-sync.md`.
+- **Customers on Supabase** — the 28 duplicate codes stay as they are (owner); see `docs/features/customers/sheet-sync.md`.
+- **Customer login** — live, real-phone test still to do; open items in `.user/memory/customer-login-followups.md`.
 - **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
 - **AI due-date rescheduling** — น้องนัดหมาย 08:15/20:15 (MagicwashAI `due-dates.mjs`); next: watch first live runs, owner decides the asked orders.
 - **Corporate count-sheet order** — see `docs/features/orders/corporate-order-form.md`
@@ -131,7 +131,7 @@
   - Re-run `frontend-data-boundaries.dry-test.ts` after addressing the payment form's Firebase Storage import.
 - **Auth, UX, and documentation**
   - Browser-test the popup-blocked redirect fallback from a home-screen icon/LINE.
-  - Firebase Storage needs Google sign-in since 2027-01-02 (`storage.rules` on `feat/customer-login`); any Google account still passes. Also verify Sheets link-sharing and deployment sign-in settings after login lockdown.
+  - Firebase Storage needs Google sign-in since 2027-01-02 (`storage.rules`); any Google account still passes. Also verify Sheets link-sharing and deployment sign-in settings after login lockdown.
   - Deferred by owner: security review SEC-01 KPI re-credit by reopening tickets, SEC-02 formula text in sheets, SEC-03 bulk photo reassign across orders.
   - Confirm Preview sign-in on an authorized host before testing `feat/package-credit`.
   - Public apex shop site awaits owner content: services, area, hours, contact, and logo.

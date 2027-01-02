@@ -1,7 +1,7 @@
 # Customer sheet sync
 
 Supabase `app_data."Customers"` is the source of truth when `CUSTOMERS_STORE=supabase`.
-The LINE app still registers new customers in the Customers sheet. Registration claims
+The LINE app registers customers through this API. Registration claims
 labels from the CustomerIDMapping sheet in both store modes.
 
 `POST /api/customers/sheet-sync` is available to Customer Service, Delivery, and admins.
