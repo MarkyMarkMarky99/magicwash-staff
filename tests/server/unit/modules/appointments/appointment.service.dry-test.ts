@@ -13,8 +13,7 @@ import { createAppointmentTransformer } from '../../../../../server/modules/appo
 import { formatBangkokTimestamp } from '../../../../../server/shared/utils/bangkok-timestamp.js'
 
 class RecordingRepository implements Pick<SheetRepositoryContract<AppointmentSheetDbRow>, 'read' | 'append' | 'update'> {
-  readRaw() { return assert.fail('Unexpected raw read') }
-  queryBuilder() { return assert.fail('Unexpected query builder') }
+  readByKeys() { return assert.fail('Unexpected keyed read') }
   updateMany() { return assert.fail('Unexpected batch update') }
 
   readonly appendCalls: Record<string, unknown>[] = []

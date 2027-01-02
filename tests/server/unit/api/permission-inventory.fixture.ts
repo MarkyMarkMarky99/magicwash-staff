@@ -89,6 +89,7 @@ PATCH /work-orders/:id intake,customer_service
 POST /after-photos intake
 POST /after-photos/reassign intake
 POST /appointments customer_service,delivery
+POST /appointments/sheet-sync customer_service,delivery
 POST /attendance -
 POST /attendance/day-off staff,intake,customer_service,delivery
 POST /auth/key-session exempt

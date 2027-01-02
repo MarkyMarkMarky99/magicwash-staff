@@ -14,12 +14,11 @@ let reads = 0
 const writes: Partial<AppointmentSheetDbRow>[] = []
 const service = new AppointmentService({
   repository: {
-    readRaw() { return assert.fail('Unexpected raw read') },
-    queryBuilder() { return assert.fail('Unexpected query builder') },
+    readByKeys() { return assert.fail('Unexpected keyed read') },
     updateMany() { return assert.fail('Unexpected batch update') },
     read: async () => { reads += 1; return [{ ...row, AppointmentDate: storedDate }] },
     append: async (data) => { writes.push(data); return { ...row, ...data } },
-    update: async (_id, data) => { writes.push(data); return { ...row, ...data } },
+    update: async (_id, data) => { const patch = data as Partial<AppointmentSheetDbRow>; writes.push(patch); return { ...row, ...patch } },
   },
   transformer: createAppointmentTransformer(),
   generateAppointmentId: () => 'APPT-test',

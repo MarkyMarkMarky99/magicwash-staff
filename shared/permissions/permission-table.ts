@@ -35,6 +35,7 @@ export const permissionRows = [
   // The export grants no employee role access to stock-take scanning.
   { method: 'POST', path: '/stock-takes/scans', roles: [] },
   { method: 'PATCH', path: '/appointments/route-order', roles: ['customer_service', 'delivery'] },
+  { method: 'POST', path: '/appointments/sheet-sync', roles: ['customer_service', 'delivery'] },
   { method: 'GET', path: '/contracts', roles: employeeRolesForTable },
   { method: 'GET', path: '/active-orders', roles: ['intake', 'customer_service', 'delivery', 'billing'] },
 ]

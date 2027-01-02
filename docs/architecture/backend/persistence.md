@@ -20,6 +20,11 @@ audit_sources:
 
 The persistence layer reads and writes Google Sheets through two separate transports.
 
+Appointments are the exception: `APPOINTMENTS_STORE` (`sheet` by default, or `supabase`) selects
+`SheetRepository` or `PostgresRepository`, both behind `TableRepository`. Postgres connects through the
+Supabase transaction pooler with `SUPABASE_DB_URL` and `SUPABASE_DB_CA`. See
+`docs/plans/supabase-repository.md` and `docs/features/appointments/sheet-sync.md`.
+
 General repositories use unauthenticated GViz for reads and the authenticated Google Sheets API
 for writes. The restricted Staff tab uses authenticated SheetsApiClient reads and writes;
 its module service resolves columns by live header name and writes with RAW. The login

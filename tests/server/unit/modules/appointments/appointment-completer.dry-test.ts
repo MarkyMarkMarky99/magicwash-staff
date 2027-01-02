@@ -39,12 +39,11 @@ function responseRow(appointmentId: string): AppointmentSheetDbRow {
 let row = responseRow('APPT-existing')
 let updateFails = false
 const repository: AppointmentSheetRepository = {
-  readRaw() { return assert.fail('Unexpected raw read') },
-  queryBuilder() { return assert.fail('Unexpected query builder') },
+  readByKeys() { return assert.fail('Unexpected keyed read') },
   updateMany() { return assert.fail('Unexpected batch update') },
   async read() { return [row] },
   async append() { throw new Error('unexpected append') },
-  async update(id, patch) { if (updateFails) throw new Error('update failed'); row = { ...row, ...patch }; return row },
+  async update(id, patch) { if (updateFails) throw new Error('update failed'); row = { ...row, ...patch as Partial<AppointmentSheetDbRow> }; return row },
 }
 const orders = new Map<string, Partial<OrderFormDbRow>>()
 const orderWrites: string[] = []

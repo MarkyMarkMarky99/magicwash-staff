@@ -131,7 +131,7 @@ function assertOrder(result: Awaited<ReturnType<typeof patch>>, ids: string[], s
 
 assertOrder(await patch('route-order', request), orderedIds, timeSlot)
 assert.equal(rowReads.length, 1)
-assert.equal(rowReads[0], "select A, D, E, F, P, S where A = 'APPT-b' or A = 'APPT-a' or A = 'APPT-c'")
+assert.equal(rowReads[0], "select A, D, E, F, P, S\nwhere A = 'APPT-b' or A = 'APPT-a' or A = 'APPT-c'")
 assert.equal(batchWrites.length, 1)
 assert.deepEqual(batchWrites[0], [
   { range: 'Appointments!N3:N3', values: [['driver']] },

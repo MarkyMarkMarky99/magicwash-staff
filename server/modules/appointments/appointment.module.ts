@@ -1,6 +1,7 @@
 import { createAppointmentRoutes } from './appointment.routes.js'
 import { AppointmentService } from './appointment.service.js'
-import { getAppointmentsRepository } from '../../sheets/Appointments/Appointments.repository.js'
+import { AppointmentSheetSync } from './appointment-sheet-sync.js'
+import { appointmentsStore, createAppointmentsSheet, getAppointmentsRepository } from '../../sheets/Appointments/Appointments.repository.js'
 import { createAppointmentTransformer } from './appointment.transformer.js'
 import { appointmentsFieldMap } from './appointment.mapping.js'
 
@@ -17,4 +18,7 @@ export const appointmentService = new AppointmentService({
   transformer: createAppointmentTransformer(),
 })
 
-export const appointmentRoutes = createAppointmentRoutes(appointmentService)
+export const appointmentRoutes = createAppointmentRoutes(
+  appointmentService,
+  new AppointmentSheetSync({ store: appointmentsStore, table: getAppointmentsRepository, sheet: createAppointmentsSheet }),
+)

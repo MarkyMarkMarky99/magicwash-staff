@@ -43,6 +43,7 @@ implemented behavior, correct the canonical document rather than adding a compet
 - [Tasks page](docs/features/agents/tasks-page.md)
 - [Stock-take](docs/features/stock-take/stock-take.md)
 - [Appointment schedule order](docs/features/appointments/schedule-reorder.md)
+- [Appointment sheet sync](docs/features/appointments/sheet-sync.md)
 
 ## Verification
 

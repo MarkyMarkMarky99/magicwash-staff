@@ -2,7 +2,7 @@ import { parseOrThrow } from '../../shared/http/validate.js'
 import type { z } from 'zod'
 import type { RepositoryTransformer } from '../../shared/repositories/base.repository.js'
 import { BaseCrudService } from '../../shared/services/base-crud.service.js'
-import type { SheetBatchUpdateContract, SheetRepositoryContract, SheetRowUpdate } from '../../shared/repositories/sheet-repository.contract.js'
+import type { RowUpdate, TableRepository } from '../../shared/repositories/table-repository.js'
 import {
   appointmentApiContract,
   appointmentWriteFailureCertaintySchema,
@@ -18,7 +18,7 @@ import {
   WriteCommittedUnreadableError,
   WriteRejectedError,
   WriteTransportError,
-} from '../../shared/repositories/sheets-api.client.js'
+} from '../../shared/repositories/write-errors.js'
 import { DuplicateRowKeyError } from '../../shared/repositories/sheet-row-lookup.js'
 import { WriteRowIdentityMismatchError } from '../../shared/repositories/sheet-row-identity.js'
 import { ApiError } from '../../shared/http/api-error.js'
@@ -54,8 +54,8 @@ export type AppointmentCreateCommand = AppointmentCreateInput & {
 }
 
 export type AppointmentSheetRepository = Pick<
-  SheetRepositoryContract<AppointmentSheetDbRow>, 'read' | 'readRaw' | 'queryBuilder' | 'append' | 'update'
-> & SheetBatchUpdateContract<AppointmentSheetDbRow>
+  TableRepository<AppointmentSheetDbRow>, 'read' | 'readByKeys' | 'append' | 'update' | 'updateMany'
+>
 
 type DeliveryOrderPort = Pick<WorkOrderService, 'update' | 'closeOpenTicketsForCompletedOrder'> & {
   getHeader(id: string): Promise<Pick<Awaited<ReturnType<WorkOrderService['getHeader']>>, 'customerId' | 'status'>>
@@ -129,19 +129,11 @@ export class AppointmentService extends BaseCrudService<
     const { appointmentDate, timeSlot, movedId, orderedIds, updatedBy } =
       parseOrThrow(reorderAppointmentsRequestSchema, payload)
     const repository = this.appointmentRepository()
-    const query = repository.queryBuilder()
-    const idColumn = query.col('AppointmentID')
-    const selection = query.select([
+    const found = await repository.readByKeys(orderedIds, [
       'AppointmentID', 'AppointmentDate', 'TimeSlot', 'Status', 'DeletedAt', 'RouteOrder',
-    ]).build()
-    const reads: Array<ReturnType<AppointmentSheetRepository['readRaw']>> = []
-    for (let index = 0; index < orderedIds.length; index += 50) {
-      const ids = orderedIds.slice(index, index + 50)
-        .map((id) => `${idColumn} = ${query.lit('AppointmentID', id)}`).join(' or ')
-      reads.push(repository.readRaw(`${selection} where ${ids}`))
-    }
+    ])
     const rowsById = new Map<string, Partial<AppointmentSheetDbRow>>()
-    for (const row of (await Promise.all(reads)).flat()) {
+    for (const row of found) {
       const id = row.AppointmentID
       if (!id) continue
       if (rowsById.has(id)) throw ApiError.conflict(`Appointment '${id}' resolved to multiple rows. Refresh and try again.`)
@@ -153,7 +145,7 @@ export class AppointmentService extends BaseCrudService<
       return row
     })
 
-    const updates: SheetRowUpdate<AppointmentSheetDbRow>[] = []
+    const updates: RowUpdate<AppointmentSheetDbRow>[] = []
     const items = rows.map((row, index) => {
       const appointmentId = orderedIds[index]!
       const isMoved = appointmentId === movedId
@@ -284,8 +276,7 @@ function classifyAppointmentWrites(
 
     return {
       read: (query) => repository.read(query),
-      readRaw: (query) => repository.readRaw(query),
-      queryBuilder: () => repository.queryBuilder(),
+      readByKeys: (keys, select) => repository.readByKeys(keys, select),
       append: (row) => runAppointmentWrite(() => repository.append(row)),
       update: (keyValue, patch) => runAppointmentWrite(() => repository.update(keyValue, patch)),
       updateMany: (updates) => runAppointmentWrite(() => repository.updateMany(updates)),

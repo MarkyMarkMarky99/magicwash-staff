@@ -190,6 +190,13 @@ export const appointmentDetailResponseSchema = appointmentListResponseSchema.ext
 export const appointmentCreateResponseSchema = appointmentDetailResponseSchema
 export const appointmentUpdateResponseSchema = appointmentDetailResponseSchema
 
+export const appointmentSheetSyncResponseSchema = z.object({
+  imported: z.number(),
+  updated: z.number(),
+  appended: z.number(),
+  failed: z.array(z.string()),
+})
+
 /** Nested API contract for this module (query / request / response). */
 export const appointmentApiContract = {
   query: {

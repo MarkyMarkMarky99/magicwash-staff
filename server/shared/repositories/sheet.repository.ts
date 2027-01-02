@@ -4,6 +4,7 @@ import type {
   ReadQuerySearch,
   ReadQuerySort,
 } from '../dtos/read-query.dto.js'
+import type { Key, TableRepository } from './table-repository.js'
 import type { SheetContract } from '../contracts/sheet-contract.js'
 import {
   deriveGVizCellTypes,
@@ -87,7 +88,7 @@ function waitForAppendGvizVerify(delayMs: number): Promise<void> {
 
 /** Google Sheets implementation of the storage-agnostic sheet repository. */
 export class SheetRepository<TDbRow extends object>
-  implements SheetRepositoryContract<TDbRow>, SheetBatchUpdateContract<TDbRow>
+  implements SheetRepositoryContract<TDbRow>, SheetBatchUpdateContract<TDbRow>, TableRepository<TDbRow>
 {
   private readonly contract: SheetContract
   private readonly columns: GSheetColumnMap
@@ -156,6 +157,31 @@ export class SheetRepository<TDbRow extends object>
       .build()
 
     return this.readRaw(gvizQuery)
+  }
+
+  async readByKeys(keys: readonly string[], select?: readonly Key<TDbRow>[]): Promise<Partial<TDbRow>[]> {
+    if (keys.length === 0) return []
+
+    const builder = this.queryBuilder().select(select)
+    const selection = builder.build()
+    const keyColumn = builder.col(this.contract.primaryKey)
+    const conditions = new Set(keys.map((key) => `${keyColumn} = ${builder.lit(this.contract.primaryKey, key)}`))
+    const prefix = `${selection}\nwhere `
+    const rows: Partial<TDbRow>[] = []
+    let query = ''
+
+    for (const condition of conditions) {
+      const next = query === '' ? prefix + condition : `${query} or ${condition}`
+      if (query !== '' && encodeURIComponent(next).length > 6_000) {
+        rows.push(...await this.readRaw(query))
+        query = prefix + condition
+      } else {
+        query = next
+      }
+    }
+
+    rows.push(...await this.readRaw(query))
+    return rows
   }
 
   queryBuilder(): GVizQueryBuilder {

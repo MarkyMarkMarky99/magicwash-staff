@@ -84,8 +84,7 @@ function makeRoutes(failures: Failures = {}) {
   const service = new AppointmentService({
     repository: {
       ...repository,
-      readRaw() { return assert.fail('Unexpected raw read') },
-      queryBuilder() { return assert.fail('Unexpected query builder') },
+      readByKeys() { return assert.fail('Unexpected keyed read') },
       updateMany() { return assert.fail('Unexpected batch update') },
     },
     fieldMap: appointmentsFieldMap,

@@ -1,4 +1,20 @@
 import { getGoogleAccessToken } from './google-auth.js'
+import {
+  WriteCommittedUnreadableError,
+  WriteMisalignedAppendError,
+  WriteRejectedError,
+  WriteTransportError,
+} from './write-errors.js'
+
+export {
+  DuplicatePrimaryKeyError,
+  WriteCommittedUnreadableError,
+  WriteFailure,
+  WriteMisalignedAppendError,
+  WriteRejectedError,
+  WriteTransportError,
+  type WriteCertainty,
+} from './write-errors.js'
 
 export const SHEETS_API_TIMEOUT_MS = 15_000
 
@@ -40,63 +56,6 @@ export interface SheetsApiAppendResponse {
     readonly updatedData: {
       readonly values: SheetsApiValues
     }
-  }
-}
-
-export type WriteCertainty = 'rejected' | 'unknown'
-
-class WriteFailure extends Error {
-  readonly operation: string
-  readonly certainty: WriteCertainty
-
-  protected constructor(
-    operation: string,
-    certainty: WriteCertainty,
-    message: string,
-  ) {
-    super(message)
-    this.name = new.target.name
-    this.operation = operation
-    this.certainty = certainty
-  }
-}
-
-export class WriteRejectedError extends WriteFailure {
-  constructor(operation: string, message: string) {
-    super(operation, 'rejected', message)
-  }
-}
-
-export class WriteTransportError extends WriteFailure {
-  constructor(operation: string, message: string) {
-    super(operation, 'unknown', message)
-  }
-}
-
-export class WriteCommittedUnreadableError extends WriteFailure {
-  constructor(operation: string, message = 'The write committed, but its response could not be read; do not retry because retrying may create duplicate rows.') {
-    super(operation, 'unknown', message)
-  }
-}
-
-export class WriteMisalignedAppendError extends WriteFailure {
-  constructor(operation: string, message: string) {
-    super(operation, 'unknown', message)
-  }
-}
-
-/**
- * Thrown when a pre-write lookup finds an existing row for the row's primary
- * key before an APPEND is sent. Extends WriteRejectedError (not WriteFailure
- * directly) so every existing `instanceof WriteRejectedError` write-failure
- * classification keeps working with zero changes.
- */
-export class DuplicatePrimaryKeyError extends WriteRejectedError {
-  constructor(operation: string, keyColumn: string, keyValue: string) {
-    super(
-      operation,
-      `${operation} rejected: a row with ${keyColumn} '${keyValue}' already exists.`,
-    )
   }
 }
 

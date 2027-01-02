@@ -3,7 +3,7 @@ import { activeOrderRowSchema } from '../../../contracts/active-orders/active-or
 import { afterPhotoApiContract as afterPhotos, afterPhotoReassignResponseSchema, afterPhotoReassignSchema } from '../../../contracts/after-photos/after-photo-api.schema.js'
 import {
   appointmentApiContract as appointments,
-  reorderAppointmentsRequestSchema, reorderAppointmentsResponseSchema,
+  appointmentSheetSyncResponseSchema, reorderAppointmentsRequestSchema, reorderAppointmentsResponseSchema,
 } from '../../../contracts/appointments/appointment-api.schema.js'
 import { attendanceApiContract as attendance, attendanceDayOffSchema } from '../../../contracts/attendance/attendance-api.schema.js'
 import { bagItemApiContract as bagItems } from '../../../contracts/bag-items/bag-item-api.schema.js'
@@ -87,6 +87,7 @@ export const apiCatalog = [
   route('POST', '/appointments', 'Schedule an appointment.', { body: appointments.request.create, response: appointments.response.create }),
   route('PATCH', '/appointments/:id', 'Update an appointment.', { body: appointments.request.update, response: appointments.response.update }),
   route('PATCH', '/appointments/route-order', 'Reorder appointments within a slot or move one to another slot on the same day.', { body: reorderAppointmentsRequestSchema, response: reorderAppointmentsResponseSchema }),
+  route('POST', '/appointments/sheet-sync', 'Import appointments booked in LINE and copy appointments back to the sheet. Runs on a schedule.', { response: appointmentSheetSyncResponseSchema }),
 
   route('GET', '/attendance', 'List attendance records for a week.', { query: attendance.query.list, response: attendance.response.list }),
   route('POST', '/attendance', 'Create an attendance record for a staff member.', { body: attendance.request.create, response: attendance.response.create }),

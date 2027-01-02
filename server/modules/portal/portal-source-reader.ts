@@ -8,6 +8,8 @@ import { appointmentsDbContract } from '../../sheets/Appointments/Appointments.d
 import { customerPackagesDbContract } from '../../sheets/CustomerPackages/CustomerPackages.db-contract.js'
 import { packagesDbContract } from '../../sheets/Packages/Packages.db-contract.js'
 import { packageTransactionsDbContract } from '../../sheets/PackageTransactions/PackageTransactions.db-contract.js'
+import { getAppointmentsRepository } from '../../sheets/Appointments/Appointments.repository.js'
+import { ReadQueryDTO } from '../../shared/dtos/read-query.dto.js'
 import { deriveGVizColumns } from '../../shared/repositories/utils/gviz-query.builder.js'
 import { fetchGVizRows } from '../../shared/repositories/utils/gviz-reader.js'
 import { requireEnv } from '../../shared/utils/env.js'
@@ -54,6 +56,10 @@ export type PortalSources = Record<PortalSourceName, () => PortalReader>
 
 export async function readPortalSource(name: PortalSourceName): Promise<SourceRow[]> {
   const { contract, fields } = portalSourceDefinitions[name]
+  if (name === 'appointments') {
+    const rows: SourceRow[] = await getAppointmentsRepository().read(new ReadQueryDTO({ select: fields }))
+    return rows.map((row) => Object.fromEntries(fields.map((field) => [field, sourceCell(row[field])])))
+  }
   const columns = deriveGVizColumns(contract.row)
   const selected = Object.fromEntries(fields.map((field) => [field, columns[field]!]))
   const rows = await fetchGVizRows({
