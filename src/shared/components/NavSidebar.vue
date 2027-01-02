@@ -90,6 +90,16 @@ function logout() {
             <span>Customers</span>
           </button>
         </li>
+        <li v-if="allowed('/customer-link-requests')">
+          <button
+            class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"
+            :class="route.path === '/customer-link-requests' ? 'text-primary font-semibold' : ''"
+            @click="navigate('/customer-link-requests')"
+          >
+            <span class="material-symbols-outlined">how_to_reg</span>
+            <span>Account link requests</span>
+          </button>
+        </li>
         <li v-if="allowed('/orders')">
           <button
             class="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-black/5 transition-colors"

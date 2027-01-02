@@ -46,6 +46,7 @@ implemented behavior, correct the canonical document rather than adding a compet
 - [Appointment sheet sync](docs/features/appointments/sheet-sync.md)
 - [LINE customer login](docs/features/customers/customer-login.md)
 - [Customer sheet sync](docs/features/customers/sheet-sync.md)
+- [Account link requests](docs/features/customers/link-requests.md)
 
 ## Verification
 

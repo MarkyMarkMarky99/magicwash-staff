@@ -81,6 +81,16 @@ async function refreshList(): Promise<void> {
     >
       <template #actions>
         <button
+          v-if="can('GET', '/customer-link-requests')"
+          type="button"
+          class="-my-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 active:bg-primary/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+          aria-label="Account link requests"
+          title="Account link requests"
+          @click="router.push({ name: 'customer-link-requests' })"
+        >
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">how_to_reg</span>
+        </button>
+        <button
           v-if="can('POST', '/customers')"
           type="button"
           class="-my-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 active:bg-primary/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"

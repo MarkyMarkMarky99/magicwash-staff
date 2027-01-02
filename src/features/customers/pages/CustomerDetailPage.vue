@@ -18,6 +18,7 @@ import OrderList from '../components/OrderList.vue'
 import CustomerPackagesSection from '../components/CustomerPackagesSection.vue'
 import CustomerInvoicesSection from '../components/CustomerInvoicesSection.vue'
 import CustomerAppointmentsSection from '../components/CustomerAppointmentsSection.vue'
+import CustomerLinkedAccountsSection from '../components/CustomerLinkedAccountsSection.vue'
 import CustomerSectionIcon from '../components/CustomerSectionIcon.vue'
 import OrderPackageUsageOverlay from '../components/OrderPackageUsageOverlay.vue'
 import { useCustomerPackagesStore } from '../stores/customer-packages.store'
@@ -170,6 +171,11 @@ watch([activeTab, () => props.customerId, openOrderId], ([tab, id, orderId]) => 
           </button>
         </template>
       </OrderHistoryCustomerCard>
+      <CustomerLinkedAccountsSection
+        v-if="customer && customer.customerId === customerId && can('GET', `/customers/${customerId}/linked-accounts`)"
+        :customer-id="customerId"
+        :customer-name="customer.customerName ?? ''"
+      />
       <OrderList v-if="activeTab === 'orders'" :customer-id="customerId" :price-group="customer?.priceGroup ?? null" @select-order="openOrder" />
       <CustomerPackagesSection v-else-if="activeTab === 'packages'" :customer-id="customerId" />
       <CustomerInvoicesSection v-else-if="activeTab === 'invoices'" :customer-id="customerId" />

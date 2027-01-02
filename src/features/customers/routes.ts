@@ -8,6 +8,12 @@ export const customerRoutes: RouteRecordRaw[] = [
     meta: { permission: { method: 'GET', path: '/customers' } },
   },
   {
+    path: '/customer-link-requests',
+    name: 'customer-link-requests',
+    component: () => import('./pages/CustomerLinkRequestsPage.vue'),
+    meta: { parent: 'customer-list', permission: { method: 'GET', path: '/customer-link-requests' } },
+  },
+  {
     path: '/customers/new',
     name: 'customer-create',
     component: () => import('./pages/CustomerFormPage.vue'),
