@@ -56,6 +56,7 @@ const BANGKOK_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?![\s\S]
 
 export interface SheetRepositoryOptions {
   contract: SheetContract
+  textColumns?: ReadonlySet<string>
   /** Keep explicit null values as JSON null for this sheet's write requests. */
   preserveNullValues?: boolean
   /** Test seam for the authenticated Sheets API client. */
@@ -97,6 +98,7 @@ export class SheetRepository<TDbRow extends object>
   private readonly sheetHeaderMapLoader: SheetHeaderMapLoader | undefined
   private readonly now: () => Date
   private readonly preserveNullValues: boolean
+  private readonly textColumns: ReadonlySet<string> | undefined
 
   constructor(input: SheetRepositoryOptions) {
     this.contract = input.contract
@@ -104,6 +106,7 @@ export class SheetRepository<TDbRow extends object>
     this.cellTypes = deriveGVizCellTypes(this.contract.row)
     this.now = input.now ?? (() => new Date())
     this.preserveNullValues = input.preserveNullValues ?? false
+    this.textColumns = input.textColumns
 
     if (!this.contract.writes.append && !this.contract.writes.update && !this.contract.writes.delete) {
       this.sheetsApiClient = undefined
@@ -332,8 +335,14 @@ export class SheetRepository<TDbRow extends object>
     const values = buildRowValues(preparedRow, headerMap, this.preserveNullValues)
     return {
       row: parseRowValues(values, headerMap),
-      values,
+      values: this.textColumns
+        ? values.map((value, index) => this.userEnteredValue(headerMap.orderedHeaders[index]!, value))
+        : values,
     }
+  }
+
+  private userEnteredValue(column: string, value: SheetsApiValue): SheetsApiValue {
+    return typeof value === 'string' && value !== '' && this.textColumns?.has(column) ? "'" + value : value
   }
 
   private prepareAuditRow(
@@ -587,7 +596,7 @@ export class SheetRepository<TDbRow extends object>
 
         ranges.push({
           range: `${this.contract.sheetName}!${columnLetter}${rowNumber}:${columnLetter}${rowNumber}`,
-          values: [[serializeCellValue(value, this.preserveNullValues)]],
+          values: [[this.userEnteredValue(column, serializeCellValue(value, this.preserveNullValues))]],
         })
       }
     } catch (error) {
@@ -682,7 +691,9 @@ export class SheetRepository<TDbRow extends object>
         headerMap,
         this.contract.primaryKey,
         keys,
-        (columnLetter) => client.readColumn(columnLetter),
+        (columnLetter) => this.textColumns?.has(this.contract.primaryKey)
+          ? client.readRange(`${columnLetter}:${columnLetter}`, { valueRenderOption: 'UNFORMATTED_VALUE' })
+          : client.readColumn(columnLetter),
       )
     } catch (error) {
       if (error instanceof SheetHeaderMapError) {
@@ -714,7 +725,7 @@ export class SheetRepository<TDbRow extends object>
           }
           ranges.push({
             range: `${this.contract.sheetName}!${columnLetter}${rowNumber}:${columnLetter}${rowNumber}`,
-            values: [[serializeCellValue(value, this.preserveNullValues)]],
+            values: [[this.userEnteredValue(column, serializeCellValue(value, this.preserveNullValues))]],
           })
         }
       }

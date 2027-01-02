@@ -37,6 +37,6 @@ export const customersDbContract = {
   audit: {
     onAppend: [],
     onUpdate: ['UpdatedAt'],
-  },
+  } as const,
   writes: { append: true, update: true, delete: false },
 } satisfies SheetContract

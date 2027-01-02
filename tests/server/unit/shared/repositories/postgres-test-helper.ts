@@ -42,6 +42,11 @@ export async function postgresFixture() {
     );
     REVOKE ALL ON app_data."Appointments" FROM PUBLIC, anon, authenticated;
   `)
+  const { pool, queries, releases } = pglitePool(db)
+  return { db, pool, queries, releases, repository: new PostgresRepository<Appointment>({ contract, pool: () => pool, now }) }
+}
+
+export function pglitePool(db: PGlite) {
   const queries: SqlQuery[] = []
   const releases: boolean[] = []
   const query = async (input: SqlQuery) => {
@@ -57,5 +62,5 @@ export async function postgresFixture() {
     query,
     connect: async () => ({ query, release: (discard: boolean) => releases.push(discard) }),
   } as unknown as Pool
-  return { db, pool, queries, releases, repository: new PostgresRepository<Appointment>({ contract, pool: () => pool, now }) }
+  return { pool, queries, releases }
 }

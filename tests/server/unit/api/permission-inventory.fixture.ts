@@ -97,6 +97,7 @@ POST /auth/staff-key exempt
 POST /bag-items staff,intake,customer_service,delivery
 POST /customer-packages -
 POST /customers intake,customer_service
+POST /customers/sheet-sync customer_service,delivery
 POST /invoice-drafts billing
 POST /invoice-drafts/:id/approve -
 POST /invoice-prints -

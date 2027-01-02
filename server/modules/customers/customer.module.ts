@@ -8,10 +8,11 @@ import type { ApiRowFromFieldMap } from '../../shared/repositories/base.reposito
 import { createCrudRoutes } from '../../shared/http/crud-routes.js'
 import { ApiError } from '../../shared/http/api-error.js'
 import { ApiHandler } from '../../shared/http/api-handler.js'
-import { created, okPaged } from '../../shared/http/response.js'
-import { getCustomersRepository } from '../../sheets/Customers/Customers.repository.js'
+import { created, ok, okPaged } from '../../shared/http/response.js'
+import { createCustomersSheetCopy, customersStore, getCustomersRepository } from '../../sheets/Customers/Customers.repository.js'
 import { customersRowSchema } from '../../sheets/Customers/Customers.db-contract.js'
 import { CustomerRegistrationService } from './customer-registration.service.js'
+import { CustomerSheetSync } from './customer-sheet-sync.js'
 import { requireAvailableCustomerPhone } from './customer-phone.js'
 
 type CustomerDbRow = z.infer<typeof customersRowSchema>
@@ -100,6 +101,7 @@ export const customerService: CustomerService = new BaseCrudService({
 })
 
 export const customerRegistrationService = new CustomerRegistrationService()
+const sheetSync = new CustomerSheetSync({ store: customersStore, table: getCustomersRepository, sheet: createCustomersSheetCopy })
 const crudRoutes = createCrudRoutes(customerService, customerApiContract, { create: ['updatedBy'], update: ['updatedBy'] })
 export const customerRoutes = {
   ...crudRoutes,
@@ -110,6 +112,9 @@ export const customerRoutes = {
       return crudRoutes.item!.handleRequest(req)
     },
   }),
+  namedItems: {
+    'sheet-sync': new ApiHandler({ POST: async () => ok(await sheetSync.run()) }),
+  },
   collection: new ApiHandler({
     GET: async (req) => {
       const { items, pagination } = await customerService.list(req.query)

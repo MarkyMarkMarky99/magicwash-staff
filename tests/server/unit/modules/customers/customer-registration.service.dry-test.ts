@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import { CustomerRegistrationService } from '../../../../../server/modules/customers/customer-registration.service.js'
 import { ApiError } from '../../../../../server/shared/http/api-error.js'
 import { WriteRejectedError, WriteTransportError } from '../../../../../server/shared/repositories/sheets-api.client.js'
+import type { Patch } from '../../../../../server/shared/repositories/table-repository.js'
 import { customerIdMappingRowSchema } from '../../../../../server/sheets/CustomerIDMapping/CustomerIDMapping.db-contract.js'
 import { customerCreateSchema, customerUpdateSchema } from '../../../../../contracts/customers/customer-api.schema.js'
 import { customersRowSchema } from '../../../../../server/sheets/Customers/Customers.db-contract.js'
@@ -16,7 +17,7 @@ const request = { customerName: 'Somjai', phone: '0812345678', updatedBy: 'staff
 function setup(customerRows: Array<Partial<CustomerRow>> = [], mappingRows: Array<Partial<MappingRow>> = []) {
   const events: string[] = []
   const appended: Array<Partial<CustomerRow>> = []
-  const updates: Array<{ label: string; patch: Partial<MappingRow> }> = []
+  const updates: Array<{ label: string; patch: Patch<MappingRow> }> = []
   let appendFailure: Error | null = null
   const customers = {
     read: async () => { events.push('customers.read'); return customerRows },
@@ -29,7 +30,7 @@ function setup(customerRows: Array<Partial<CustomerRow>> = [], mappingRows: Arra
   }
   const mapping = {
     read: async () => { events.push('mapping.read'); return mappingRows },
-    update: async (label: string, patch: Partial<MappingRow>) => {
+    update: async (label: string, patch: Patch<MappingRow>) => {
       events.push('mapping.update')
       updates.push({ label, patch })
       return { CustomerLabel: label, CustomerID: patch.CustomerID ?? null }

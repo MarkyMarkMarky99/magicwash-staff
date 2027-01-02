@@ -20,10 +20,11 @@ audit_sources:
 
 The persistence layer reads and writes Google Sheets through two separate transports.
 
-Appointments are the exception: `APPOINTMENTS_STORE` (`sheet` by default, or `supabase`) selects
-`SheetRepository` or `PostgresRepository`, both behind `TableRepository`. Postgres connects through the
-Supabase transaction pooler with `SUPABASE_DB_URL` and `SUPABASE_DB_CA`. See
-`docs/plans/supabase-repository.md` and `docs/features/appointments/sheet-sync.md`.
+`APPOINTMENTS_STORE` and `CUSTOMERS_STORE` select `SheetRepository` (`sheet`, the default) or
+`PostgresRepository` (`supabase`) behind `TableRepository`. Postgres connects through the Supabase
+transaction pooler with `SUPABASE_DB_URL` and `SUPABASE_DB_CA`. See the
+[repository plan](../../plans/supabase-repository.md), [appointment sync](../../features/appointments/sheet-sync.md)
+and [customer sync](../../features/customers/sheet-sync.md).
 
 General repositories use unauthenticated GViz for reads and the authenticated Google Sheets API
 for writes. The restricted Staff tab uses authenticated SheetsApiClient reads and writes;
@@ -41,8 +42,9 @@ labels until the next refresh. A failed lookup logs the error and returns null l
 read. The next request retries.
 
 Portal live projections use module-owned whole-sheet GViz readers with selected columns
-located by database contract key order. Only `server/modules/portal/` caches those reads:
-60 seconds per sheet after a successful read, sharing concurrent in-flight requests.
+located by database contract key order. Appointments uses its selected repository, and
+Customers uses its repository when `CUSTOMERS_STORE=supabase`. The portal caches successful
+reads for 60 seconds per source and shares concurrent in-flight requests.
 Other repository reads run live unless a caller caches the result. GViz suppresses minority
 cell types in mixed columns; the portal source parity check reports these losses against
 an explicitly captured grid-reader baseline rather than recovering missing values.
@@ -53,7 +55,8 @@ Each physical sheet has two files under `server/sheets/<Sheet>/`.
 
 `<Sheet>.db-contract.ts` defines the Zod row schema, `primaryKey`, `sheetName`, spreadsheet ID environment key, and write capability, and satisfies `SheetContract`.
 
-`<Sheet>.repository.ts` exposes a lazily memoized `get<Sheet>Repository(): SheetRepository<TDbRow>`.
+`<Sheet>.repository.ts` exposes a lazily memoized `get<Sheet>Repository()`. Appointments and Customers
+also declare Postgres column types in `<Sheet>.table-contract.ts` and return `TableRepository<TDbRow>`.
 
 `SheetRepository<TDbRow>` in `server/shared/repositories/sheet.repository.ts` implements `SheetRepositoryContract<TDbRow>`.
 

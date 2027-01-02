@@ -192,6 +192,7 @@ Changing the repository does not reach these. Each must move before cutover.
 
 ## Progress, 2027-01-02
 
+- Customers supports `CUSTOMERS_STORE` and [sheet sync](../features/customers/sheet-sync.md). CustomerIDMapping stays in Sheets.
 - The table is in `app_data` and the hourly mirror skips it. The unused helper columns stay, nullable.
 - Instead of the one-off rollback script of step 5, a scheduled sync copies Supabase back to the sheet and
   imports LINE bookings: `docs/features/appointments/sheet-sync.md`. Rollback is a last sync, then

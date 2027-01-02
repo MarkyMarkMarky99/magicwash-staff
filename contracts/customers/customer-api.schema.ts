@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { API_PAGINATION_DEFAULTS } from '../shared/api.schema.js'
 import type { ModuleApiContract } from '../shared/module-api-contract.js'
+export { sheetSyncResponseSchema as customerSheetSyncResponseSchema } from '../shared/sheet-sync.schema.js'
 
 export const customerTypeSchema = z.enum(['Member', 'Regular', 'Corporate'])
 export const customerSourceSchema = z.enum(['Facebook Ads', 'Google Ads'])

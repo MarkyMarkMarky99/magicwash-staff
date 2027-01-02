@@ -1,7 +1,7 @@
 import type { z } from 'zod'
 import { customerPackageApiContract } from '../../../contracts/customer-packages/customer-package-api.schema.js'
 import { bangkokToday, toRequiredString } from '../../../shared/utils/bangkok-datetime.js'
-import type { SheetRepositoryContract } from '../../shared/repositories/sheet-repository.contract.js'
+import type { TableRepository } from '../../shared/repositories/table-repository.js'
 import type { ServiceListResult } from '../../shared/services/base-crud.service.js'
 import { ReadQueryDTO } from '../../shared/dtos/read-query.dto.js'
 import { ApiError } from '../../shared/http/api-error.js'
@@ -24,18 +24,18 @@ type CustomerPackageListResponse = z.infer<typeof customerPackageApiContract.res
 type CustomerPackageDetailResponse = z.infer<typeof customerPackageApiContract.response.detail>
 
 export interface CustomerPackageReadServiceOptions {
-  packageRepository: () => Pick<SheetRepositoryContract<CustomerPackagesDbRow>, 'read'>
-  transactionRepository: () => Pick<SheetRepositoryContract<PackageTransactionsDbRow>, 'read'>
-  catalogRepository: () => Pick<SheetRepositoryContract<PackagesDbRow>, 'read'>
-  customerRepository: () => Pick<SheetRepositoryContract<CustomersDbRow>, 'read'>
+  packageRepository: () => Pick<TableRepository<CustomerPackagesDbRow>, 'read'>
+  transactionRepository: () => Pick<TableRepository<PackageTransactionsDbRow>, 'read'>
+  catalogRepository: () => Pick<TableRepository<PackagesDbRow>, 'read'>
+  customerRepository: () => Pick<TableRepository<CustomersDbRow>, 'read'>
   now?: () => Date
 }
 
 export class CustomerPackageReadService {
-  private readonly packageRepository: () => Pick<SheetRepositoryContract<CustomerPackagesDbRow>, 'read'>
-  private readonly transactionRepository: () => Pick<SheetRepositoryContract<PackageTransactionsDbRow>, 'read'>
-  private readonly catalogRepository: () => Pick<SheetRepositoryContract<PackagesDbRow>, 'read'>
-  private readonly customerRepository: () => Pick<SheetRepositoryContract<CustomersDbRow>, 'read'>
+  private readonly packageRepository: CustomerPackageReadServiceOptions['packageRepository']
+  private readonly transactionRepository: CustomerPackageReadServiceOptions['transactionRepository']
+  private readonly catalogRepository: CustomerPackageReadServiceOptions['catalogRepository']
+  private readonly customerRepository: CustomerPackageReadServiceOptions['customerRepository']
   private readonly now: () => Date
 
   constructor(input: CustomerPackageReadServiceOptions) {

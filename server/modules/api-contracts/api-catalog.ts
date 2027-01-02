@@ -12,7 +12,7 @@ import {
   createCustomerPackageRequestSchema, createCustomerPackageResponseSchema,
   customerPackageApiContract as customerPackages,
 } from '../../../contracts/customer-packages/customer-package-api.schema.js'
-import { customerApiContract as customers } from '../../../contracts/customers/customer-api.schema.js'
+import { customerApiContract as customers, customerSheetSyncResponseSchema } from '../../../contracts/customers/customer-api.schema.js'
 import {
   createInvoiceResponseSchema, invoiceApiContract as invoices, invoiceItemListQuerySchema,
   invoiceDraftWriteSchema, invoiceDraftWriteResponseSchema, invoiceDraftDeleteResponseSchema, invoiceDraftApproveResponseSchema,
@@ -107,6 +107,7 @@ export const apiCatalog = [
   route('GET', '/customers', 'List customers.', { query: customers.query.list, response: customers.response.list }),
   route('GET', '/customers/:id', 'Get a customer by ID.', { response: customers.response.detail }),
   route('POST', '/customers', 'Register a new customer.', { body: customers.request.create, response: customers.response.create }),
+  route('POST', '/customers/sheet-sync', 'Import new LINE customers and copy Supabase customer data back to the sheet.', { response: customerSheetSyncResponseSchema }),
   route('PATCH', '/customers/:id', 'Update a customer’s details.', { body: customers.request.update, response: customers.response.update }),
 
   route('POST', '/invoice-prints', 'Send an invoice to the printer.', { body: invoicePrintRequestSchema, response: invoicePrintResponseSchema }),

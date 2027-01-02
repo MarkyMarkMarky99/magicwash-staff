@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import { customerIdMappingDbContract } from '../../../../server/sheets/CustomerIDMapping/CustomerIDMapping.db-contract.js'
 import { customerUpdateSchema } from '../../../../contracts/customers/customer-api.schema.js'
 import { SheetRepository } from '../../../../server/shared/repositories/sheet.repository.js'
+import type { Patch } from '../../../../server/shared/repositories/table-repository.js'
 import { customersRowSchema, customersDbContract } from '../../../../server/sheets/Customers/Customers.db-contract.js'
 
 interface FetchCall {
@@ -335,7 +336,7 @@ for (const scenario of [
   test(`Customer phone PATCH: ${scenario.name}`, async () => {
     const repository = await productionCustomersRepository()
     const originalUpdate = repository.update
-    const writes: Array<Partial<z.infer<typeof customersRowSchema>>> = []
+    const writes: Array<Patch<z.infer<typeof customersRowSchema>>> = []
     repository.update = async (customerId, patch) => {
       writes.push(patch)
       return customersRowSchema.parse({

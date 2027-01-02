@@ -3,7 +3,7 @@ import { customerApiContract } from '../../../contracts/customers/customer-api.s
 import { generateShortId } from '../../../shared/utils/id.js'
 import { ApiError } from '../../shared/http/api-error.js'
 import { parseOrThrow } from '../../shared/http/validate.js'
-import type { SheetRepositoryContract } from '../../shared/repositories/sheet-repository.contract.js'
+import type { TableRepository } from '../../shared/repositories/table-repository.js'
 import { classifySheetWriteFailure } from '../../shared/repositories/write-failure.js'
 import { formatBangkokTimestamp } from '../../shared/utils/bangkok-timestamp.js'
 import { customerIdMappingRowSchema } from '../../sheets/CustomerIDMapping/CustomerIDMapping.db-contract.js'
@@ -17,8 +17,8 @@ type MappingRow = z.infer<typeof customerIdMappingRowSchema>
 type CustomerResponse = z.infer<typeof customerApiContract.response.create>
 
 export interface CustomerRegistrationOptions {
-  customers?: () => Pick<SheetRepositoryContract<CustomerRow>, 'read' | 'append'>
-  mapping?: () => Pick<SheetRepositoryContract<MappingRow>, 'read' | 'update'>
+  customers?: () => Pick<TableRepository<CustomerRow>, 'read' | 'append'>
+  mapping?: () => Pick<TableRepository<MappingRow>, 'read' | 'update'>
   generateId?: () => string
   random?: () => number
   now?: () => Date
@@ -44,10 +44,13 @@ export class CustomerRegistrationService {
     const customerId = this.generateId()
     const customers = this.customers()
     const mapping = this.mapping()
-    requireAvailableCustomerPhone(await customers.read(), data.phone)
+    const rows = await customers.read()
+    requireAvailableCustomerPhone(rows, data.phone)
 
+    const usedLabels = new Set(rows.map((row) => String(row.CustomerIndex ?? '').trim().toLowerCase()))
     const labels = (await mapping.read()).filter((row) =>
-      row.CustomerLabel && (row.CustomerID == null || row.CustomerID === ''),
+      row.CustomerLabel && (row.CustomerID == null || row.CustomerID === '')
+      && !usedLabels.has(String(row.CustomerLabel).trim().toLowerCase()),
     )
     if (labels.length === 0) throw ApiError.conflict('No customer labels available')
     const label = labels[Math.floor(this.random() * labels.length)].CustomerLabel!

@@ -25,6 +25,7 @@
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
 - **Appointments on Supabase** — open: DB role limited to `app_data`, LINE app to this API, public `/api/portal` routes; see `docs/features/appointments/sheet-sync.md`. Drag untried on a real phone.
+- **Customers on Supabase** — open: way for old customers to link LINE, chatbot registration and booking API; the 28 duplicate codes stay as they are (owner); see `docs/features/customers/sheet-sync.md`.
 - **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
 - **AI due-date rescheduling** — น้องนัดหมาย 08:15/20:15 (MagicwashAI `due-dates.mjs`); next: watch first live runs, owner decides the asked orders.
 - **Corporate count-sheet order** — see `docs/features/orders/corporate-order-form.md`
@@ -126,7 +127,6 @@
   - Admin customer edit live in prod (2026-10-22); device account verified blocked in browser; server-side 403 on prod not yet hit (curl gets Vercel bot challenge).
   - Form spacing rule (forms.md "Vertical spacing"): phone check pending; price-list dark price panel hides the "บริการ *" picker label.
   - Deferred by user: duplicate-phone check misses legacy phones without a leading 0; map picker (Leaflet + Nominatim/Longdo), location field hidden until then.
-  - Dirty data, fix undecided: Customers has 1 blank and 19 duplicated `CustomerIndex`; CustomerIDMapping lacks 302 customers, has 5 orphan ids and 2 mangled ids.
   - Re-run `frontend-data-boundaries.dry-test.ts` after addressing the payment form's Firebase Storage import.
 - **Auth, UX, and documentation**
   - Browser-test the popup-blocked redirect fallback from a home-screen icon/LINE.
