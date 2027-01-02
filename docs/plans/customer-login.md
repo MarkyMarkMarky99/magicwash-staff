@@ -146,11 +146,8 @@ and time are kept.
 
 Rules that exist only in the browser or Apps Script today move to the server:
 
-- Booking: known time slots, no Tuesday, no slot already started, at most 14 days ahead. Today two different
-  checks apply together, and the server keeps both results: refuse when the customer has any appointment after
-  today that is not completed, cancelled or a no-show, whatever its type; refuse for today when an active one of
-  the same kind exists (for a delivery, for the same order). A delivery needs exactly one order, as now; new: the
-  order must belong to the customer. Status stays `CONFIRMED`, and the server makes the address copy itself.
+- Booking and appointment changes follow the owner decisions in the [Sakura confirm cards plan](sakura-confirm-cards.md).
+  See the [shared booking rules](../features/customers/customer-login.md#registration-and-booking) for the current contract.
 - Registration: a known phone number creates no customer. The answer offers a link request.
 - Both run under a per-customer or per-phone database lock, which replaces the Apps Script lock, so a double
   tap cannot create two rows.

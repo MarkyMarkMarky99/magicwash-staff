@@ -1,7 +1,10 @@
 # Appointment sheet sync
 
 Supabase `app_data."Appointments"` is the source of truth when `APPOINTMENTS_STORE=supabase`. The LINE
-customer app books and reads through this API.
+customer app and LINE bot save new and moved requests as `PENDING` through this API.
+Staff review them under Pending Requests and confirm them for the schedule. Staff-created
+appointments start as `CONFIRMED`. Customer cancellation changes the stored status to
+`CANCELLED` and syncs the retained row to the sheet. See [customer booking rules](../customers/customer-login.md#registration-and-booking).
 
 `POST /api/appointments/sheet-sync` keeps the two together. A scheduled task on the shop PC calls it every
 five minutes.

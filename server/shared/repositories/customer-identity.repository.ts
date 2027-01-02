@@ -13,6 +13,22 @@ const verifiedIdentity = "deleted_at IS NULL AND status = 'verified'"
 const phoneDigits = `regexp_replace(coalesce("Phone", ''), '[^0-9]', '', 'g')`
 const profileNote = "deleted_at IS NULL AND order_id IS NULL AND sensitivity = 'general' AND tags @> ARRAY['profile']"
 
+function lineRegistrationHeld(userId: string, accountKey: string) {
+  return `EXISTS (
+    SELECT 1 FROM sheets_current."Customers" legacy
+    WHERE legacy._removed_at IS NULL AND nullif(btrim(legacy."DeletedAt"), '') IS NULL
+      AND lower(btrim(legacy."Line")) = lower(${userId})
+  ) OR EXISTS (
+    SELECT 1 FROM app_data.customer_link_requests request
+    WHERE request.platform = 'line' AND request.account_key = ${accountKey}
+      AND request.platform_user_id = ${userId} AND request.status = 'open'
+  ) OR EXISTS (
+    SELECT 1 FROM ops.customer_identities previous
+    WHERE previous.platform = 'line' AND previous.account_key = ${accountKey}
+      AND previous.platform_user_id = ${userId} AND previous.customer_id IS NOT NULL
+  )`
+}
+
 export const MESSENGER_ACCOUNT_KEY = '109833955121098'
 export type LinkPlatform = 'line' | 'facebook_messenger'
 export type LinkVerification = 'called_phone' | 'known_chat'
@@ -163,6 +179,21 @@ export class CustomerIdentityRepository {
   }
 
   async resolve(id: string, connection: Pick<PoolClient, 'query'> = this.pool()): Promise<CustomerIdentity | null> {
+    return this.resolveLineIdentity('id', id, connection)
+  }
+
+  async lineCardAccount(userId: string) {
+    const connection = this.pool()
+    const identity = await this.resolveLineIdentity('platform_user_id', userId, connection)
+    if (identity) return { identity, held: !identity.customerId && !identity.canRegister }
+    const { rows: [row] } = await connection.query<{ held: boolean }>(`
+      SELECT ${lineRegistrationHeld('$2', '$1')} AS held
+    `, [LINE_ACCOUNT_KEY, userId])
+    return { identity, held: Boolean(row?.held) }
+  }
+
+  private async resolveLineIdentity(key: 'id' | 'platform_user_id', value: string, connection: Pick<PoolClient, 'query'>):
+    Promise<CustomerIdentity | null> {
     const { rows: [row] } = await connection.query<{
       id: string
       platform_user_id: string
@@ -170,17 +201,18 @@ export class CustomerIdentityRepository {
       can_register: boolean
     }>(`
       SELECT i.id, i.platform_user_id, c."CustomerID" AS live_customer_id,
-        i.status = 'pending' AND i.customer_id IS NULL AND NOT EXISTS (
-          SELECT 1 FROM sheets_current."Customers" legacy
-          WHERE legacy._removed_at IS NULL AND nullif(btrim(legacy."DeletedAt"), '') IS NULL
-            AND lower(btrim(legacy."Line")) = lower(i.platform_user_id)
-        ) AS can_register
+        i.status = 'pending' AND i.customer_id IS NULL
+          AND NOT (${lineRegistrationHeld('i.platform_user_id', '$1')})
+          AND NOT EXISTS (
+            SELECT 1 FROM ops.persons p WHERE p.id = i.person_id
+              AND (p.customer_id IS NOT NULL OR p.deleted_at IS NOT NULL)
+          ) AS can_register
       FROM ops.customer_identities i
       LEFT JOIN sheets_current."Customers" c ON i.status = 'verified' AND c."CustomerID" = i.customer_id
         AND c._removed_at IS NULL AND nullif(btrim(c."DeletedAt"), '') IS NULL
-      WHERE i.platform = 'line' AND i.account_key = $1 AND i.id = $2 AND i.deleted_at IS NULL
+      WHERE i.platform = 'line' AND i.account_key = $1 AND i.${key} = $2 AND i.deleted_at IS NULL
         AND i.status IN ('pending', 'verified')
-    `, [LINE_ACCOUNT_KEY, id])
+    `, [LINE_ACCOUNT_KEY, value])
     return row ? {
       id: row.id,
       lineUserId: row.platform_user_id,
@@ -281,10 +313,12 @@ export class CustomerIdentityRepository {
     })
   }
 
-  async openLinkRequest(account: LinkAccount, phone: string, name: string | null, expectedIdentityId?: string) {
+  async openLinkRequest(account: LinkAccount, phone: string, name: string | null, expectedIdentityId?: string, fromRegistration = false) {
     return inTransaction(this.pool(), async (client) => {
       await this.lockAccount(client, account)
       let identity = await this.findActive(client, account)
+      if (fromRegistration && (!identity || identity.id !== expectedIdentityId
+        || !(await this.resolve(identity.id, client))?.canRegister)) return null
       if (expectedIdentityId && identity?.id !== expectedIdentityId) throw ApiError.unauthorized()
       if (identity?.status === 'verified') return null
       const scope = [account.platform, account.accountKey, account.userId]

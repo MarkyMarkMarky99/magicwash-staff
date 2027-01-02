@@ -6,6 +6,11 @@ function cellId(value: unknown): string {
   return typeof value === 'number' ? String(value).replace('e', 'E') : String(value ?? '').trim()
 }
 
+export function orderIsClosed(status: unknown): boolean {
+  const value = String(status ?? '').trim().toUpperCase()
+  return value === 'COMPLETED' || value === 'CANCELLED'
+}
+
 function belongsTo(row: SourceRow, field: string, id: string): boolean {
   return id !== '' && cellId(row[field]) === id
 }
@@ -34,6 +39,12 @@ function directImage(value: unknown): string | null {
 
 export class CustomerReadService {
   constructor(private readonly sources: CustomerReadSources = customerReadSources, private readonly now = () => new Date()) {}
+
+  async hasOpenOrder(customerId: string): Promise<boolean> {
+    const orders = await this.sources.orders().read(true)
+    return orders.some(row => cellId(row.id) !== '' && belongsTo(row, 'customer_id', customerId)
+      && !orderIsClosed(row.status))
+  }
 
   async orders(customerId: string, id?: string) {
     const [allOrders, items, photos] = await Promise.all([

@@ -1,10 +1,10 @@
 # Project memory
 - Branch: `main`; `main` customer-package invoice deployment still needs verification.
-
 ## Branches in flight
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
+- **`feat/sakura-confirm-cards`** — customer appointment requests and chat confirm cards; API built, bot and release pending; see `.user/memory/feat-sakura-confirm-cards.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items (incl. permission-gap point 5) in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.
@@ -26,7 +26,7 @@
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
 - **Appointments on Supabase** — open: DB role limited to `app_data`; see `docs/features/appointments/sheet-sync.md`. Drag untried on a real phone.
 - **Customers on Supabase** — the 28 duplicate codes stay as they are (owner); see `docs/features/customers/sheet-sync.md`.
-- **Customer login** — live, real-phone test still to do; open items in `.user/memory/customer-login-followups.md`.
+- **Customer login** — live; slip, registration and Telegram buttons still untried on a real phone; open items in `.user/memory/customer-login-followups.md`.
 - **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
 - **AI due-date rescheduling** — น้องนัดหมาย 08:15/20:15 (MagicwashAI `due-dates.mjs`); next: watch first live runs, owner decides the asked orders.
 - **Corporate count-sheet order** — see `docs/features/orders/corporate-order-form.md`

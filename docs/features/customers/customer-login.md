@@ -14,7 +14,9 @@ Paths below are relative to `/api`. Customer and invoice-link reads use the stan
 | `GET /customer-app/me` | Linked or unlinked | Returns `{ linkState, canRegister, profile }`. Profile is null when unlinked and includes nullable `customerType` when linked. |
 | `POST /customer-app/registration` | Unlinked with a pending identity | Submit `customerName`, `phone`, `address`, `email` and optional `location`. Returns profile. |
 | `GET /customer-app/appointments` | Linked | The customer's live appointments in ascending date and slot order. |
-| `POST /customer-app/appointments` | Linked | Submit `appointmentType`, `appointmentDate`, `timeSlot`, optional `notes` and one `orderId` for a delivery. Returns the confirmed appointment. |
+| `POST /customer-app/appointments` | Linked | Submit `appointmentType`, `appointmentDate`, `timeSlot`, optional `notes` and one `orderId` for a delivery. Returns the appointment as `PENDING`. |
+| `POST /customer-app/move-appointment` | Linked | Submit `{ appointmentId, expected, destination }`. Returns the updated appointment as `PENDING`. |
+| `POST /customer-app/cancel-appointment` | Linked | Submit `{ appointmentId, expected }`. Returns the retained appointment as `CANCELLED`. |
 | `GET /customer-app/orders` and `GET /customer-app/orders/:id` | Linked | OrdersView fields and `photos` with `imageUrl` and `label`. |
 | `GET /customer-app/invoices` and `GET /customer-app/invoices/:number` | Linked | InvoicesView fields, including invoice lines, adjustments and payments. |
 | `POST /customer-app/slips` | Linked owner | Submit `invoiceNumber`, `proofFile`, `proofFilename` and `proofContentType`. |
@@ -43,19 +45,51 @@ An unlinked room gets `{ linkState: "unlinked", url: null }`. A linked room gets
 Codes expire in ten minutes. Invalid, expired, used and revoked codes receive the same 401 response.
 
 The exchanged Firebase session carries the `magic-link` channel and the binding version. It can read the
-profile, orders, invoices and appointments, book an appointment, and submit a slip for an owned invoice for up
+profile, orders, invoices and appointments, request or change an appointment, and submit a slip for an owned invoice for up
 to one day after sign-in. Registration and link requests require a LINE app session. The API rechecks the binding
 on each request, so unlinking cancels unused codes and ends existing sessions.
 
 ## Registration and booking
 
-A LINE ID already recorded on a live customer requires staff help while the identity is unlinked. `GET /customer-app/me` returns `canRegister: false`, and registration returns 403 even with a different phone number. The registration transaction checks the live LINE binding again before saving.
+A LINE ID already recorded on a live customer requires staff help while the identity is unlinked. Open link requests, former customer bindings and pending identities already attached to a customer are also held for staff. `GET /customer-app/me` returns `canRegister: false` for these identities. The registration transaction checks eligibility again before saving. A prospect identity with no customer, hold or open link request can register, including after staff reject a link request.
 
 Registration shares staff label allocation and digit-only phone comparison. A known phone returns 409 with `duplicate_phone` and `canRequestLink: true` in the details so the app can offer the link form. The label is claimed in CustomerIDMapping before the database write. The database transaction rechecks phone and label, inserts Customers with its LINE copy, attaches the person and verifies the same identity. A definite rejection releases the request's claim. A failed commit acknowledgement retains the claim for staff to verify. The label sheet uses a read and an update, so simultaneous claims across API instances still have a sheet-side race.
 
-Bookings use Bangkok time. A slot must start in the future, be on a day other than Tuesday, and fall within 14 days of today, including day 14. A live future appointment of any type blocks booking unless completed, cancelled, or no-show. For today, confirmed or in-transit pickups block another pickup. Confirmed or in-transit deliveries block another delivery for the same order. The server snapshots the address and contact details from Customers. The booking lock covers the duplicate checks and insert using one database connection.
+The LINE app and bot share the booking service. New customer requests and moves are saved as `PENDING`; staff confirm them from Pending Requests. Staff-created appointments start as `CONFIRMED`. The server snapshots the address and contact details from Customers when creating a request.
 
-After commit, the API sends the existing Thai staff Telegram notice for either write and the LINE welcome on registration. Delivery errors are logged by notice type and do not affect the request result.
+- Dates and lead times use Bangkok time. Pickup requires at least 60 minutes until the slot starts. Delivery requires at least 24 hours, including for moves. Both types allow day 14 and exclude Tuesdays.
+- A new pickup returns 409 with `error.details.code` set to `open_order` while the customer has an order whose status is neither `COMPLETED` nor `CANCELLED`. This check reads the customer app’s Orders source fresh, ignores rows with no order ID and returns the standard server error if the source is unreadable. An active pickup also blocks another pickup. An open order does not block moving an existing pickup or cancelling any appointment.
+- App delivery requests require one owned order. A completed or cancelled order and an active delivery for the same order each return 409. Separate open orders can each have a delivery. Active appointments are live `PENDING`, `CONFIRMED` or `IN_TRANSIT` rows dated today or later.
+- Customers can move or cancel only their own `PENDING` or `CONFIRMED` appointment dated after today. Moves use the destination lead time and duplicate rules, excluding the moved row. Moving clears the saved route order. Cancellation keeps the row. Foreign or missing appointments return 404.
+- `expected` is `{ appointmentDate, timeSlot, status }` from the displayed appointment. `destination` is `{ appointmentDate, timeSlot }`. Dates use `yyyy-MM-dd`. A changed snapshot or an active duplicate returns 409. A repeated press against an already changed row can receive 409, with no second write or notice. Read the current state after a conflict or lost response.
+- Create, move and cancel use the same per-customer transaction lock and resolve the identity again inside the transaction. Move and cancel lock the owned row before checking its snapshot.
+
+After commit, the API sends staff Telegram notices for new, moved and cancelled requests. New and moved notices say the request awaits confirmation. The existing LINE app registration welcome is unchanged. The bot card routes send no customer push. Delivery errors are logged by notice type and do not affect the result.
+
+### LINE bot confirm cards
+
+All five routes use `POST`, `x-customer-bot-secret` for the LINE channel, and `userId` from the signed LINE event. Responses use the standard envelope and return 200 on success. The cards use the existing registration service, require email, and store the optional map pin in `location`. Place instructions can go in the next pickup's `notes`.
+
+| Method and path | Body (in addition to `userId`) | Success data |
+| --- | --- | --- |
+| `POST /customer-bot/card-context` | Empty | `{ linkState }` for `unlinked` or `waiting_for_approval`. For `linked`, also returns `profile`, `appointments`, `pickupBlockedByOpenOrder` and `pickupAvailability`. This read does not create an identity. |
+| `POST /customer-bot/registration` | `customerName`, `phone`, `address`, `email` and optional `location` | `{ linkState: "linked" }` after registration or for an already linked account. A known phone takes the existing link-request path and returns its generic acknowledgement. An account already waiting, held or rejected receives the same acknowledgement without a write. |
+| `POST /customer-bot/appointments` | `appointmentDate`, `timeSlot`, optional `notes` | Pickup request as `PENDING`. |
+| `POST /customer-bot/move-appointment` | `appointmentId`, `expected`, `destination` | Moved appointment as `PENDING`. |
+| `POST /customer-bot/cancel-appointment` | `appointmentId`, `expected` | Retained appointment as `CANCELLED`. |
+
+`profile` is `{ customerName, address }`. Each editable appointment has
+`{ appointmentId, appointmentType, appointmentDate, timeSlot, status, moveAvailability }`.
+Availability is an array of `{ appointmentDate, timeSlots }`. An active pickup or an open order leaves
+`pickupAvailability` empty. `pickupBlockedByOpenOrder` is a boolean with no order details, so the bot
+can explain the block and send the app link. `moveAvailability` applies the appointment’s lead time
+and duplicate rule after excluding that row. The bot can manage an existing delivery appointment.
+Requests for new delivery appointments start in the app.
+
+Appointment writes return `{ appointmentId, appointmentType, appointmentDate, timeSlot, status, notes }`.
+Without a verified live customer they return 403 with `details.linkState` of `unlinked` or
+`waiting_for_approval`. The waiting state covers open requests and held accounts.
+It exposes no phone match, profile, or appointment data.
 
 ## Invoice links
 

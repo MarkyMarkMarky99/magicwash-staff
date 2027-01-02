@@ -18,7 +18,7 @@ function displayDate(value: string | null) {
 export class CustomerNotices {
   constructor(private readonly request: typeof fetch = (...args) => fetch(...args)) {}
 
-  async registered(customer: Contact & { registeredDate: string | null }, lineId: string) {
+  async registered(customer: Contact & { registeredDate: string | null }, lineId: string, sendWelcome = true) {
     await Promise.all([
       this.bestEffort('registration-telegram', () => this.telegram([
         '<b>ลูกค้าใหม่</b>',
@@ -30,7 +30,7 @@ export class CustomerNotices {
         '',
         'ลงทะเบียน: ' + displayDate(customer.registeredDate),
       ].join('\n'))),
-      this.bestEffort('registration-line', () => this.post('LINE', 'https://api.line.me/v2/bot/message/push', {
+      ...(sendWelcome ? [this.bestEffort('registration-line', () => this.post('LINE', 'https://api.line.me/v2/bot/message/push', {
         to: lineId,
         messages: [{ type: 'text', text: [
           'ลูกค้าใหม่', '',
@@ -39,15 +39,20 @@ export class CustomerNotices {
           'เบอร์: ' + (customer.phone ?? ''),
           'ที่อยู่: ' + (customer.address ?? ''),
         ].join('\n') }],
-      }, { Authorization: 'Bearer ' + requireEnv('LINE_MESSAGING_ACCESS_TOKEN') })),
+      }, { Authorization: 'Bearer ' + requireEnv('LINE_MESSAGING_ACCESS_TOKEN') }))] : []),
     ])
   }
 
-  async booked(customer: Contact, appointment: {
+  async appointmentChanged(action: 'requested' | 'moved' | 'cancelled', customer: Contact, appointment: {
     appointmentId: string; appointmentType: string; appointmentDate: string; timeSlot: string; notes: string | null
   }) {
-    await this.bestEffort('booking-telegram', () => this.telegram([
-      '<b>นัดหมายใหม่</b>',
+    const titles = {
+      requested: 'คำขอนัดหมายใหม่ — รอการยืนยัน',
+      moved: 'ลูกค้าเลื่อนนัดหมาย — รอการยืนยัน',
+      cancelled: 'ลูกค้ายกเลิกนัดหมาย',
+    }
+    await this.bestEffort('booking-telegram-' + action, () => this.telegram([
+      '<b>' + titles[action] + '</b>',
       'ID: ' + html(appointment.appointmentId),
       '',
       'ลูกค้า: <b>' + html(customer.customerName) + '</b> (' + html(customer.customerIndex) + ')',

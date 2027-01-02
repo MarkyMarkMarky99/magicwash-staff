@@ -9,6 +9,7 @@ export interface GVizFetchInput {
   columns: GSheetColumnMap
   /** Parse JSON object/array text cells for materialized portal views. */
   decodeJsonCells?: boolean
+  requireSelectedColumns?: boolean
 }
 
 interface GVizCell {
@@ -48,6 +49,9 @@ export async function fetchGVizRows<TRow extends Record<string, unknown> = Recor
   }
 
   const table = parseGVizResponse(await response.text())
+  if (input.requireSelectedColumns && !Object.values(input.columns).every(id => table.cols.some(column => column.id === id))) {
+    throw new Error('GViz response is missing selected columns')
+  }
   return tableToRows<TRow>(table, invertColumns(input.columns), input.decodeJsonCells ?? false)
 }
 

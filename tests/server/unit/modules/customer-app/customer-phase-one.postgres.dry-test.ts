@@ -2,7 +2,9 @@ import { magicLinkExchangeResultSchema, magicLinkIssueResultSchema } from '../..
 import { exportPKCS8, generateKeyPair, jwtVerify } from 'jose'
 import { createHash } from 'node:crypto'
 import { customerAuthRoutes } from '../../../../../server/modules/customer-auth/customer-auth.module.js'
-import { customerBotRoutes } from '../../../../../server/modules/customer-links/customer-links.module.js'
+import { createCustomerBotRoutes, customerBotRoutes } from '../../../../../server/modules/customer-links/customer-links.module.js'
+import { CustomerBotCards } from '../../../../../server/modules/customer-links/customer-bot-cards.service.js'
+import { botAppointmentResultSchema, botCardContextSchema } from '../../../../../contracts/customer-links/customer-bot-cards.schema.js'
 import { CustomerLinksService } from '../../../../../server/modules/customer-links/customer-links.service.js'
 import { CustomerLinkTelegram } from '../../../../../server/modules/customer-links/customer-link-telegram.client.js'
 import { CustomerLinkWebhook } from '../../../../../server/modules/customer-links/customer-link-webhook.js'
@@ -18,6 +20,9 @@ import { CustomerIdentityRepository, customerIdentities } from '../../../../../s
 import { CustomerAppRegistration } from '../../../../../server/modules/customer-app/customer-registration.js'
 import { CustomerRegistrationService } from '../../../../../server/modules/customers/customer-registration.service.js'
 import { CustomerBooking } from '../../../../../server/modules/customer-app/customer-booking.js'
+import { CustomerReadService } from '../../../../../server/modules/customer-app/customer-read.service.js'
+import { createCustomerReadSources } from '../../../../../server/modules/customer-app/customer-read.source.js'
+import type { SourceRow } from '../../../../../server/modules/customer-app/customer-read.mapper.js'
 import { CustomerNotices } from '../../../../../server/modules/customer-app/customer-notices.js'
 import { customersTableContract } from '../../../../../server/sheets/Customers/Customers.table-contract.js'
 import { appointmentsTableContract } from '../../../../../server/sheets/Appointments/Appointments.table-contract.js'
@@ -70,9 +75,12 @@ process.env.CUSTOMER_TELEGRAM_BOT_TOKEN = 'synthetic'
 process.env.CUSTOMER_TELEGRAM_CHAT_IDS = '0'
 process.env.LINE_MESSAGING_ACCESS_TOKEN = 'synthetic'
 const counts = { telegram: 0, line: 0 }
-const notices = new CustomerNotices(async input => {
-  if (String(input).includes('telegram')) counts.telegram++
-  else counts.line++
+const noticeTexts: string[] = []
+const notices = new CustomerNotices(async (input, options) => {
+  if (String(input).includes('telegram')) {
+    counts.telegram++
+    noticeTexts.push(JSON.parse(String(options?.body)).text)
+  } else counts.line++
   return new Response(null, { status: 502 })
 })
 
@@ -212,9 +220,19 @@ assert.equal((await db.query<{ customer_id: string | null }>(
 )).rows[0]!.customer_id, null)
 assert.equal(labels.filter(row => row.CustomerID).length, 2)
 
+let orderRows: SourceRow[] = []
+let orderReadsFail = false
+const sources = createCustomerReadSources(async name => {
+  assert.equal(name, 'orders')
+  if (orderReadsFail) throw new Error('Synthetic orders read failure')
+  return orderRows
+})
+const readService = new CustomerReadService(sources)
+const hasOpenOrder = (id: string) => readService.hasOpenOrder(id)
 const booking = new CustomerBooking(() => pool, identities, notices, now, async (id) => ({
-  customerId: id === 'foreign-order' ? 'old' : registered.customerId!, status: 'SUBMITTED',
-}))
+  customerId: id === 'foreign-order' ? 'old' : registered.customerId!,
+  status: id === 'completed' ? 'COMPLETED' : id === 'cancelled' ? 'CANCELLED' : 'SUBMITTED',
+}), hasOpenOrder)
 await assert.rejects(booking.create(registered, {
   appointmentType: 'DELIVERY', appointmentDate: '2027-01-02', timeSlot: '13:00-15:00', orderId: 'foreign-order',
 }), { status: 404 })
@@ -233,24 +251,49 @@ assert.equal((await booking.list('old')).length, 0)
 assert.equal(counts.telegram, 3)
 const snapshot = await db.query<{ Address: string; Status: string }>('SELECT "Address","Status" FROM app_data."Appointments"')
 assert.equal(JSON.parse(snapshot.rows[0]!.Address).Address, contact.address)
-assert.equal(snapshot.rows[0]!.Status, 'CONFIRMED')
+assert.equal(snapshot.rows[0]!.Status, 'PENDING', 'Customer booking is pending in storage')
 
 const delivery = { ...pickup, appointmentType: 'DELIVERY', orderId: 'own' }
-await booking.create(registered, delivery)
-await assert.rejects(booking.create(registered, { ...delivery, timeSlot: '18:00-20:00' }), { status: 409 })
-await booking.create(registered, { ...delivery, orderId: 'own-2' })
-await booking.create(registered, { ...delivery, appointmentDate: '2027-01-16', orderId: 'own-3' })
-await assert.rejects(booking.create(registered, { ...delivery, orderId: 'own-4' }), { status: 409 })
-await assert.rejects(booking.create(registered, { ...pickup, appointmentDate: '2027-01-03' }), { status: 409 })
-const updateStatus = (status: string) => query('UPDATE app_data."Appointments" SET "Status" = $1 WHERE "AppointmentDate" > $2', [status, '2027-01-02'])
-for (const status of ['COMPLETED','CANCELLED','NO_SHOW']) {
-  await updateStatus(status)
-  await booking.create(registered, { ...delivery, appointmentDate: '2027-01-16', orderId: 'own-4' })
+const tomorrowDelivery = { ...delivery, appointmentDate: '2027-01-03' }
+await assert.rejects(booking.create(registered, delivery), { status: 400 })
+await assert.rejects(booking.create(registered, { ...pickup, timeSlot: '18:00-20:00' }), { status: 409 })
+assert.deepEqual(await sources.orders().read(), [])
+orderRows = ['own', 'own-2'].map(id => ({ id, customer_id: registered.customerId, status: 'SUBMITTED' }))
+const firstDelivery = await booking.create(registered, tomorrowDelivery)
+const secondDelivery = await booking.create(registered, { ...tomorrowDelivery, orderId: 'own-2' })
+assert.deepEqual([firstDelivery.deliveryOrderId, secondDelivery.deliveryOrderId], ['own', 'own-2'])
+assert.equal((await booking.list(registered.customerId)).filter(row => row.status === 'PENDING').length, 3)
+const updateDeliveryStatus = (status: string) => query(
+  'UPDATE app_data."Appointments" SET "Status" = $1 WHERE "AppointmentID" = $2', [status, firstDelivery.appointmentId],
+)
+await query('UPDATE app_data."Appointments" SET "AppointmentDate" = $2 WHERE "AppointmentID" = $1',
+  [firstDelivery.appointmentId, pickup.appointmentDate])
+for (const status of ['PENDING', 'CONFIRMED', 'IN_TRANSIT']) {
+  await updateDeliveryStatus(status)
+  await assert.rejects(booking.create(registered, { ...tomorrowDelivery, timeSlot: '18:00-20:00' }), { status: 409 })
 }
-await updateStatus('PENDING')
-await assert.rejects(booking.create(registered, { ...delivery, orderId: 'own-5' }), { status: 409 })
-await query('UPDATE app_data."Appointments" SET "DeletedAt" = now() WHERE "AppointmentDate" > $1', ['2027-01-02'])
-await booking.create(registered, { ...delivery, orderId: 'own-5' })
+for (const orderId of ['completed', 'cancelled']) {
+  await assert.rejects(booking.create(registered, { ...tomorrowDelivery, orderId }), { status: 409 })
+}
+await assert.rejects(booking.create(registered, { ...pickup, appointmentDate: '2027-01-03' }),
+  { status: 409, details: { code: 'open_order' } })
+assert.deepEqual(await sources.orders().read(), [], 'The pickup check did not consume the cached order list')
+await query('UPDATE app_data."Appointments" SET "Status" = $1 WHERE "AppointmentDate" = $2', ['COMPLETED', '2027-01-02'])
+let previousDelivery = firstDelivery
+for (const status of ['COMPLETED', 'CANCELLED', 'NO_SHOW']) {
+  await query('UPDATE app_data."Appointments" SET "Status" = $1 WHERE "AppointmentID" = $2', [status, previousDelivery.appointmentId])
+  previousDelivery = await booking.create(registered, { ...tomorrowDelivery, appointmentDate: '2027-01-16' })
+}
+await assert.rejects(booking.create(registered, tomorrowDelivery), { status: 409 })
+await query('UPDATE app_data."Appointments" SET "DeletedAt" = now() WHERE "AppointmentID" = $1', [previousDelivery.appointmentId])
+await booking.create(registered, tomorrowDelivery)
+orderRows = [
+  { id: ' ', customer_id: registered.customerId, status: 'SUBMITTED' },
+  { id: 'foreign', customer_id: 'old', status: 'SUBMITTED' },
+  { id: 'done', customer_id: registered.customerId, status: ' completed ' },
+  { id: 'cancelled', customer_id: registered.customerId, status: 'CANCELLED' },
+]
+assert.equal((await booking.create(registered, { ...pickup, appointmentDate: '2027-01-03' })).status, 'PENDING')
 
 await query("UPDATE ops.customer_identities SET status='revoked', revoked_at=now(), revoked_by='test' WHERE id=$1",[bot.id])
 assert.equal(await identities.resolve(bot.id), null)
@@ -627,6 +670,214 @@ await assert.rejects(booking.create(magicIdentity!, { ...pickup, appointmentDate
 assert.equal((await exchange(await issueCode(lineId('1'), process.env.CUSTOMER_BOT_SECRET_LINE))).status, 200)
 assert.deepEqual(((await issue(botId, process.env.CUSTOMER_BOT_SECRET_LINE)).body as { data: unknown }).data,
   { linkState: 'unlinked', url: null })
+
+let cardNow = '2027-01-02T04:59:00Z'
+const cardBooking = new CustomerBooking(() => pool, identities, notices, () => new Date(cardNow), async () => ({
+  customerId: cardIdentity.customerId!, status: 'SUBMITTED',
+}), hasOpenOrder)
+const cardRoutes = createCustomerBotRoutes(new CustomerBotCards(identities, cardBooking, registrar, links, async (id) => {
+  const [row] = await customers.readByKeys([id])
+  return { customerName: row!.CustomerName ?? '', address: row!.Address ?? null, phone: row!.Phone }
+}))
+const cardCall = (route: keyof typeof cardRoutes.namedItems, body: object,
+  headers: Record<string, string | undefined> = { 'x-customer-bot-secret': process.env.CUSTOMER_BOT_SECRET_LINE }) =>
+  cardRoutes.namedItems[route].handleRequest({ method: 'POST', query: {}, params: {}, body, headers })
+const dataOf = (result: Awaited<ReturnType<typeof cardCall>>) => {
+  assert.equal(result.status, 200, JSON.stringify(result.body))
+  return (result.body as { data: unknown }).data
+}
+const newUser = { userId: 'U' + 'ce'.repeat(16) }
+const duplicateUser = { userId: 'U' + 'ba'.repeat(16) }
+const heldUser = { userId: existingLine }
+const registrationInput = { ...contact, phone: '0870020011', location: '13.7563,100.5018' }
+const linesBeforeCards = counts.line
+assert.equal((await cardCall('card-context', newUser, {})).status, 401)
+assert.equal((await cardCall('card-context', newUser, { 'x-customer-bot-secret': process.env.CUSTOMER_BOT_SECRET_MESSENGER })).status, 401)
+assert.equal((await cardCall('card-context', newUser, { 'x-customer-bot-secret': process.env.CUSTOMER_BOT_SECRET_LINE, authorization: 'Bearer mixed' })).status, 401)
+assert.deepEqual(dataOf(await cardCall('card-context', newUser)), { linkState: 'unlinked' })
+assert.equal((await identities.lineCardAccount(newUser.userId)).identity, null)
+assert.deepEqual(dataOf(await cardCall('card-context', heldUser)), { linkState: 'waiting_for_approval' })
+assert.equal((await cardCall('registration', { ...newUser, ...registrationInput, email: undefined })).status, 422)
+assert.deepEqual(dataOf(await cardCall('registration', { ...heldUser, ...registrationInput })), linkAcknowledgement)
+assert.deepEqual(dataOf(await cardCall('registration', { ...duplicateUser, ...registrationInput, phone: '0812345678' })), linkAcknowledgement)
+const pendingCardLink = (await identities.openLinkRequests()).find(request => request.platform_user_id === duplicateUser.userId)
+assert.ok(pendingCardLink)
+assert.deepEqual(dataOf(await cardCall('registration', { ...duplicateUser, ...registrationInput })), linkAcknowledgement)
+assert.deepEqual(dataOf(await cardCall('card-context', duplicateUser)), { linkState: 'waiting_for_approval' })
+assert.equal((await cardCall('appointments', { ...duplicateUser, appointmentDate: '2027-01-03', timeSlot: '13:00-15:00' })).status, 403)
+const waitingIdentity = await identities.signIn(duplicateUser.userId)
+await assert.rejects(registrar.register({ ...waitingIdentity, canRegister: true }, registrationInput), { status: 403 })
+await links.decide(pendingCardLink.id, approver, 'reject')
+assert.deepEqual(dataOf(await cardCall('card-context', duplicateUser)), { linkState: 'unlinked' })
+assert.equal((await identities.openLinkRequests()).some(request => request.platform_user_id === duplicateUser.userId), false)
+assert.equal((await identities.signIn(duplicateUser.userId)).canRegister, true)
+assert.equal((await customers.read()).some(row => row.Phone === registrationInput.phone), false)
+
+assert.deepEqual(dataOf(await cardCall('registration', { ...newUser, ...registrationInput })), { linkState: 'linked' })
+const cardIdentity = (await identities.lineCardAccount(newUser.userId)).identity!
+assert.equal((await customers.readByKeys([cardIdentity.customerId!]))[0]!.Location, registrationInput.location)
+const afterRegistration = { ...counts }
+assert.deepEqual(dataOf(await cardCall('registration', { ...newUser, ...registrationInput })), { linkState: 'linked' })
+assert.deepEqual(counts, afterRegistration)
+
+const contextFor = async () => {
+  const response = await cardCall('card-context', newUser)
+  assert.equal(response.headers?.['Cache-Control'], 'private, no-store')
+  const context = botCardContextSchema.parse(dataOf(response))
+  assert.equal(context.linkState, 'linked')
+  assert.deepEqual(context.profile, { customerName: contact.customerName, address: contact.address })
+  return context
+}
+const slot = { appointmentDate: '2027-01-02', timeSlot: '13:00-15:00' }
+const todayPickup = { ...newUser, ...slot, notes: 'Gate <A>' }
+assert.equal((await cardCall('appointments', { ...todayPickup, appointmentType: 'DELIVERY' })).status, 422)
+assert.equal((await cardCall('appointments', { ...todayPickup, orderId: 'own' })).status, 422)
+const slotsToday = async () => (await contextFor()).pickupAvailability.find(day => day.appointmentDate === slot.appointmentDate)?.timeSlots
+assert.ok((await slotsToday())?.includes('13:00-15:00'), '61 minutes')
+cardNow = '2027-01-02T05:01:00Z'
+assert.equal((await cardCall('appointments', todayPickup)).status, 400, '59 minutes')
+assert.equal((await slotsToday())?.includes('13:00-15:00'), false)
+cardNow = '2027-01-02T05:00:00.001Z'
+assert.equal((await cardCall('appointments', todayPickup)).status, 400, 'Less than 60 minutes by one millisecond')
+cardNow = '2027-01-02T05:00:00Z'
+assert.ok((await slotsToday())?.includes('13:00-15:00'), '60 minutes')
+const todaySaved = botAppointmentResultSchema.parse(dataOf(await cardCall('appointments', todayPickup)))
+assert.equal(todaySaved.status, 'PENDING')
+assert.match(noticeTexts.at(-1)!, /รอการยืนยัน[\s\S]*Gate &lt;A&gt;/)
+assert.deepEqual((await contextFor()).pickupAvailability, [])
+assert.deepEqual((await contextFor()).appointments, [])
+const editCard = ({ appointmentId, appointmentDate, timeSlot, status }: typeof todaySaved) => ({
+  appointmentId, expected: { appointmentDate, timeSlot, status },
+})
+const testMove = { ...editCard(todaySaved), destination: { ...slot, appointmentDate: '2027-01-03' } }
+const afterPickup = { ...counts }
+assert.equal((await cardCall('appointments', todayPickup)).status, 409)
+assert.equal((await cardCall('move-appointment', { ...newUser, ...testMove })).status, 409)
+assert.equal((await cardCall('cancel-appointment', { ...newUser, ...editCard(todaySaved) })).status, 409)
+assert.deepEqual(counts, afterPickup)
+const markStatus = (id: string, status: string) => query(
+  'UPDATE app_data."Appointments" SET "Status" = $2, "UpdatedBy" = $3 WHERE "AppointmentID" = $1', [id, status, 'staff'],
+)
+for (const status of ['CONFIRMED', 'IN_TRANSIT']) {
+  await markStatus(todaySaved.appointmentId, status)
+  assert.equal((await cardCall('appointments', { ...todayPickup, appointmentDate: '2027-01-03' })).status, 409)
+}
+await markStatus(todaySaved.appointmentId, 'COMPLETED')
+cardNow = '2027-01-02T04:59:00Z'
+const early = botAppointmentResultSchema.parse(dataOf(await cardCall('appointments', todayPickup)))
+await markStatus(early.appointmentId, 'NO_SHOW')
+
+cardNow = '2027-01-02T16:59:59.999Z'
+assert.equal((await contextFor()).pickupAvailability[0]!.appointmentDate, '2027-01-03')
+assert.equal((await contextFor()).pickupAvailability.at(-1)!.appointmentDate, '2027-01-16')
+const nextDelivery = { ...delivery, appointmentDate: '2027-01-03' }
+for (const [clock, allowed] of [
+  ['2027-01-02T06:01:00Z', false],
+  ['2027-01-02T06:00:00Z', true],
+  ['2027-01-02T05:59:00Z', true],
+] as const) {
+  cardNow = clock
+  if (!allowed) {
+    await assert.rejects(cardBooking.create(cardIdentity, nextDelivery), { status: 400 })
+    continue
+  }
+  const requested = await cardBooking.create(cardIdentity, nextDelivery)
+  assert.equal(requested.status, 'PENDING')
+  await markStatus(requested.appointmentId, 'CONFIRMED')
+  const deliveryCard = editCard({ ...requested, status: 'CONFIRMED' })
+  assert.equal(botAppointmentResultSchema.parse(dataOf(await cardCall('cancel-appointment', { ...newUser, ...deliveryCard }))).status, 'CANCELLED')
+}
+for (const [clock, allowed] of [
+  ['2027-01-02T06:01:00Z', false],
+  ['2027-01-02T06:00:00Z', true],
+  ['2027-01-02T05:59:00Z', true],
+] as const) {
+  cardNow = clock
+  const requested = await cardBooking.create(cardIdentity, { ...nextDelivery, appointmentDate: '2027-01-04' })
+  const move = {
+    ...newUser, ...editCard(requested),
+    destination: { appointmentDate: nextDelivery.appointmentDate, timeSlot: nextDelivery.timeSlot },
+  }
+  const day = (await contextFor()).appointments.find(row => row.appointmentId === requested.appointmentId)
+    ?.moveAvailability.find(row => row.appointmentDate === nextDelivery.appointmentDate)
+  assert.equal(day?.timeSlots.includes('13:00-15:00'), allowed)
+  const result = await cardCall('move-appointment', move)
+  assert.equal(result.status, allowed ? 200 : 400)
+  const current = allowed ? botAppointmentResultSchema.parse(dataOf(result)) : requested
+  assert.equal(botAppointmentResultSchema.parse(dataOf(await cardCall('cancel-appointment', { ...newUser, ...editCard(current) }))).status, 'CANCELLED')
+}
+cardNow = '2027-01-02T17:00:00Z'
+await assert.rejects(cardBooking.create(cardIdentity, nextDelivery), { status: 400 })
+assert.equal((await contextFor()).pickupAvailability.at(-1)!.appointmentDate, '2027-01-17')
+assert.equal((await contextFor()).pickupAvailability.some(day => day.appointmentDate === '2027-01-05'), false)
+assert.equal((await cardCall('appointments', { ...todayPickup, appointmentDate: '2027-01-05' })).status, 400)
+assert.equal((await cardCall('appointments', { ...todayPickup, appointmentDate: '2027-01-18' })).status, 400)
+const future = botAppointmentResultSchema.parse(dataOf(await cardCall('appointments', { ...todayPickup, appointmentDate: '2027-01-17' })))
+assert.deepEqual((await contextFor()).appointments.map(row => row.appointmentId), [future.appointmentId])
+orderRows = [{ id: 'returned-later', customer_id: cardIdentity.customerId, status: '' }]
+assert.equal((await contextFor()).pickupBlockedByOpenOrder, true)
+assert.deepEqual((await contextFor()).pickupAvailability, [])
+const blockedPickup = await cardCall('appointments', { ...todayPickup, appointmentDate: '2027-01-04' })
+assert.equal(blockedPickup.status, 409)
+assert.deepEqual((blockedPickup.body as { error: { details: unknown } }).error.details, { code: 'open_order' })
+await markStatus(future.appointmentId, 'CONFIRMED')
+const destination = { ...slot, appointmentDate: '2027-01-04' }
+const moveBody = { ...newUser, ...editCard({ ...future, status: 'CONFIRMED' }), destination }
+assert.equal((await cardCall('move-appointment', { ...moveBody, expected: { ...moveBody.expected, status: 'PENDING' } })).status, 409)
+assert.equal((await cardCall('move-appointment', { ...moveBody, expected: { ...moveBody.expected, appointmentDate: '2027-01-16' } })).status, 409)
+assert.equal((await cardCall('move-appointment', { ...moveBody, expected: { ...moveBody.expected, timeSlot: '10:00-12:00' } })).status, 409)
+assert.equal((await cardCall('cancel-appointment', { ...newUser, ...editCard(future) })).status, 409)
+assert.equal((await cardCall('move-appointment', { ...moveBody, destination: { ...destination, appointmentDate: '2027-01-05' } })).status, 400)
+assert.ok((await contextFor()).appointments[0]!.moveAvailability.some(day => day.appointmentDate === destination.appointmentDate))
+await markStatus(future.appointmentId, 'IN_TRANSIT')
+assert.deepEqual((await contextFor()).appointments, [])
+assert.equal((await cardCall('move-appointment', moveBody)).status, 409)
+await markStatus(future.appointmentId, 'CONFIRMED')
+for (const user of [heldUser, duplicateUser, { userId: 'U' + 'cb'.repeat(16) }]) {
+  assert.equal((await cardCall('appointments', { ...todayPickup, ...user })).status, 403)
+  assert.equal((await cardCall('move-appointment', { ...moveBody, ...user })).status, 403)
+  assert.equal((await cardCall('cancel-appointment', { ...editCard(future), ...user })).status, 403)
+}
+assert.equal((await cardCall('move-appointment', { ...moveBody, userId: lineId('1') })).status, 404)
+assert.equal((await cardCall('cancel-appointment', { ...editCard(future), userId: lineId('1') })).status, 404)
+await query('UPDATE app_data."Appointments" SET "RouteOrder" = 1 WHERE "AppointmentID" = $1', [future.appointmentId])
+const beforeMove = counts.telegram
+const moveResults = await Promise.all([cardCall('move-appointment', moveBody), cardCall('move-appointment', moveBody)])
+assert.deepEqual(moveResults.map(result => result.status).sort(), [200, 409])
+const moved = botAppointmentResultSchema.parse(dataOf(moveResults.find(result => result.status === 200)!))
+assert.equal(moved.appointmentId, future.appointmentId)
+assert.equal(moved.appointmentDate, destination.appointmentDate)
+assert.equal(moved.status, 'PENDING')
+assert.equal(counts.telegram, beforeMove + 1)
+assert.match(noticeTexts.at(-1)!, /เลื่อนนัดหมาย.*รอการยืนยัน/)
+const updated = await db.query<{ RouteOrder: number | null }>(
+  'SELECT "RouteOrder" FROM app_data."Appointments" WHERE "AppointmentID" = $1', [moved.appointmentId],
+)
+assert.equal(updated.rows[0]!.RouteOrder, null)
+const cancelBody = { ...newUser, ...editCard(moved) }
+orderReadsFail = true
+assert.equal(botAppointmentResultSchema.parse(dataOf(await cardCall('cancel-appointment', cancelBody))).status, 'CANCELLED')
+assert.equal((await cardCall('cancel-appointment', cancelBody)).status, 409)
+assert.equal(counts.telegram, beforeMove + 2)
+assert.match(noticeTexts.at(-1)!, /ยกเลิกนัดหมาย/)
+assert.equal((await cardBooking.list(cardIdentity.customerId!)).find(row => row.appointmentId === moved.appointmentId)?.status, 'CANCELLED')
+const beforeFailedRead = counts.telegram
+assert.equal((await cardCall('appointments', { ...todayPickup, appointmentDate: '2027-01-04' })).status, 500)
+assert.equal((await cardCall('card-context', newUser)).status, 500)
+assert.equal(counts.telegram, beforeFailedRead)
+assert.equal((await cardBooking.list(cardIdentity.customerId!)).some(row => row.appointmentDate === destination.appointmentDate
+  && row.status === 'PENDING'), false)
+orderReadsFail = false
+orderRows = []
+assert.equal((await contextFor()).pickupBlockedByOpenOrder, false)
+assert.ok((await contextFor()).pickupAvailability.length)
+await identities.unlink(cardIdentity.customerId!, cardIdentity.id, approver.staffId)
+await assert.rejects(cardBooking.move(cardIdentity, { ...editCard(moved), destination }), { status: 401 })
+await assert.rejects(cardBooking.cancel(cardIdentity, editCard(moved)), { status: 401 })
+assert.deepEqual(dataOf(await cardCall('card-context', newUser)), { linkState: 'waiting_for_approval' })
+assert.deepEqual(dataOf(await cardCall('registration', { ...duplicateUser, ...registrationInput, phone: '0899990123' })), { linkState: 'linked' })
+assert.equal(counts.line, linesBeforeCards)
+
 await db.exec('SET ROLE authenticated')
 await assert.rejects(db.query('SELECT * FROM app_data.customer_link_requests'), /permission denied/)
 await assert.rejects(db.query('SELECT * FROM app_data.customer_magic_links'), /permission denied/)

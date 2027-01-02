@@ -50,7 +50,7 @@ interface AppointmentWriteFailure {
 
 export type AppointmentCreateCommand = AppointmentCreateInput & {
   appointmentId: string
-  status: 'CONFIRMED'
+  status: 'CONFIRMED' | 'PENDING'
   serviceTier: 'STANDARD'
 }
 
@@ -72,6 +72,7 @@ export interface AppointmentServiceOptions {
   generateAppointmentId?: () => string
   workOrders?: DeliveryOrderPort
   deliveryOrderReader?: DeliveryOrderReader
+  initialStatus?: AppointmentCreateCommand['status']
 }
 
 export class AppointmentService extends BaseCrudService<
@@ -90,6 +91,7 @@ export class AppointmentService extends BaseCrudService<
   private readonly workOrders?: DeliveryOrderPort
   private readonly readDeliveryOrder?: DeliveryOrderReader
   private readonly generateAppointmentId: () => string
+  private readonly initialStatus: AppointmentCreateCommand['status']
 
   constructor(input: AppointmentServiceOptions) {
     const repository = classifyAppointmentWrites(input.repository)
@@ -104,6 +106,7 @@ export class AppointmentService extends BaseCrudService<
     this.workOrders = input.workOrders
     this.readDeliveryOrder = input.deliveryOrderReader
     this.generateAppointmentId = input.generateAppointmentId ?? defaultAppointmentId
+    this.initialStatus = input.initialStatus ?? 'CONFIRMED'
   }
 
   readForCustomer(customerId: string) {
@@ -190,7 +193,7 @@ export class AppointmentService extends BaseCrudService<
     return {
       ...data,
       appointmentId: this.generateAppointmentId(),
-      status: 'CONFIRMED',
+      status: this.initialStatus,
       serviceTier: 'STANDARD',
       vehicle: data.vehicle ?? null,
     }

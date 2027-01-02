@@ -44,6 +44,7 @@ export async function readCustomerReadSource(name: CustomerReadSourceName): Prom
   const rows = await fetchGVizRows({
     spreadsheetId: requireEnv(contract.spreadsheetId), sheetName: contract.sheetName,
     columns: selected, query: `select ${Object.values(selected).join(',')}`,
+    requireSelectedColumns: name === 'orders',
   })
   return rows.map((row) => Object.fromEntries(fields.map((field) => [field, sourceCell(row[field])])))
 }

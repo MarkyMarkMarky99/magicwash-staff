@@ -4,6 +4,7 @@ import { ok } from '../../shared/http/response.js'
 import { requireStaffId } from '../../shared/http/session-actor.js'
 import { customerLinks } from './customer-links.service.js'
 import { customerLinkWebhook } from './customer-link-webhook.js'
+import { customerBotCards } from './customer-bot-cards.service.js'
 
 export const customerLinkRequestRoutes = {
   collection: new ApiHandler({
@@ -46,20 +47,42 @@ function workerSecret(headers: ApiHandlerRequest['headers']) {
   return headers['x-customer-bot-secret']
 }
 
-export const customerBotRoutes = {
-  collection: new ApiHandler({}),
-  namedItems: {
-    'link-requests': new ApiHandler({
-      POST: async ({ headers, body }) => ok(await customerLinks.fromBot(workerSecret(headers), body)),
-    }),
-    'magic-links': new ApiHandler({
-      POST: async ({ headers, body }) => ({
-        ...ok(await customerLinks.magicLinkFromBot(workerSecret(headers), body)),
-        headers: { 'Cache-Control': 'private, no-store' },
+export function createCustomerBotRoutes(cards = customerBotCards) {
+  return {
+    collection: new ApiHandler({}),
+    namedItems: {
+      'link-requests': new ApiHandler({
+        POST: async ({ headers, body }) => ok(await customerLinks.fromBot(workerSecret(headers), body)),
       }),
-    }),
-  },
+      'magic-links': new ApiHandler({
+        POST: async ({ headers, body }) => ({
+          ...ok(await customerLinks.magicLinkFromBot(workerSecret(headers), body)),
+          headers: { 'Cache-Control': 'private, no-store' },
+        }),
+      }),
+      'card-context': new ApiHandler({
+        POST: async ({ headers, body }) => ({
+          ...ok(await cards.context(workerSecret(headers), body)),
+          headers: { 'Cache-Control': 'private, no-store' },
+        }),
+      }),
+      registration: new ApiHandler({
+        POST: async ({ headers, body }) => ok(await cards.register(workerSecret(headers), body)),
+      }),
+      appointments: new ApiHandler({
+        POST: async ({ headers, body }) => ok(await cards.pickup(workerSecret(headers), body)),
+      }),
+      'move-appointment': new ApiHandler({
+        POST: async ({ headers, body }) => ok(await cards.move(workerSecret(headers), body)),
+      }),
+      'cancel-appointment': new ApiHandler({
+        POST: async ({ headers, body }) => ok(await cards.cancel(workerSecret(headers), body)),
+      }),
+    },
+  }
 }
+
+export const customerBotRoutes = createCustomerBotRoutes()
 
 export const customerLinkTelegramRoutes = {
   collection: new ApiHandler({

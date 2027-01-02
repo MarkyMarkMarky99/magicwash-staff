@@ -60,6 +60,18 @@ export const customerAppRoutes = {
         return created(await customerBooking.create(customer, body))
       },
     }),
+    'move-appointment': new ApiHandler({
+      POST: async ({ body, customer }) => {
+        if (!customer) throw ApiError.unauthorized()
+        return ok(await customerBooking.move(customer, body))
+      },
+    }),
+    'cancel-appointment': new ApiHandler({
+      POST: async ({ body, customer }) => {
+        if (!customer) throw ApiError.unauthorized()
+        return ok(await customerBooking.cancel(customer, body))
+      },
+    }),
     orders: new ApiHandler({
       GET: async (req) => {
         parseOrThrow(customerOrdersApi.query.list, req.query)

@@ -11,6 +11,8 @@ const rules = {
   'POST registration': 'line-unlinked',
   'GET appointments': 'linked',
   'POST appointments': 'linked',
+  'POST move-appointment': 'linked',
+  'POST cancel-appointment': 'linked',
   'GET orders': 'linked',
   'GET orders/:id': 'linked',
   'GET invoices': 'linked',

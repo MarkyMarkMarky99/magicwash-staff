@@ -140,6 +140,10 @@ assert.deepEqual(await me(), { linkState: 'unlinked', canRegister: true, profile
 assert.equal((await call('/customer-app/registration', { ...customer, method: 'POST', body: {} })).status, 422)
 assert.equal((await call('/customer-app/orders', customer)).status, 403)
 assert.equal((await call('/customer-app/appointments', customer)).status, 403)
+for (const action of ['move-appointment', 'cancel-appointment']) {
+  assert.equal((await call('/customer-app/' + action, { ...customer, method: 'POST' })).status, 403)
+  assert.equal((await call('/customer-bot/' + action, { ...customer, method: 'POST' })).status, 401)
+}
 assert.equal((await call('/customer-app/invoices/owned', customer)).status, 403)
 identity = { ...identity!, canRegister: false }
 assert.deepEqual(await me(), { linkState: 'unlinked', canRegister: false, profile: null })
@@ -160,6 +164,10 @@ assert.equal(linked.profile?.customerType, 'Member')
 assert.equal((await call('/customer-app/orders/owned', customer)).status, 200)
 assert.equal((await call('/customer-app/invoices/owned', customer)).status, 200)
 assert.equal((await call('/customer-app/appointments', customer)).status, 200)
+for (const action of ['move-appointment', 'cancel-appointment']) {
+  assert.equal((await call('/customer-app/' + action, { ...staff, method: 'POST' })).status, 401)
+  assert.equal((await call('/customer-app/' + action, { ...customer, method: 'POST', body: {} })).status, 422)
+}
 assert.equal((await call('/customer-app/orders/foreign', customer)).status, 404)
 assert.equal((await call('/customer-app/link-requests', { ...customer, method: 'POST' })).status, 403)
 assert.equal((await call('/customer-app/slips', { ...staff, method: 'POST' })).status, 401)

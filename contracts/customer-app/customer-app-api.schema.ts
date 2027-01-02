@@ -41,19 +41,40 @@ const customerAppointmentSchema = z.object({
   deletedAt: z.null(), createdAt: z.string().nullable(),
 })
 
+export const customerAppointmentSlotSchema = z.object({
+  appointmentDate: z.string().date(),
+  timeSlot: appointmentTimeSlotSchema,
+}).strict()
+
+export const customerPickupRequestSchema = customerAppointmentSlotSchema.extend({
+  notes: z.string().trim().max(500).nullish(),
+})
+
+export const customerEditableStatusSchema = z.enum(['PENDING', 'CONFIRMED'])
+export const customerAppointmentEditSchema = z.object({
+  appointmentId: customerResourceIdSchema,
+  expected: z.object({
+    appointmentDate: z.string().date(),
+    timeSlot: z.string().max(128),
+    status: customerEditableStatusSchema,
+  }).strict(),
+}).strict()
+
+export const customerAppointmentMoveSchema = customerAppointmentEditSchema.extend({
+  destination: customerAppointmentSlotSchema,
+})
+
 export const customerAppointmentsApi = {
   query: { list: z.object({}).strict() },
   request: {
     create: z.object({
       appointmentType: appointmentWritableTypeSchema,
-      appointmentDate: z.string().date(),
-      timeSlot: appointmentTimeSlotSchema,
+      ...customerPickupRequestSchema.shape,
       orderId: customerResourceIdSchema.nullish(),
-      notes: z.string().trim().max(500).nullish(),
     }).strict().refine(({ appointmentType, orderId }) => (appointmentType === 'DELIVERY') === Boolean(orderId), {
       path: ['orderId'], message: 'Delivery requires exactly one order',
     }),
-    update: z.never(),
+    update: customerAppointmentMoveSchema,
   },
-  response: { list: customerAppointmentSchema, create: customerAppointmentSchema },
+  response: { list: customerAppointmentSchema, create: customerAppointmentSchema, update: customerAppointmentSchema },
 } satisfies ModuleApiContract

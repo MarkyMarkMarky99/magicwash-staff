@@ -25,10 +25,10 @@ export function matchesSecret(supplied: unknown, secret: string | undefined) {
   return value.length === expected.length && timingSafeEqual(value, expected)
 }
 
-function botAccountScope(secret: unknown) {
+export function botAccountScope(secret: unknown, lineOnly = false) {
   const line = matchesSecret(secret, process.env.CUSTOMER_BOT_SECRET_LINE)
   const messenger = matchesSecret(secret, process.env.CUSTOMER_BOT_SECRET_MESSENGER)
-  if (line === messenger) throw ApiError.unauthorized()
+  if (line === messenger || (lineOnly && !line)) throw ApiError.unauthorized()
   return (userId: string): LinkAccount => {
     if (!(line ? LINE_USER_ID : /^[0-9]{1,32}$/).test(userId)) throw ApiError.validation('Invalid room user ID')
     return line ? { platform: 'line', accountKey: LINE_ACCOUNT_KEY, userId }
@@ -65,6 +65,11 @@ export class CustomerLinksService {
     const account = botAccountScope(secret)
     const { userId } = parseOrThrow(magicLinkIssueSchema, payload)
     return issueMagicLink(account(userId), this.identities)
+  }
+
+  async fromDuplicateRegistration(identity: CustomerIdentity, phone: string, name: string) {
+    return this.request({ platform: 'line', accountKey: LINE_ACCOUNT_KEY, userId: identity.lineUserId },
+      phone, name, identity.id, true)
   }
 
   async list() {
@@ -129,8 +134,8 @@ export class CustomerLinksService {
     return { telegramUserId: input.telegramUserId, staffId: member!.staffId }
   }
 
-  private async request(account: LinkAccount, phone: string, name: string | null, identityId?: string) {
-    const request = await this.identities.openLinkRequest(account, phone, name, identityId)
+  private async request(account: LinkAccount, phone: string, name: string | null, identityId?: string, fromRegistration = false) {
+    const request = await this.identities.openLinkRequest(account, phone, name, identityId, fromRegistration)
     if (request) await this.bestEffort('request', async () => {
       const matches = await this.identities.linkMatches([request.phone])
       const messageId = await this.telegram.notice(request, matches)

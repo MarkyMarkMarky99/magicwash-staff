@@ -18,7 +18,7 @@ export class CustomerAppRegistration {
     },
   ) {}
 
-  async register(identity: CustomerIdentity, payload: unknown) {
+  async register(identity: CustomerIdentity, payload: unknown, sendWelcome = true) {
     const input = parseOrThrow(customerRegistrationApi.request.create, payload)
     this.requireStore()
     const profile = await this.registration.create({
@@ -39,7 +39,7 @@ export class CustomerAppRegistration {
       }
       throw error
     })
-    await this.notices.registered(profile, identity.lineUserId)
+    await this.notices.registered(profile, identity.lineUserId, sendWelcome)
     return customerProfileSchema.parse(profile)
   }
 }

@@ -26,6 +26,20 @@ try {
     /No DB field resolves for GViz column 'B'/,
   )
 
+  const selectedColumns = {
+    spreadsheetId: 'spreadsheet-id',
+    sheetName: 'OrderForm',
+    query: 'select A, B',
+    columns: { id: 'A', status: 'B' },
+    requireSelectedColumns: true,
+  }
+  for (const table of [undefined, { cols: [{ id: 'A' }], rows: [] }]) {
+    globalThis.fetch = async () => Response.json({ status: 'ok', table })
+    await assert.rejects(fetchGVizRows(selectedColumns), /missing selected columns/)
+  }
+  globalThis.fetch = async () => Response.json({ status: 'ok', table: { cols: [{ id: 'A' }, { id: 'B' }], rows: [] } })
+  assert.deepEqual(await fetchGVizRows(selectedColumns), [])
+
   console.log('gviz-reader.dry-test: OK')
 } finally {
   globalThis.fetch = originalFetch
