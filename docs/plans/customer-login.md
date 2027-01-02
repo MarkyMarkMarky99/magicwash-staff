@@ -77,9 +77,10 @@ The Firebase user ID is the identity row's ID with a `customer:` prefix, and hol
 - The shared staff verifier refuses every `customer:` user ID before it looks at the email, on the staff
   registration routes too. Refusing the custom provider alone is not enough, because a Firebase user can later
   attach a Google account.
-- **Before release, and a problem today:** checked live on 2027-01-02, the Firebase Storage rules let anyone, with no
-  sign-in, list, upload and delete files. The owner decided that only a device signed in with Google may use photos.
-  The owner pastes `storage.rules` into the Firebase console; that file is the record of the live rules.
+- **Firebase Storage rules, done on 2027-01-02:** the rules used to let anyone, with no sign-in, list, upload and
+  delete files. The owner decided that only a device signed in with Google may use photos.
+  The owner published `storage.rules` in the Firebase console; that file is the record of the live rules. A live check
+  with no sign-in and with a customer token was refused for every action.
   - Customer sign-in uses custom tokens, so customers get no access. Listing is refused to everyone.
   - A staff-key session has no Firebase user and can no longer upload or delete.
   - Saved photo links carry their own token, and slips from the LINE app go through the server; both keep working.
