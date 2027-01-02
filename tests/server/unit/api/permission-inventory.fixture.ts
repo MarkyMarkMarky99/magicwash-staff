@@ -21,6 +21,17 @@ GET /customers intake,customer_service,delivery,billing
 GET /customers/:id intake,customer_service,delivery,billing
 GET /delivery-tracking/:id exempt
 GET /invoice-links/:id exempt
+GET /customer-link-requests customer_service
+POST /customer-link-requests/:id/approve customer_service
+POST /customer-link-requests/:id/reject customer_service
+GET /customers/:id/linked-accounts customer_service
+DELETE /customers/:id/linked-accounts/:id customer_service
+POST /customer-link-requests/telegram-staff -
+POST /customer-app/link-requests exempt
+POST /customer-app/slips exempt
+POST /invoice-links/:id/slip exempt
+POST /customer-bot/link-requests exempt
+POST /customer-link-telegram exempt
 POST /customer-auth/line-exchange exempt
 GET /customer-app/me exempt
 POST /customer-app/registration exempt

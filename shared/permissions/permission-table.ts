@@ -39,6 +39,12 @@ export const permissionRows = [
   { method: 'POST', path: '/appointments/sheet-sync', roles: ['customer_service', 'delivery'] },
   { method: 'POST', path: '/customers/sheet-sync', roles: ['customer_service', 'delivery'] },
   { method: 'GET', path: '/contracts', roles: employeeRolesForTable },
+  { method: 'GET', path: '/customer-link-requests', roles: ['customer_service'] },
+  { method: 'POST', path: '/customer-link-requests/:id/approve', roles: ['customer_service'] },
+  { method: 'POST', path: '/customer-link-requests/:id/reject', roles: ['customer_service'] },
+  { method: 'GET', path: '/customers/:id/linked-accounts', roles: ['customer_service'] },
+  { method: 'DELETE', path: '/customers/:id/linked-accounts/:identityId', roles: ['customer_service'] },
+  { method: 'POST', path: '/customer-link-requests/telegram-staff', roles: [] },
   { method: 'GET', path: '/active-orders', roles: ['intake', 'customer_service', 'delivery', 'billing'] },
 ]
 

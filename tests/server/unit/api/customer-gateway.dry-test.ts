@@ -117,7 +117,8 @@ assert.equal((await call('/customer-app/me', staff)).status, 401)
 assert.equal((await call('/customer-app/me', linkedGoogle)).status, 401)
 assert.equal((await call('/customer-app/me', { headers: { 'x-api-key': 'synthetic' } })).status, 401)
 for (const credentials of [customer, linkedGoogle]) {
-  for (const [path, method] of [['/customers', 'GET'], ['/auth/me', 'GET'], ['/staff', 'GET'], ['/staff', 'POST'], ['/auth/staff-key', 'POST']]) {
+  for (const [path, method] of [['/customers', 'GET'], ['/auth/me', 'GET'], ['/staff', 'GET'], ['/staff', 'POST'], ['/auth/staff-key', 'POST'],
+    ['/customer-link-requests', 'GET'], ['/customers/owned/linked-accounts', 'GET']]) {
     assert.equal((await call(path!, { ...credentials, method })).status, 401)
   }
 }
@@ -141,6 +142,10 @@ assert.equal((await call('/customer-app/appointments', customer)).status, 403)
 assert.equal((await call('/customer-app/invoices/owned', customer)).status, 403)
 identity = { ...identity!, canRegister: false }
 assert.deepEqual(await me(), { linkState: 'unlinked', canRegister: false, profile: null })
+assert.equal((await call('/customer-app/link-requests', { ...customer, method: 'POST', body: {} })).status, 422)
+assert.equal((await call('/customer-app/slips', { ...customer, method: 'POST' })).status, 403)
+assert.equal((await call('/customer-bot/link-requests', { ...customer, method: 'POST' })).status, 401)
+assert.equal((await call('/customer-link-telegram', { ...staff, method: 'POST' })).status, 401)
 assert.equal((await call('/customer-app/registration', {
   ...customer, method: 'POST',
   body: { customerName: 'Synthetic Customer', phone: '0876543210', address: 'Synthetic Address', email: 'test@example.test' },
@@ -155,6 +160,11 @@ assert.equal((await call('/customer-app/orders/owned', customer)).status, 200)
 assert.equal((await call('/customer-app/invoices/owned', customer)).status, 200)
 assert.equal((await call('/customer-app/appointments', customer)).status, 200)
 assert.equal((await call('/customer-app/orders/foreign', customer)).status, 404)
+assert.equal((await call('/customer-app/link-requests', { ...customer, method: 'POST' })).status, 403)
+assert.equal((await call('/customer-app/slips', { ...staff, method: 'POST' })).status, 401)
+assert.equal((await call('/customer-app/slips', { ...customer, method: 'POST', body: {
+  invoiceNumber: 'foreign', proofFile: 'AAAA', proofFilename: 'slip.jpg', proofContentType: 'image/jpeg',
+} })).status, 404)
 assert.equal((await call('/customer-app/invoices/foreign', customer)).status, 404)
 assert.equal((await call('/customer-app/appointments/foreign', customer)).status, 404)
 assert.equal((await call('/customer-app/registration', { ...customer, method: 'POST' })).status, 403)

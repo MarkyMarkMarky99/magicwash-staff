@@ -1,3 +1,5 @@
+import { customerLinks } from '../customer-links/customer-links.service.js'
+import { paymentSlips } from '../payments/payment-slip.service.js'
 import { normalizeSheetDate } from '../../../shared/utils/bangkok-datetime.js'
 import { customersStore } from '../../sheets/Customers/Customers.repository.js'
 import { customerAppointmentsApi, customerMeSchema, customerResourceIdSchema } from '../../../contracts/customer-app/customer-app-api.schema.js'
@@ -32,6 +34,15 @@ export const customerAppRoutes = {
           profile: { ...profile, registeredDate: normalizeSheetDate(profile.registeredDate) },
         }))
       },
+    }),
+    'link-requests': new ApiHandler({
+      POST: async ({ customer, body }) => {
+        if (!customer) throw ApiError.unauthorized()
+        return ok(await customerLinks.fromApp(customer, body))
+      },
+    }),
+    slips: new ApiHandler({
+      POST: async req => ok(await paymentSlips.forCustomer(customerId(req), req.body)),
     }),
     registration: new ApiHandler({
       POST: async ({ body, customer }) => {

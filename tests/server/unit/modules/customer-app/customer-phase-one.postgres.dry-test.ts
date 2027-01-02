@@ -1,3 +1,8 @@
+import { CustomerLinksService } from '../../../../../server/modules/customer-links/customer-links.service.js'
+import { CustomerLinkTelegram } from '../../../../../server/modules/customer-links/customer-link-telegram.client.js'
+import { CustomerLinkWebhook } from '../../../../../server/modules/customer-links/customer-link-webhook.js'
+import { linkAcknowledgement } from '../../../../../contracts/customer-links/customer-links-api.schema.js'
+import type { StaffMember } from '../../../../../server/shared/auth/staff-list.js'
 import { runCustomerIdentityBackfill } from '../../../../../scripts/one-off/customer-identity-backfill.js'
 import { createCustomersTransactionRepository } from '../../../../../server/sheets/Customers/Customers.repository.js'
 import assert from 'node:assert/strict'
@@ -52,6 +57,7 @@ for (const prefix of migrations) {
     .replaceAll('__TOKEN_DIGEST__', '3'.repeat(64))
   await db.exec(sql)
 }
+await db.exec(readFileSync('db/migrations/20270103010000_customer_link_requests.sql', 'utf8'))
 process.env.CUSTOMERS_STORE = 'supabase'
 process.env.APPOINTMENTS_STORE = 'supabase'
 process.env.CUSTOMER_TELEGRAM_BOT_TOKEN = 'synthetic'
@@ -184,7 +190,7 @@ assert.equal(phoneAttempts.filter(result => result.status === 'fulfilled').lengt
 assert.equal((await customers.read()).filter(row => row.Phone === duplicatePhone.phone).length, 1)
 const phoneFailure = phoneAttempts.find(result => result.status === 'rejected')
 assert.equal(phoneFailure?.reason.status, 409)
-assert.equal(phoneFailure?.reason.details?.code, 'duplicate_phone')
+assert.deepEqual(phoneFailure?.reason.details, { code: 'duplicate_phone', canRequestLink: true })
 
 const rollbackIdentity = await identities.signIn(lineId('9'))
 await query(`ALTER TABLE ops.customer_identities ADD CONSTRAINT test_refuse_registration
@@ -359,6 +365,157 @@ assert.deepEqual(labels, labelsBeforeBlockedRegistration)
 assert.deepEqual(counts, noticesBeforeBlockedRegistration)
 assert.equal((await identities.resolve(stale.id))?.customerId, null)
 
+process.env.CUSTOMER_BOT_SECRET_LINE = 'synthetic-line-worker'
+process.env.CUSTOMER_BOT_SECRET_MESSENGER = 'synthetic-messenger-worker'
+process.env.CUSTOMER_APPROVAL_TELEGRAM_BOT_TOKEN = 'synthetic-approval-bot'
+process.env.CUSTOMER_APPROVAL_TELEGRAM_CHAT_ID = '-111'
+process.env.CUSTOMER_APPROVAL_STAFF_URL = 'https://staff.example.test/customers'
+process.env.TELEGRAM_WEBHOOK_SECRET = 'synthetic-webhook'
+const wire: Array<{ method: string; body: Record<string, unknown> }> = []
+let failNotice = false
+let messageId = 700
+const telegram = new CustomerLinkTelegram(async (url, options) => {
+  const method = String(url).split('/').at(-1)!
+  const body = JSON.parse(String(options?.body))
+  wire.push({ method, body })
+  if (method === 'sendMessage' && failNotice) return new Response(null, { status: 502 })
+  return Response.json({ ok: true, result: method === 'sendMessage' ? { message_id: ++messageId } : true })
+})
+const staffMember = (staffId: string, role: StaffMember['role']): StaffMember =>
+  ({ staffId, role, name: staffId, email: '', departments: [] })
+const approver = staffMember('approver', 'customer_service')
+const admin = staffMember('admin', 'admin')
+const staffById = async (id: string) => [approver, admin].find(member => member.staffId === id)
+const links = new CustomerLinksService(identities, telegram, async () => [
+  { customer_id: 'link-target', received_date: '2026-12-30' },
+  { customer_id: 'link-target', received_date: new Date('2026-12-30T17:00:00Z') },
+], staffById)
+const webhook = new CustomerLinkWebhook(identities, telegram, links, staffById)
+
+await customers.batchAppend([
+  { CustomerID: 'link-target', CustomerIndex: 'LNK', CustomerName: 'Synthetic', Phone: '089 123 4567' },
+  { CustomerID: 'link-other', CustomerIndex: 'OTH', CustomerName: 'Synthetic Two', Phone: '0891234567' },
+  { CustomerID: 'link-single', CustomerIndex: 'ONE', CustomerName: 'Synthetic Three', Phone: '0851234567' },
+])
+const first = await identities.signIn('U' + '71'.repeat(16))
+const offered = { phone: '089-123-4567', name: 'Synthetic Chat' }
+assert.deepEqual(await Promise.all([links.fromApp(first, offered), links.fromApp(first, offered)]),
+  [linkAcknowledgement, linkAcknowledgement])
+const [open] = await links.list()
+assert.equal((await links.list()).length, 1)
+assert.deepEqual(open!.matches.map(match => [match.customerCode, match.lastOrderDate]), [
+  ['LNK', '2026-12-31'], ['OTH', null],
+])
+assert.equal((wire[0]!.body.text as string).includes('089'), false)
+assert.equal((wire[0]!.body.text as string).includes('4567'), true)
+assert.equal(JSON.stringify(wire[0]!.body.reply_markup).includes('Called, approve'), false)
+await assert.rejects(links.decide(open!.id, approver, 'approve', { customerId: 'link-single', verificationMethod: 'called_phone' }), { status: 409 })
+await assert.rejects(links.decide(open!.id, approver, 'approve', { customerId: 'link-target' }), { status: 422 })
+const competingDecisions = await Promise.allSettled([
+  links.decide(open!.id, approver, 'approve', { customerId: 'link-target', verificationMethod: 'known_chat' }),
+  links.decide(open!.id, admin, 'approve', { customerId: 'link-target', verificationMethod: 'called_phone' }),
+])
+assert.equal(competingDecisions.filter(result => result.status === 'fulfilled').length, 1)
+assert.equal(competingDecisions.find(result => result.status === 'rejected')?.reason.status, 409)
+assert.equal((await identities.resolve(first.id))?.customerId, 'link-target')
+await assert.rejects(links.decide(open!.id, approver, 'reject'), { status: 409 })
+
+const secondUser = 'U' + '72'.repeat(16)
+const { rows: [secondPerson] } = await db.query<{ id: string }>(
+  "INSERT INTO ops.persons (created_by, updated_by) VALUES ('sakura','sakura') RETURNING id",
+)
+await query(`INSERT INTO ops.customer_identities (platform, account_key, platform_user_id, person_id, created_by, updated_by)
+  VALUES ('line', '@990pnufi', $1, $2, 'sakura', 'sakura')`, [secondUser, secondPerson!.id])
+const second = await identities.signIn(secondUser)
+const secondNote = (await db.query<{ person_id: string; binding_version: string }>(
+  'SELECT person_id, binding_version FROM ops.customer_identities WHERE id = $1', [second.id],
+)).rows[0]!
+await query(`INSERT INTO ops.customer_notes (customer_id,content,tags,sensitivity)
+  VALUES ('link-target','original',ARRAY['profile'],'general')`)
+await query(`INSERT INTO ops.customer_notes (person_id,source_identity_id,source_binding_version,content,tags,sensitivity)
+  VALUES ($1,$2,$3,'prospect',ARRAY['general','profile'],'general')`, [secondNote.person_id, second.id, secondNote.binding_version])
+await links.fromApp(second, offered)
+const [conflicting] = await links.list()
+assert.equal(conflicting!.prospectHasProfile, true)
+assert.equal(conflicting!.matches[0]!.hasProfile, true)
+assert.deepEqual(conflicting!.matches[0]!.profileConflict, { customerProfile: 'original', prospectProfile: 'prospect' })
+await links.decide(conflicting!.id, approver, 'approve', { customerId: 'link-target', verificationMethod: 'called_phone' })
+assert.equal(await identities.resolve(second.id), null)
+const replacement = await identities.signIn(second.lineUserId)
+assert.notEqual(replacement.id, second.id)
+assert.equal(replacement.customerId, 'link-target')
+assert.deepEqual((await db.query("SELECT content, customer_id FROM ops.customer_notes WHERE content IN ('original', 'prospect') ORDER BY content")).rows, [
+  { content: 'original', customer_id: 'link-target' }, { content: 'prospect', customer_id: null },
+])
+const lineCopy = async () => (await db.query<{ Line: string | null }>(
+  'SELECT "Line" FROM app_data."Customers" WHERE "CustomerID" = $1', ['link-target'],
+)).rows[0]?.Line
+assert.equal(await lineCopy(), first.lineUserId)
+await links.unlink('link-target', first.id, 'approver')
+assert.equal(await identities.resolve(first.id), null)
+assert.equal(await lineCopy(), replacement.lineUserId)
+await links.unlink('link-target', replacement.id, 'approver')
+assert.equal(await lineCopy(), null)
+const newFirst = await identities.signIn(first.lineUserId)
+assert.notEqual(newFirst.id, first.id)
+assert.equal(newFirst.customerId, null)
+
+const messengerBody = { phone: '0851234567', userId: '1234567890', name: 'Synthetic Messenger' }
+await assert.rejects(links.fromBot('wrong', messengerBody), { status: 401 })
+await assert.rejects(links.fromBot(process.env.CUSTOMER_BOT_SECRET_LINE, messengerBody), { status: 422 })
+await assert.rejects(links.fromBot(process.env.CUSTOMER_BOT_SECRET_MESSENGER, { ...messengerBody, platform: 'line' }), { status: 422 })
+assert.deepEqual(await links.fromBot(process.env.CUSTOMER_BOT_SECRET_MESSENGER, messengerBody), linkAcknowledgement)
+const [telegramRequest] = await links.list()
+const notice = (await identities.linkRequest(telegramRequest!.id))
+const compactId = notice.id.replaceAll('-', '')
+const press = (data: string, telegramId = 765, chatId = -111, secret = process.env.TELEGRAM_WEBHOOK_SECRET) =>
+  webhook.receive(secret, {
+    callback_query: { id: 'callback', from: { id: telegramId }, data,
+      message: { chat: { id: chatId }, message_id: Number(notice.telegram_message_id) } },
+  })
+await assert.rejects(press('cl:p:' + compactId, 765, -111, 'wrong'), { status: 401 })
+await assert.rejects(press('cl:p:' + compactId, 765, -222), { status: 403 })
+await press('cl:p:' + compactId)
+assert.match(String(wire.at(-1)!.body.text), /765/)
+await assert.rejects(links.registerTelegramStaff({ telegramUserId: '765', staffId: approver.staffId }, approver), { status: 403 })
+await links.registerTelegramStaff({ telegramUserId: '765', staffId: approver.staffId }, admin)
+await links.registerTelegramStaff({ telegramUserId: '766', staffId: admin.staffId }, admin)
+await press('cl:P:' + compactId)
+assert.equal((await identities.linkRequest(notice.id)).status, 'open')
+await press('cl:p:' + compactId)
+const markup = [...wire].reverse().find(entry => entry.method === 'editMessageReplyMarkup')?.body.reply_markup as
+  { inline_keyboard: Array<Array<{ callback_data: string }>> }
+const confirm = markup.inline_keyboard[0]![0]!.callback_data
+assert.equal((await identities.linkRequest(notice.id)).status, 'open')
+await press(confirm, 766)
+assert.equal((await identities.linkRequest(notice.id)).status, 'open')
+process.env.CUSTOMER_MESSENGER_PAGE_ACCESS_TOKEN = 'synthetic-page'
+await customers.append({ CustomerID: 'late-match', CustomerIndex: 'LAT', Phone: '0851234567' })
+await press(confirm)
+assert.equal((await identities.linkRequest(notice.id)).status, 'open')
+assert.match(String(wire.at(-1)!.body.text), /Check it in the staff app/)
+await customers.update('late-match', { Phone: '0801234567' })
+await press(confirm)
+assert.equal((await identities.linkRequest(notice.id)).status, 'approved')
+assert.equal((await links.accounts('link-single'))[0]?.accountKey, '109833955121098')
+assert.deepEqual([...wire].reverse().find(entry => entry.method === 'editMessageText')?.body.reply_markup, { inline_keyboard: [] })
+await press('cl:r:' + compactId)
+assert.match(String(wire.at(-1)!.body.text), /already been decided/)
+
+failNotice = true
+const unknown = await identities.signIn('U' + '73'.repeat(16))
+for (let attempt = 0; attempt < 3; attempt++) {
+  assert.deepEqual(await links.fromApp(unknown, { phone: '0999999999' }), linkAcknowledgement)
+  const [created] = await links.list()
+  assert.deepEqual(created!.matches, [])
+  await links.decide(created!.id, approver, 'reject')
+}
+assert.deepEqual(await links.fromApp(unknown, { phone: '0891234567' }), linkAcknowledgement)
+assert.deepEqual(await links.list(), [])
+await db.exec('SET ROLE authenticated')
+await assert.rejects(db.query('SELECT * FROM app_data.customer_link_requests'), /permission denied/)
+await db.exec('RESET ROLE')
+
 await db.close()
 console.error = consoleError
-console.log('Customer identity migrations, registration, booking and notices passed')
+console.log('Customer identity, registration, booking, linking and Telegram passed')

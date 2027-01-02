@@ -27,7 +27,7 @@ function serviceWith(row: Row | null) {
       return { ...row!, ...patch } as Row
     },
   }
-  const service = new PaymentService({ repository, now: () => new Date('2026-10-02T05:34:56Z') })
+  const service = new PaymentService({ locked: work => work(), repository, now: () => new Date('2026-10-02T05:34:56Z') })
   return { service, updates }
 }
 

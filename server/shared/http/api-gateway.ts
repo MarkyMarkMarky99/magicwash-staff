@@ -93,6 +93,7 @@ export class ApiGateway {
 
 function isPublicModule(moduleName: string): boolean {
   return moduleName === 'customer-auth' || moduleName === 'invoice-links' || moduleName === 'delivery-tracking'
+    || moduleName === 'customer-bot' || moduleName === 'customer-link-telegram'
 }
 
 function hasInvoicePrintKey(req: VercelRequest, segments: string[]): boolean {

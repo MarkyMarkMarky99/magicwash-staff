@@ -17,7 +17,7 @@ const repository: Pick<SheetRepositoryContract<Row>, 'read' | 'append' | 'update
   },
   async update() { throw new Error('not used') },
 }
-const service = new PaymentService({
+const service = new PaymentService({ locked: work => work(),
   repository,
   now: () => new Date('2026-10-02T05:34:56Z'),
   generateId: () => 'PAY-test1234',
@@ -51,7 +51,7 @@ assert.equal(appended[1]?.proof_url, null)
 assert.equal(appended[1]?.reference, null)
 assert.equal(appended[1]?.notes, null)
 assert.equal(appended[1]?.created_at, '2026-10-02 12:34:56')
-const generated = await new PaymentService({ repository }).create({
+const generated = await new PaymentService({ locked: work => work(), repository }).create({
   invoiceNumber: 'INV-2', amount: 1, method: 'OTHER',
 }, 'session-staff')
 assert.match(generated.paymentId, /^PAY-[0-9a-f]{8}$/)

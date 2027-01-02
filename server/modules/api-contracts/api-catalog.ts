@@ -1,3 +1,5 @@
+import { approveLinkSchema, linkDecisionSchema, linkedAccountSchema, linkRequestListSchema,
+  registerTelegramStaffSchema, unlinkLinkResultSchema } from '../../../contracts/customer-links/customer-links-api.schema.js'
 import { invoiceLinkSchema } from '../../../contracts/invoice-links/invoice-links-api.schema.js'
 import type { z, ZodSchema } from 'zod'
 import { activeOrderRowSchema } from '../../../contracts/active-orders/active-order-api.schema.js'
@@ -112,6 +114,12 @@ export const apiCatalog = [
   route('PATCH', '/customers/:id', 'Update a customer’s details.', { body: customers.request.update, response: customers.response.update }),
 
   route('POST', '/invoice-prints', 'Send an invoice to the printer.', { body: invoicePrintRequestSchema, response: invoicePrintResponseSchema }),
+  route('GET', '/customer-link-requests', 'List open account link requests and matching customers.', { response: linkRequestListSchema }),
+  route('POST', '/customer-link-requests/:id/approve', 'Approve an account link after verifying the customer.', { body: approveLinkSchema, response: linkDecisionSchema }),
+  route('POST', '/customer-link-requests/:id/reject', 'Reject an account link request.', { response: linkDecisionSchema }),
+  route('GET', '/customers/:id/linked-accounts', 'List a customer’s verified accounts.', { response: linkedAccountSchema.array() }),
+  route('DELETE', '/customers/:id/linked-accounts/:identityId', 'Revoke a customer’s verified account.', { response: unlinkLinkResultSchema }),
+  route('POST', '/customer-link-requests/telegram-staff', 'Register an approver’s Telegram account.', { body: registerTelegramStaffSchema, response: registerTelegramStaffSchema }),
   route('GET', '/invoices', 'List invoices.', { query: invoices.query.list, response: invoices.response.list }),
   route('GET', '/invoices/:id', 'Get an invoice with its items and payments.', { response: invoices.response.detail }),
   route('POST', '/invoices', 'Create an invoice.', { body: invoices.request.create, response: createInvoiceResponseSchema }),

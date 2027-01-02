@@ -35,7 +35,7 @@ export class CustomerAppRegistration {
       })
     }).catch((error: unknown) => {
       if (error instanceof ApiError && (error.details as { code?: string } | undefined)?.code === 'duplicate_phone') {
-        throw ApiError.conflict('This phone number is already registered. Please contact the shop.', error.details)
+        throw ApiError.conflict('This phone number is already registered. Please request an account link.', { code: 'duplicate_phone', canRequestLink: true })
       }
       throw error
     })

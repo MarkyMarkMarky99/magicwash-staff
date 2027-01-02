@@ -28,10 +28,11 @@ for (const path of ['/customers', '/invoices', '/package-transactions']) {
 for (const path of ['/work-orders/example', '/job-tickets/example']) {
   assert.equal(can('billing', 'PATCH', path), false, 'Billing PATCH ' + path)
 }
-// Billing reads every route some employee role reads, and writes only invoice drafts.
+const restrictedLinkReads = ['/customer-link-requests', '/customers/:id/linked-accounts']
 for (const row of permissionRows) {
   if (row.method === 'GET' && row.roles.length > 0) {
-    assert.ok(row.roles.includes('billing'), 'Billing reads ' + row.path)
+    if (restrictedLinkReads.includes(row.path)) assert.deepEqual(row.roles, ['customer_service'])
+    else assert.ok(row.roles.includes('billing'), 'Billing reads ' + row.path)
   }
   const draftWrite = row.path.startsWith('/invoice-drafts') && !row.path.endsWith('/approve')
   if (row.method !== 'GET') assert.equal(row.roles.includes('billing'), draftWrite, 'Billing ' + row.method + ' ' + row.path)

@@ -1,6 +1,6 @@
 # Customer login, customer API and account linking
 
-Status: Phase 1 server side is built and release is pending. The owner decisions below are approved.
+Status: Phases 1–3 are built on the server. Release, LINE app and Worker integration, staff UI, and database rollout are pending. The owner decisions below are approved.
 Replaces steps 2 and 3 of `single-api-gateway.md`. That plan still owns everything else.
 
 ## Goal
@@ -121,8 +121,13 @@ The built routes and contracts are listed in [LINE customer login](../features/c
 | `GET`, `POST /customer-app/appointments` | linked | |
 | `GET /customer-app/orders`, `/orders/:id` | linked | Includes photos |
 | `GET /customer-app/invoices`, `/invoices/:number` | linked | |
-| `POST /customer-app/slips` | linked | Phase 2 |
-| `GET /invoice-links/:key`, `POST /invoice-links/:key/slip` | none | Phase 1 to view, phase 2 for the slip. One invoice only. The key is a code, or an invoice number issued before the cutoff date, which the server checks. |
+| `POST /customer-app/slips` | linked | Slip for one owned invoice |
+| `GET /invoice-links/:key`, `POST /invoice-links/:key/slip` | none | View or send a slip for one invoice. The server checks a signed key or an invoice number issued before the cutoff. |
+| `POST /customer-bot/link-requests` | Worker secret | The server fixes the platform and shop account. |
+| `GET /customer-link-requests`, `POST /customer-link-requests/:id/approve`, `POST /customer-link-requests/:id/reject` | Customer Service, admin | Review open requests and decide once. |
+| `GET /customers/:id/linked-accounts`, `DELETE /customers/:id/linked-accounts/:identityId` | Customer Service, admin | List verified accounts and revoke a binding. |
+| `POST /customer-link-requests/telegram-staff` | Admin | Register an approver's Telegram ID. |
+| `POST /customer-link-telegram` | Telegram webhook secret | Confirm and decide from the configured staff chat. |
 
 Reads reuse the appointment service and the assembly in `PortalService`. The customer module adds ownership,
 customer-facing rules and field selection.
@@ -143,8 +148,7 @@ Rules that exist only in the browser or Apps Script today move to the server:
   today that is not completed, cancelled or a no-show, whatever its type; refuse for today when an active one of
   the same kind exists (for a delivery, for the same order). A delivery needs exactly one order, as now; new: the
   order must belong to the customer. Status stays `CONFIRMED`, and the server makes the address copy itself.
-- Registration: a known phone number creates no customer. The answer offers a link request (until phase 3, the
-  present "contact the shop" message).
+- Registration: a known phone number creates no customer. The answer offers a link request.
 - Both run under a per-customer or per-phone database lock, which replaces the Apps Script lock, so a double
   tap cannot create two rows.
 
@@ -171,7 +175,7 @@ A phone number alone never links an account, because anyone who knows it could o
 orders. Automatic approval by SMS code can be added later as another way to check.
 
 Storage: one new table, `app_data.customer_link_requests` (identity, phone and name given, channel, status,
-decision, decided by, customer chosen). One open request per account and three per day.
+decision, decided by, customer chosen). One open request per account and three accepted requests per Bangkok calendar day, including decided requests. Both limits follow the channel account across identity replacements. The API also stores the approval message and a one-to-one mapping between Telegram user ID and StaffId.
 
 Staff routes: list, approve and reject for Customer Service and admin; list and unlink accounts from the
 customer page for the same roles.
@@ -224,10 +228,8 @@ Each phase ships alone, and the old path stays until the new one is proven.
      links are checked before release.
    Required before release: both stores set to Supabase, the API's database user able to use the identity tables,
    and the Storage rules checked.
-2. **Payment slips.** A slip that fails verification is still kept and recorded as pending for staff; only verified
-   payments change the balance. Move that
-   processing here, then remove `/api/verify-slip` and `/api/sync-invoice-view`.
-3. **Linking.** Request table, staff screen, Telegram buttons, form in the LINE app, then the bot.
+2. **Payment slips.** The server uploads the proof, calls SlipOK and writes Payments through the existing repository. A slip that fails verification is kept as pending for staff. Only verified payments change the balance. Identical bytes for the same invoice reuse the existing payment, and a previously verified transfer cannot count again on another invoice. Switch the LINE app to these routes before removing its former `/api/verify-slip` and `/api/sync-invoice-view` endpoints.
+3. **Linking.** The server includes the request SQL, staff APIs, Telegram buttons and Worker endpoint. Apply the SQL and grant the API role access for rollout. Then connect the staff screen, LINE app form and chatbot Worker.
 4. **Bot links and Messenger.** The bot sends deep links. Magic link for people outside LINE: single use, 10
    minutes, only the hash stored, used up by a button press and not by opening the page (chat apps open links
    for previews), one-day session, no profile edits. The code is tied to the identity and version it was made
@@ -278,7 +280,7 @@ profile and notes. Check that on the owner's account first.
    interruption. The risk is that a false ID typed in at registration would see that one customer's data, which
    the old app already allows. The alternative is that staff confirm all 74.
 
-## Phase 1 configuration
+## Server configuration
 
 | Variable | Purpose |
 | --- | --- |
@@ -297,10 +299,20 @@ profile and notes. Check that on the owner's account first.
 | `CUSTOMERS_SPREADSHEET_ID` | Customers workbook containing the CustomerIDMapping label sheet. |
 | `ORDERS_SPREADSHEET_ID` | Workbook for orders, line items and laundry photos. |
 | `INVOICES_SPREADSHEET_ID` | Workbook for invoice headers, lines and payments. |
+| `FIREBASE_STORAGE_BUCKET` | Firebase bucket name for server-uploaded proofs. The existing service account needs object creation access. |
+| `SLIPOK_API_KEY` | SlipOK branch API key. |
+| `SLIPOK_ENDPOINT_URL` | SlipOK HTTPS branch endpoint at `https://api.slipok.com/api/line/apikey/<branch>`. |
+| `CUSTOMER_BOT_SECRET_LINE` | Worker secret for LINE account `@990pnufi`. |
+| `CUSTOMER_BOT_SECRET_MESSENGER` | A distinct Worker secret for Messenger page `109833955121098`. |
+| `TELEGRAM_WEBHOOK_SECRET` | Telegram webhook secret for the approval bot. |
+| `CUSTOMER_APPROVAL_TELEGRAM_BOT_TOKEN` | Bot token for approvals. The registration bot can also be used if its webhook is available. |
+| `CUSTOMER_APPROVAL_TELEGRAM_CHAT_ID` | Single staff group for notices and button presses. |
+| `CUSTOMER_APPROVAL_STAFF_URL` | HTTPS staff URL for the link-request screen. The notice adds `linkRequest=<uuid>`. |
+| `CUSTOMER_MESSENGER_PAGE_ACCESS_TOKEN` | Page token for best-effort Messenger approval notifications when Messenger is enabled. |
 | `CUSTOMER_IDENTITY_MIGRATIONS_DIR` | Optional local integration-test input for the six migration files. |
 
 Before release, grant the API's Postgres role the access listed on the feature page and verify
 it with the deployed role. Check that Firebase Storage denies customer subjects access to staff
 photos. Switch the LINE app to these contracts, including the invoiceKey URL parameter and
-invoice eligibility checks for the existing slip path. Complete the last import, the backfill
+the payment slip endpoints. Complete the last import, the backfill
 review, the older API and Apps Script cutover, and the LINE rich menu checks in Phase 1.

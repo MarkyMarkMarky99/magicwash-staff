@@ -1,3 +1,4 @@
+import { customerLinkedAccountActions } from '../customer-links/customer-links.module.js'
 import { bodyWithSessionActor } from '../../shared/http/session-actor.js'
 import { z } from 'zod'
 import { customerApiContract } from '../../../contracts/customers/customer-api.schema.js'
@@ -105,6 +106,7 @@ const sheetSync = new CustomerSheetSync({ store: customersStore, table: getCusto
 const crudRoutes = createCrudRoutes(customerService, customerApiContract, { create: ['updatedBy'], update: ['updatedBy'] })
 export const customerRoutes = {
   ...crudRoutes,
+  itemActions: customerLinkedAccountActions,
   item: new ApiHandler({
     GET: async (req) => crudRoutes.item!.handleRequest(req),
     PATCH: async (req) => {

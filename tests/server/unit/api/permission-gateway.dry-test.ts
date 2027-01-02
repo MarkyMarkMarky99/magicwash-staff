@@ -96,7 +96,7 @@ for (const [index, role] of roles.entries()) {
   for (const headers of [bearer, { 'x-api-key': keys[index] }]) {
     for (const { method, path, grant } of routeInventory) {
       const samplePath = path.replace(/:\w+/g, 'sample-id')
-      const publicRoute = /^\/(delivery-tracking|invoice-links|customer-auth|customer-app)\//.test(samplePath)
+      const publicRoute = /^\/(delivery-tracking|invoice-links|customer-auth|customer-app|customer-bot|customer-link-telegram)(?:\/|$)/.test(samplePath)
       const noStaff = publicRoute || path === '/auth/key-session'
       const hasKey = 'x-api-key' in headers
       const dispatched = grant === 'exempt' || role === 'admin' || grant.split(',').includes(role)

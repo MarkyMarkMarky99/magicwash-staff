@@ -30,9 +30,6 @@ export class GoogleAuthError extends Error {
   }
 }
 
-let cachedToken: CachedToken | undefined
-let inFlightRefresh: Promise<string> | undefined
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
@@ -91,7 +88,7 @@ export function readServiceAccountCredentials(): ServiceAccountCredentials {
   }
 }
 
-function createJwtAssertion(credentials: ServiceAccountCredentials): string {
+function createJwtAssertion(credentials: ServiceAccountCredentials, scope: string): string {
   const issuedAt = Math.floor(Date.now() / 1000)
   const header = {
     alg: 'RS256',
@@ -99,7 +96,7 @@ function createJwtAssertion(credentials: ServiceAccountCredentials): string {
   }
   const claims = {
     iss: credentials.clientEmail,
-    scope: TOKEN_SCOPE,
+    scope,
     aud: TOKEN_ENDPOINT,
     iat: issuedAt,
     exp: issuedAt + JWT_LIFETIME_SECONDS,
@@ -147,9 +144,9 @@ function waitBeforeTokenRetry(): Promise<void> {
   })
 }
 
-async function requestAccessToken(): Promise<TokenResponse> {
+async function requestAccessToken(scope: string): Promise<TokenResponse> {
   const credentials = readServiceAccountCredentials()
-  const assertion = createJwtAssertion(credentials)
+  const assertion = createJwtAssertion(credentials, scope)
   const body = new URLSearchParams({
     grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
     assertion,
@@ -201,41 +198,25 @@ async function requestAccessToken(): Promise<TokenResponse> {
   throw new GoogleAuthError('Could not obtain an access token')
 }
 
-async function refreshAccessToken(): Promise<string> {
-  const token = await requestAccessToken()
-  cachedToken = {
-    accessToken: token.accessToken,
-    expiresAt: Math.floor(Date.now() / 1000) + token.expiresIn,
-  }
-  return token.accessToken
-}
+function createTokenProvider(scope: string) {
+  let cachedToken: CachedToken | undefined
+  let inFlightRefresh: Promise<string> | undefined
 
-/**
- * Returns a cached service-account access token or performs one shared refresh.
- *
- * Refreshing when 60 seconds or less remain, and deliberately not falling back
- * to the still-valid old token when that refresh fails, is an intentional risk
- * decision. A near-expiry token could receive a 401 after a write has already
- * been sent, changing a safe `rejected` pre-write failure into an `unknown`
- * post-write outcome. If this causes a real operational problem,
- * fix token acquisition or increase the safety window; do not reintroduce the
- * fallback without a write-deadline and outcome-classification design.
- */
-export function getGoogleAccessToken(): Promise<string> {
-  const now = Math.floor(Date.now() / 1000)
-  if (cachedToken && cachedToken.expiresAt - now > TOKEN_CACHE_SAFETY_WINDOW_SECONDS) {
-    return Promise.resolve(cachedToken.accessToken)
-  }
+  return function getAccessToken(): Promise<string> {
+    const now = Math.floor(Date.now() / 1000)
+    if (cachedToken && cachedToken.expiresAt - now > TOKEN_CACHE_SAFETY_WINDOW_SECONDS) {
+      return Promise.resolve(cachedToken.accessToken)
+    }
 
-  if (!inFlightRefresh) {
-    let refreshPromise: Promise<string>
-    refreshPromise = refreshAccessToken().finally(() => {
-      if (inFlightRefresh === refreshPromise) {
-        inFlightRefresh = undefined
+    return inFlightRefresh ??= requestAccessToken(scope).then((token) => {
+      cachedToken = {
+        accessToken: token.accessToken,
+        expiresAt: Math.floor(Date.now() / 1000) + token.expiresIn,
       }
-    })
-    inFlightRefresh = refreshPromise
+      return token.accessToken
+    }).finally(() => { inFlightRefresh = undefined })
   }
-
-  return inFlightRefresh
 }
+
+export const getGoogleAccessToken = createTokenProvider(TOKEN_SCOPE)
+export const getGoogleStorageAccessToken = createTokenProvider('https://www.googleapis.com/auth/devstorage.read_write')

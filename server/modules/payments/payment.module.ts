@@ -13,11 +13,16 @@ import { parseOrThrow } from '../../shared/http/validate.js'
 import { Mapper } from '../../shared/repositories/base.repository.js'
 import { BaseCrudService, mapDbRowToApi } from '../../shared/services/base-crud.service.js'
 import { formatBangkokTimestamp } from '../../shared/utils/bangkok-timestamp.js'
+import { sheetTimestamp } from '../../shared/utils/sheet-timestamp.js'
 import { generateShortId } from '../../shared/utils/id.js'
 import { paymentsRowSchema } from '../../sheets/Payments/Payments.db-contract.js'
 import { getPaymentsRepository } from '../../sheets/Payments/Payments.repository.js'
+import { isVerifiedDuplicate, withPaymentLock } from './payment-slip.service.js'
 
 type PaymentsDbRow = z.infer<typeof paymentsRowSchema>
+type PaymentRepository = Pick<SheetRepositoryContract<PaymentsDbRow>, 'read' | 'append' | 'update'> & {
+  readFresh?: () => Promise<Array<Partial<PaymentsDbRow>>>
+}
 
 export const paymentFieldMap = {
   payment_id: 'paymentId',
@@ -66,7 +71,8 @@ function appendNote(existing: unknown, note: string | null): string | undefined 
 }
 
 export interface PaymentServiceOptions {
-  repository?: Pick<SheetRepositoryContract<PaymentsDbRow>, 'read' | 'append' | 'update'>
+  repository?: PaymentRepository
+  locked?: typeof withPaymentLock
   now?: () => Date
   generateId?: () => string
 }
@@ -76,8 +82,9 @@ export class PaymentService extends BaseCrudService<
   PaymentResponse, never, PaymentResponse, PaymentReviewResponse,
   PaymentsDbRow, typeof paymentFieldMap
 > {
-  private readonly repository: Pick<SheetRepositoryContract<PaymentsDbRow>, 'read' | 'append' | 'update'> | (() => Pick<SheetRepositoryContract<PaymentsDbRow>, 'read' | 'append' | 'update'>)
+  private readonly repository: PaymentRepository | (() => PaymentRepository)
   private readonly reviewMapper = new Mapper(paymentFieldMap)
+  private readonly locked: typeof withPaymentLock
   private readonly now: () => Date
   private readonly generateId: () => string
 
@@ -90,6 +97,7 @@ export class PaymentService extends BaseCrudService<
       transformer,
     })
     this.repository = input.repository ?? getPaymentsRepository
+    this.locked = input.locked ?? withPaymentLock
     this.now = input.now ?? (() => new Date())
     this.generateId = input.generateId ?? (() => generateShortId('PAY-'))
   }
@@ -99,7 +107,12 @@ export class PaymentService extends BaseCrudService<
     const data = parseOrThrow(paymentApiContract.request.create, payload)
     const prepared = this.preparePaymentCreate(data, staffId)
     const repository = typeof this.repository === 'function' ? this.repository() : this.repository
-    const row = await repository.append(this.reviewMapper.toDb<Partial<PaymentsDbRow>>(prepared))
+    const dbRow = this.reviewMapper.toDb<Partial<PaymentsDbRow>>(prepared)
+    const row = await (data.amount > 0 && data.reference ? this.locked(async () => {
+      const rows = await (repository.readFresh?.() ?? repository.read())
+      if (isVerifiedDuplicate(rows, dbRow)) throw ApiError.conflict('Payment reference is already verified')
+      return repository.append(dbRow)
+    }) : repository.append(dbRow))
     const apiRow = mapDbRowToApi(blankTextToNull(row) as Record<string, unknown>, this.reviewMapper, {})
     return Object.fromEntries(Object.keys(paymentApiContract.response.create.shape).map(field => [field, apiRow[field]])) as PaymentResponse
   }
@@ -131,10 +144,6 @@ export class PaymentService extends BaseCrudService<
     }
   }
 
-  /**
-   * Staff review of a PENDING payment: VERIFY fills the amount and counts it toward
-   * the invoice; REJECT marks it FAILED with a reason. Any other status is final.
-   */
   override async update(id: string, payload: unknown, staffId?: string): Promise<PaymentReviewResponse> {
     if (!staffId) throw ApiError.unauthorized()
     const paymentId = id.trim()
@@ -142,7 +151,17 @@ export class PaymentService extends BaseCrudService<
     const review = parseOrThrow(paymentApiContract.request.update, payload)
 
     const repository = typeof this.repository === 'function' ? this.repository() : this.repository
-    const rows = await repository.read(ReadQueryDTO.fromId<Partial<PaymentsDbRow>>(paymentId))
+    return this.locked(async () => {
+      const allRows = await repository.readFresh?.() ?? null
+      const rows = allRows?.filter(row => row.payment_id === paymentId && !row.deleted_at)
+        ?? await repository.read(ReadQueryDTO.fromId<Partial<PaymentsDbRow>>(paymentId))
+      return this.reviewPayment(repository, paymentId, rows, allRows, review, staffId)
+    })
+  }
+
+  private async reviewPayment(repository: Pick<SheetRepositoryContract<PaymentsDbRow>, 'update'>,
+    paymentId: string, rows: Partial<PaymentsDbRow>[], allRows: Partial<PaymentsDbRow>[] | null,
+    review: PaymentReview, staffId: string): Promise<PaymentReviewResponse> {
     if (rows.length === 0) throw ApiError.notFound(`Payment '${paymentId}' not found`)
     if (rows.length > 1) throw ApiError.conflict(`Payment '${paymentId}' resolved to multiple rows`)
     const existing = rows[0]
@@ -150,13 +169,16 @@ export class PaymentService extends BaseCrudService<
       throw ApiError.conflict(`Only a PENDING payment can be reviewed; this one is ${String(existing.status)}`)
     }
 
+    if (review.action === 'VERIFY' && allRows && isVerifiedDuplicate(allRows, existing)) {
+      throw ApiError.conflict('This transfer is already verified')
+    }
     const timestamp = formatBangkokTimestamp(this.now())
     const notes = appendNote(existing.notes, review.notes)
     const patch: Partial<PaymentsDbRow> = review.action === 'VERIFY'
       ? {
           status: 'VERIFIED',
           amount: review.amount,
-          paid_at: review.paidAt ?? (typeof existing.paid_at === 'string' && existing.paid_at ? existing.paid_at : timestamp),
+          paid_at: review.paidAt ?? sheetTimestamp(existing.paid_at) ?? timestamp,
         }
       : { status: 'FAILED' }
     if (notes !== undefined) patch.notes = notes
