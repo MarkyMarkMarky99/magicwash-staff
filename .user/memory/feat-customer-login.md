@@ -3,7 +3,9 @@
 - Plan and environment variables: `docs/plans/customer-login.md`; behaviour: `docs/features/customers/customer-login.md`.
 - Verified: unit tests, real Firebase sign-in, read-only comparison with live orders and invoices, browser run with a fake LINE client.
 - Not tried: real LINE sign-in, a real registration or booking, real Telegram and LINE notices, slip upload through the new check.
-- The seven new environment variables exist in Vercel Production (names checked 2027-01-02, values untested). Owner: the 19 legacy LINE accounts stay unlinked (reported owner choice 2027-01-02; old chat history matched NO, API, HLJ, IIB, GAU, the other 14 lack evidence), check rich menu links.
+- The seven new environment variables exist in Vercel Production (names checked 2027-01-02, values untested). The 19 legacy LINE accounts stay unlinked for now.
+- Owner approved on 2027-01-02 linking the five with chat evidence: NO, API, HLJ, IIB, GAU. Not done: the evidence ties the chat room to the customer by phone, not to the LINE ID on file. LINE OA Manager room IDs never equal LINE user IDs (0 of 11), so compare the LINE profile name of the ID on file with the room name first.
+- Rich menu check is optional: an old `?custId=` link still opens the signed-in customer's own page.
 - Cutover order: owner steps, release API, backfill, release LINE app, switch off customer and appointment create/update in the Apps Scripts, last import, backfill with `--cutover`.
 - Set `INVOICE_LINK_LEGACY_CUTOFF` far ahead until MagicwashAI billing notes use `GET /api/invoices/:id/link`; they still build number links.
 - Two empty test users `customer:...` remain in Firebase Authentication; the service account may not delete users.
