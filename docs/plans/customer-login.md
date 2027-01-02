@@ -78,11 +78,13 @@ The Firebase user ID is the identity row's ID with a `customer:` prefix, and hol
   registration routes too. Refusing the custom provider alone is not enough, because a Firebase user can later
   attach a Google account.
 - **Before release, and a problem today:** checked live on 2027-01-02, the Firebase Storage rules let anyone, with no
-  sign-in, list, upload and delete files. The rules are in no repository. The owner changes them in the Firebase
-  console: list for nobody; get, create, update and delete only for a signed-in user with a verified email whose
-  user ID does not start with `customer:`. Photo links already saved carry their own token and keep working.
-  Before that, confirm every device that takes photos signs in with Google: a staff-key session has no Firebase
-  user and could no longer upload.
+  sign-in, list, upload and delete files. The owner decided that only a device signed in with Google may use photos.
+  The owner pastes `storage.rules` into the Firebase console; that file is the record of the live rules.
+  - Customer sign-in uses custom tokens, so customers get no access. Listing is refused to everyone.
+  - A staff-key session has no Firebase user and can no longer upload or delete.
+  - Saved photo links carry their own token, and slips from the LINE app go through the server; both keep working.
+  - Any Google account passes the rule, staff or not. File names are hard to guess and cannot be listed, so the
+    remaining risk is unwanted uploads.
 
 Firebase only says who is calling. The browser does not read Supabase directly, although Supabase accepts Firebase
 tokens: that would need a second set of permission rules in the database, and orders and invoices are
