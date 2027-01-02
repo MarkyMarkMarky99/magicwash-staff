@@ -9,8 +9,10 @@
 - Cutover order: owner steps, release API, backfill, release LINE app, switch off customer and appointment create/update in the Apps Scripts, last import, backfill with `--cutover`.
 - Set `INVOICE_LINK_LEGACY_CUTOFF` far ahead until MagicwashAI billing notes use `GET /api/invoices/:id/link`; they still build number links.
 - Two empty test users `customer:...` remain in Firebase Authentication; the service account may not delete users.
-- Built, not tried live: slip and linking APIs, staff page `docs/features/customers/link-requests.md`. In progress: one-time link API, LINE app slip and link form. Next: bot in `C:\MagicwashAI\work\onboarding-lab`.
 - The server's Google service account cannot upload to Firebase Storage yet (live test refused): the owner must give it Storage Object Creator on the bucket before release.
 - Owner go-ahead on 2027-01-02, to act on without asking again once all four phases are built and tested: one release of the staff app, LINE app and bot; the database migrations; the last sheet import; switching off create and update in the customer and appointment Apps Scripts; linking the 55 unchanged legacy LINE accounts. The 19 stay on hold and use the phase 3 request.
 - Also decided: admin and Customer Service approve link requests; a new, separate Telegram bot carries the approval buttons; the old `?custId=` access stays open until this release.
-- Owner still does: creates the Telegram bot, enters the new secrets in Vercel, tries it once on a phone with the Marky account.
+- All four phases are built and committed locally: this branch, `webapp-react` `feat/customer-login`, and `C:\MagicwashAI-customer-login` (branch `feat/customer-login` of MagicwashAI).
+- The two SQL files in `db/migrations` are applied to the live database (2027-01-02). The full linking flow passed there with test customer KLX and stubbed Telegram/LINE; test rows removed.
+- Waiting for the owner: run `scripts/one-off/setup-customer-approval.mjs` (Telegram bot, SlipOK, bot secrets), give the Google service account Storage Object Creator, then one phone try with the Marky account after release.
+- At release, LINE Worker vars: `CUSTOMER_LOGIN_ENABLED=true`, `CUSTOMER_BOT_API_URL=https://staff.magicwash-laundry.com/api`, `CUSTOMER_LOGIN_LIFF_ID=2009660059-2PE7G2JP`; Messenger stays off (no page token on the server).
