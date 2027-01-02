@@ -24,7 +24,7 @@
   - Billing drafts (plan `docs/plans/billing-agent-invoice-writes.md`): Stage 1+2 deployed 2026-12-11; real-chat draft test pending; one thread per bill still open (shared thread leaked old chat into a test draft).
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
-- **Appointment reorder** — try drag on a real iPhone/Android; MagicwashAI hourly sheets mirror must learn `RouteOrder` (contract + Supabase column).
+- **Appointments on Supabase** — open: DB role limited to `app_data`, LINE app to this API, public `/api/portal` routes; see `docs/features/appointments/sheet-sync.md`. Drag untried on a real phone.
 - **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
 - **AI due-date rescheduling** — น้องนัดหมาย 08:15/20:15 (MagicwashAI `due-dates.mjs`); next: watch first live runs, owner decides the asked orders.
 - **Corporate count-sheet order** — see `docs/features/orders/corporate-order-form.md`
