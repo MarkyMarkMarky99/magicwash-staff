@@ -5,7 +5,7 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
-- **`feat/customer-login`** — all phases built and tested, not released; waits for two owner steps; see `.user/memory/feat-customer-login.md`.
+- **`feat/customer-login`** — all phases built and tested, not released; waits for the owner's setup script run; see `.user/memory/feat-customer-login.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items (incl. permission-gap point 5) in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.

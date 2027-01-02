@@ -14,5 +14,5 @@
 - Also decided: admin and Customer Service approve link requests; a new, separate Telegram bot carries the approval buttons; the old `?custId=` access stays open until this release.
 - All four phases are built and committed locally: this branch, `webapp-react` `feat/customer-login`, and `C:\MagicwashAI-customer-login` (branch `feat/customer-login` of MagicwashAI).
 - The two SQL files in `db/migrations` are applied to the live database (2027-01-02). The full linking flow passed there with test customer KLX and stubbed Telegram/LINE; test rows removed.
-- Waiting for the owner: run `scripts/one-off/setup-customer-approval.mjs` (Telegram bot, SlipOK, bot secrets), give the Google service account Storage Object Creator, then one phone try with the Marky account after release.
+- Waiting for the owner: run `scripts/one-off/setup-customer-approval.mjs` (bot `@MagicWashLinkApprovalBot` exists; staff group, SlipOK and bot secrets remain), then one phone try with the Marky account after release.
 - At release, LINE Worker vars: `CUSTOMER_LOGIN_ENABLED=true`, `CUSTOMER_BOT_API_URL=https://staff.magicwash-laundry.com/api`, `CUSTOMER_LOGIN_LIFF_ID=2009660059-2PE7G2JP`; Messenger stays off (no page token on the server).

@@ -34,12 +34,17 @@ console.log('✓ ล็อกอิน Vercel และ Cloudflare แล้ว'
 
 const values = {
   SLIPOK_API_KEY: await question('วาง API key ของ SlipOK (จะไม่แสดงบนจอ): ', true),
-  SLIPOK_ENDPOINT_URL: await question('วางลิงก์ API ของ SlipOK (จะไม่แสดงบนจอ): ', true),
+  SLIPOK_ENDPOINT_URL: await question('วางลิงก์ API หรือเลขสาขาของ SlipOK (จะไม่แสดงบนจอ): ', true),
 }
 if (!values.SLIPOK_API_KEY) stop('ยังไม่ได้ใส่ API key ของ SlipOK')
-if (!/^https:\/\/api\.slipok\.com\/api\/line\/apikey\/[^/]+\/?$/.test(values.SLIPOK_ENDPOINT_URL)) {
-  stop('ลิงก์ SlipOK ต้องเป็นแบบ https://api.slipok.com/api/line/apikey/<เลขสาขา>')
-}
+const branch = values.SLIPOK_ENDPOINT_URL.split(/[?#]/)[0].split('/').filter(Boolean).at(-1) ?? ''
+if (!/^[A-Za-z0-9_-]{1,128}$/.test(branch)) stop('อ่านเลขสาขา SlipOK จากลิงก์ไม่ได้')
+values.SLIPOK_ENDPOINT_URL = 'https://api.slipok.com/api/line/apikey/' + branch
+const quota = await fetch(values.SLIPOK_ENDPOINT_URL + '/quota', {
+  headers: { 'x-authorization': values.SLIPOK_API_KEY }, redirect: 'error',
+}).then((response) => response.json()).catch(() => null)
+if (!quota?.success) stop('SlipOK ไม่ยอมรับ API key กับสาขานี้ ตรวจว่าเป็นคู่เดียวกัน')
+console.log('✓ SlipOK ใช้งานได้')
 
 const token = await question('วาง token ของบอตใหม่จาก BotFather (จะไม่แสดงบนจอ): ', true)
 if (!/^\d+:[\w-]{30,}$/.test(token)) stop('รูปแบบ token ไม่ถูกต้อง')
