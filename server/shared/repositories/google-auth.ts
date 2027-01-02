@@ -45,7 +45,7 @@ function toBase64Url(value: string | Buffer): string {
     .replace(/=+$/, '')
 }
 
-function readServiceAccountCredentials(): ServiceAccountCredentials {
+export function readServiceAccountCredentials(): ServiceAccountCredentials {
   const encodedKey = process.env.GOOGLE_SERVICE_ACCOUNT_KEY
   if (!encodedKey) {
     throw new GoogleAuthError('GOOGLE_SERVICE_ACCOUNT_KEY is not set')

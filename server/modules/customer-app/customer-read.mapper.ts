@@ -19,7 +19,7 @@ function jsonCell(value: unknown): unknown {
   return value ?? ''
 }
 
-function viewCell(value: unknown): unknown {
+function viewCell(value: unknown): string | null {
   if (value instanceof Date) {
     const [year, month, day] = formatBangkokTimestamp(value).slice(0, 10).split('-').map(Number)
     return `Date(${year},${month! - 1},${day})`
@@ -47,14 +47,13 @@ function groupRows(rows: SourceRow[], field: string): Map<string, SourceRow[]> {
   return groups
 }
 
-export function assemblePortalOrders(orders: SourceRow[], items: SourceRow[], now: Date) {
+export function assembleCustomerOrders(orders: SourceRow[], items: SourceRow[], now: Date, includeEmpty = false) {
   const groups = groupRows(items, 'order_id')
   const syncedAt = formatBangkokTimestamp(now).slice(0, 10)
-  return orders.filter((order) => number(order.quantity) > 0).map((order) => ({
+  return orders.filter((order) => includeEmpty || number(order.quantity) > 0).map((order) => ({
     orderId: viewCell(order.id),
     customerId: viewCell(order.customer_id),
     orderNumber: viewCell(order.order_number),
-    // Update.js copies physical column S, named invoice_id in the source contract.
     invoiceNumber: viewCell(order.invoice_id),
     receivedDate: viewDate(order.received_date),
     dueDate: viewDate(order.due_date),
@@ -84,11 +83,11 @@ function parseJson(value: unknown, container: 'array'): SourceRow[]
 function parseJson(value: unknown, container: 'object' | 'array'): SourceRow | SourceRow[] {
   try {
     const parsed = typeof value === 'string' ? JSON.parse(value) : value
-    if (container === 'array' && Array.isArray(parsed)) return parsed
+    if (container === 'array' && Array.isArray(parsed)) return parsed.filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
     if (container === 'object' && parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       return parsed as SourceRow
     }
-  } catch { /* Malformed JSON uses the builder's empty-container fallback. */ }
+  } catch { return container === 'array' ? [] : {} }
   return container === 'array' ? [] : {}
 }
 
@@ -144,14 +143,14 @@ function calendarDay(value: unknown): string | null {
 }
 
 function resolveStatus(source: unknown, grandTotal: number, paidAmount: number, due: unknown, now: Date): unknown {
-  if (source !== 'ISSUED') return viewCell(source)
+  if (String(source ?? '').trim().toUpperCase() !== 'ISSUED') return viewCell(source)
   if (grandTotal > 0 && paidAmount >= grandTotal) return 'PAID'
   if (paidAmount > 0) return 'PARTIALLY_PAID'
   const dueDay = calendarDay(due)
   return dueDay && calendarDay(now)! > dueDay ? 'OVERDUE' : 'UNPAID'
 }
 
-export function assemblePortalInvoices(invoices: SourceRow[], items: SourceRow[], payments: SourceRow[], now: Date) {
+export function assembleCustomerInvoices(invoices: SourceRow[], items: SourceRow[], payments: SourceRow[], now: Date) {
   const itemGroups = groupRows(items, 'invoice_number')
   const paymentGroups = groupRows(payments.filter((payment) => !hasValue(payment.deleted_at)), 'invoice_number')
   return invoices.filter((invoice) => !hasValue(invoice.deleted_at)).map((invoice) => {

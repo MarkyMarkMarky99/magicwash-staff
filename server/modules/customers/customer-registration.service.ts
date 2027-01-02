@@ -18,7 +18,9 @@ type CustomerResponse = z.infer<typeof customerApiContract.response.create>
 
 export interface CustomerRegistrationOptions {
   customers?: () => Pick<TableRepository<CustomerRow>, 'read' | 'append'>
-  mapping?: () => Pick<TableRepository<MappingRow>, 'read' | 'update'>
+  mapping?: () => Pick<TableRepository<MappingRow>, 'read'> & {
+    update(label: string, patch: Pick<MappingRow, 'CustomerID'>): Promise<MappingRow>
+  }
   generateId?: () => string
   random?: () => number
   now?: () => Date
@@ -30,6 +32,7 @@ export class CustomerRegistrationService {
   private readonly generateId: () => string
   private readonly random: () => number
   private readonly now: () => Date
+  private readonly customerClaims = new Set<string>()
 
   constructor(options: CustomerRegistrationOptions = {}) {
     this.customers = options.customers ?? getCustomersRepository
@@ -39,7 +42,7 @@ export class CustomerRegistrationService {
     this.now = options.now ?? (() => new Date())
   }
 
-  async create(payload: unknown): Promise<CustomerResponse> {
+  async create(payload: unknown, persist?: (row: CustomerRow) => Promise<void>): Promise<CustomerResponse> {
     const data = parseOrThrow(customerApiContract.request.create, payload)
     const customerId = this.generateId()
     const customers = this.customers()
@@ -50,12 +53,28 @@ export class CustomerRegistrationService {
     const usedLabels = new Set(rows.map((row) => String(row.CustomerIndex ?? '').trim().toLowerCase()))
     const labels = (await mapping.read()).filter((row) =>
       row.CustomerLabel && (row.CustomerID == null || row.CustomerID === '')
-      && !usedLabels.has(String(row.CustomerLabel).trim().toLowerCase()),
+      && !usedLabels.has(String(row.CustomerLabel).trim().toLowerCase())
+      && (!persist || !this.customerClaims.has(row.CustomerLabel)),
     )
     if (labels.length === 0) throw ApiError.conflict('No customer labels available')
     const label = labels[Math.floor(this.random() * labels.length)].CustomerLabel!
-    await mapping.update(label, { CustomerID: customerId })
+    if (persist) this.customerClaims.add(label)
+    try {
+      await mapping.update(label, { CustomerID: customerId })
+      return await this.save(data, customers, mapping, customerId, label, persist)
+    } finally {
+      if (persist) this.customerClaims.delete(label)
+    }
+  }
 
+  private async save(
+    data: z.infer<typeof customerApiContract.request.create>,
+    customers: ReturnType<NonNullable<CustomerRegistrationOptions['customers']>>,
+    mapping: ReturnType<NonNullable<CustomerRegistrationOptions['mapping']>>,
+    customerId: string,
+    label: string,
+    persist?: (row: CustomerRow) => Promise<void>,
+  ): Promise<CustomerResponse> {
     const timestamp = formatBangkokTimestamp(this.now())
     const row: CustomerRow = {
       Timestamp: timestamp,
@@ -82,11 +101,19 @@ export class CustomerRegistrationService {
     }
 
     try {
-      await customers.append(row)
+      if (persist) await persist(row)
+      else await customers.append(row)
     } catch (error) {
-      if (classifySheetWriteFailure(error).certainty !== 'rejected') throw error
+      if (!(persist && error instanceof ApiError) && classifySheetWriteFailure(error).certainty !== 'rejected') throw error
       try {
-        await mapping.update(label, { CustomerID: '' })
+        if (!persist) {
+          await mapping.update(label, { CustomerID: '' })
+        } else if ((await mapping.read()).some((entry) =>
+          entry.CustomerLabel === label && entry.CustomerID === customerId)) {
+          const owner = (await customers.read()).find((customer) =>
+            customer.CustomerIndex?.trim().toLowerCase() === label.trim().toLowerCase())
+          await mapping.update(label, { CustomerID: owner?.CustomerID ?? '' })
+        }
       } catch {
         throw error
       }

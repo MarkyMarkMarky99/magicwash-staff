@@ -1,0 +1,364 @@
+import { runCustomerIdentityBackfill } from '../../../../../scripts/one-off/customer-identity-backfill.js'
+import { createCustomersTransactionRepository } from '../../../../../server/sheets/Customers/Customers.repository.js'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Pool } from 'pg'
+import { CustomerIdentityRepository } from '../../../../../server/shared/repositories/customer-identity.repository.js'
+import { CustomerAppRegistration } from '../../../../../server/modules/customer-app/customer-registration.js'
+import { CustomerRegistrationService } from '../../../../../server/modules/customers/customer-registration.service.js'
+import { CustomerBooking } from '../../../../../server/modules/customer-app/customer-booking.js'
+import { CustomerNotices } from '../../../../../server/modules/customer-app/customer-notices.js'
+import { customersTableContract } from '../../../../../server/sheets/Customers/Customers.table-contract.js'
+import { appointmentsTableContract } from '../../../../../server/sheets/Appointments/Appointments.table-contract.js'
+import { postgresFixture } from '../../shared/repositories/postgres-test-helper.js'
+import { ReadQueryDTO } from '../../../../../server/shared/dtos/read-query.dto.js'
+
+const { db } = await postgresFixture()
+const folder = process.env.CUSTOMER_IDENTITY_MIGRATIONS_DIR ?? 'C:/MagicwashAI/db/migrations'
+const files = readdirSync(folder)
+const fields = Object.keys(customersTableContract.columns).map(column => '"' + column + '" text')
+fields[fields.indexOf('"CustomerID" text')] += ' PRIMARY KEY'
+await db.exec(`
+  CREATE ROLE service_role;
+  CREATE SCHEMA ops;
+  CREATE SCHEMA sheets_current;
+  CREATE TABLE sheets_current."Customers" (
+    ` + fields.join(', ') + `,
+    _source_row integer NOT NULL, _sheet_cells jsonb NOT NULL, _removed_at timestamptz
+  );
+  CREATE TABLE ops.chat_conversations (
+    id uuid PRIMARY KEY, customer_id text, platform text, account_key text, verified_at timestamptz
+  );
+  CREATE TABLE ops.customer_notes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), customer_id text NOT NULL, order_id text,
+    content text, tags text[], is_pinned boolean, sensitivity text, deleted_at timestamptz,
+    created_at timestamptz DEFAULT now(), updated_at timestamptz, updated_by text
+  );
+  CREATE TABLE ops.care_followups (
+    id uuid PRIMARY KEY, title text, customer_id text, created_by text, task_type text, status text,
+    owner_staff_id text, deleted_at timestamptz, sensitivity text, next_run_at timestamptz
+  );
+  CREATE FUNCTION ops.care_followup_canonical_lists(text[], smallint[], time[]) RETURNS boolean
+    LANGUAGE sql AS $$ SELECT true $$;
+`)
+const migrations = ['20261214123000', '20270101130000', '20270101180000', '20270101190000', '20270101200000', '20270103003000']
+for (const prefix of migrations) {
+  const name = files.find(file => file.startsWith(prefix + '_'))
+  assert.ok(name, 'missing migration ' + prefix)
+  const sql = readFileSync(join(folder, name), 'utf8')
+    .replaceAll('__CONTEXT_TOKEN_DIGEST__', '1'.repeat(64))
+    .replaceAll('__CAPTURE_TOKEN_DIGEST__', '2'.repeat(64))
+    .replaceAll('__TOKEN_DIGEST__', '3'.repeat(64))
+  await db.exec(sql)
+}
+process.env.CUSTOMERS_STORE = 'supabase'
+process.env.APPOINTMENTS_STORE = 'supabase'
+process.env.CUSTOMER_TELEGRAM_BOT_TOKEN = 'synthetic'
+process.env.CUSTOMER_TELEGRAM_CHAT_IDS = '0'
+process.env.LINE_MESSAGING_ACCESS_TOKEN = 'synthetic'
+const counts = { telegram: 0, line: 0 }
+const notices = new CustomerNotices(async input => {
+  if (String(input).includes('telegram')) counts.telegram++
+  else counts.line++
+  return new Response(null, { status: 502 })
+})
+
+type Query = { text: string; values?: unknown[] }
+const queries: string[] = []
+const query = async (input: string | Query, values?: unknown[]) => {
+  const text = typeof input === 'string' ? input : input.text
+  queries.push(text)
+  const result = await db.query(text, typeof input === 'string' ? values : input.values)
+  return { rows: result.rows, rowCount: result.affectedRows ?? result.rows.length, command: text.split(' ')[0] }
+}
+let available = Promise.resolve()
+let checkedOut = false
+const client = { query }
+const pool = {
+  query: async (input: string | Query, values?: unknown[]) => {
+    await available
+    return query(input, values)
+  },
+  connect: async () => {
+    const previous = available
+    let release!: () => void
+    available = new Promise<void>((done) => { release = done })
+    await previous
+    assert.equal(checkedOut, false)
+    checkedOut = true
+    return { ...client, release: () => { checkedOut = false; release() } }
+  },
+} as unknown as Pool
+const identities = new CustomerIdentityRepository(() => pool)
+const customers = createCustomersTransactionRepository(pool)
+const lineId = (digit: string) => 'U' + digit.repeat(32)
+const now = () => new Date('2027-01-02T04:00:00Z')
+await customers.batchAppend([
+  { CustomerID: 'old', CustomerIndex: 'OLD', CustomerName: 'Legacy', Phone: '081-234-5678', Line: lineId('1'), UpdatedBy: 'liff' },
+  { CustomerID: 'changed', CustomerIndex: 'CHG', Line: lineId('2'), UpdatedBy: 'liff', UpdatedAt: '2027-01-01 12:00:00' },
+  { CustomerID: 'conflict', CustomerIndex: 'CNF', Line: lineId('3'), UpdatedBy: 'liff' },
+  { CustomerID: 'carry', CustomerIndex: 'CAR', Line: lineId('4'), UpdatedBy: 'liff' },
+])
+await query("INSERT INTO ops.customer_identities (platform, account_key, platform_user_id, customer_id, created_by, updated_by) VALUES ('line', '@990pnufi', $1, 'carry', 'test', 'test')",[lineId('4')])
+const unrelatedPending = await identities.signIn(lineId('3'))
+const candidate = async (id: string) => (await identities.candidates()).find((row) => row.customerId === id)!
+assert.equal((await identities.backfill(await candidate('old'), { write: false, cutover: false })).status, 'eligible')
+assert.equal((await identities.backfill(await candidate('old'), { write: true, cutover: true })).status, 'review')
+assert.equal((await identities.backfill(await candidate('old'), { write: true, cutover: false })).status, 'verified')
+assert.equal((await identities.backfill(await candidate('old'), { write: true, cutover: false })).status, 'already_verified')
+assert.equal((await identities.backfill(await candidate('changed'), { write: true, cutover: false })).status, 'review')
+assert.equal((await identities.backfill(await candidate('conflict'), { write: true, cutover: false })).status, 'review')
+assert.equal((await identities.backfill(await candidate('carry'), { write: true, cutover: false })).status, 'verified')
+assert.equal((await identities.resolve(unrelatedPending.id))?.customerId, null)
+assert.equal((await identities.signIn(lineId('1'))).customerId, 'old')
+const methods = await db.query<{ verification_method: string }>("SELECT verification_method FROM ops.customer_identities WHERE status = 'verified'")
+assert.deepEqual(methods.rows.map(row => row.verification_method), ['legacy_carried_over_unverified', 'legacy_carried_over_unverified'])
+
+const pending = await identities.signIn(lineId('5'))
+const active = await Promise.all([identities.signIn(lineId('5')), identities.signIn(lineId('5'))])
+assert.deepEqual(active, [pending, pending])
+const botId = lineId('6')
+const prospect = await db.query<{ id: string }>("INSERT INTO ops.persons (created_by, updated_by) VALUES ('sakura','sakura') RETURNING id")
+const personId = prospect.rows[0]!.id
+const botRow = await db.query<{ id: string; binding_version: string }>(
+  "INSERT INTO ops.customer_identities (platform, account_key, platform_user_id, person_id, created_by, updated_by) VALUES ('line', '@990pnufi', $1, $2, 'sakura', 'sakura') RETURNING id, binding_version",
+  [botId, personId],
+)
+const bot = await identities.signIn(botId)
+assert.equal(bot.id, botRow.rows[0]!.id)
+await query("INSERT INTO ops.customer_notes (person_id, source_identity_id, source_binding_version, content, tags, is_pinned, sensitivity) VALUES ($1,$2,$3,'synthetic',ARRAY['general','profile'],true,'general')",
+  [personId, bot.id, botRow.rows[0]!.binding_version])
+
+const labels: { CustomerLabel: string; CustomerID: string | null }[] =
+  ['AAA', 'AAB', 'AAC', 'AAD'].map(CustomerLabel => ({ CustomerLabel, CustomerID: null }))
+let ids = 0
+const noticeLog: unknown[][] = []
+const consoleError = console.error
+console.error = (...parts: unknown[]) => { noticeLog.push(parts) }
+const registrar = new CustomerAppRegistration(new CustomerRegistrationService({
+  customers: () => customers,
+  mapping: () => ({
+    read: async () => labels.map(row => ({ ...row })),
+    update: async (label, patch) => {
+      const row = labels.find(item => item.CustomerLabel === label)!
+      Object.assign(row, patch)
+      return row
+    },
+  }),
+  generateId: () => 'customer-' + ++ids,
+  now,
+  random: () => 0,
+}), identities, notices)
+const contact = { customerName: 'Synthetic Customer', address: 'Synthetic Address', email: 'synthetic@example.test' }
+await assert.rejects(registrar.register(pending, { ...contact, phone: '0812345678' }), { status: 409 })
+assert.equal(labels.filter(row => row.CustomerID).length, 0)
+assert.equal((await customers.read()).length, 4)
+
+const results = await Promise.allSettled([
+  registrar.register(bot, { ...contact, phone: '0811111111' }),
+  registrar.register(bot, { ...contact, phone: '0822222222' }),
+])
+assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
+const savedRegistration = results.find(result => result.status === 'fulfilled')
+assert.ok(savedRegistration)
+assert.equal(savedRegistration.value.customerType, null)
+const registered = (await identities.resolve(bot.id))!
+assert.ok(registered.customerId)
+assert.equal((await customers.read()).length, 5)
+assert.deepEqual(labels.filter(row => row.CustomerID).map(row => row.CustomerID), [registered.customerId])
+assert.equal((await customers.readByKeys([registered.customerId]))[0]!.Line, botId)
+assert.equal((await db.query<{ customer_id: string }>('SELECT customer_id FROM ops.persons WHERE id = $1', [personId])).rows[0]!.customer_id, registered.customerId)
+assert.equal((await db.query<{ customer_id: string }>('SELECT customer_id FROM ops.customer_notes WHERE person_id = $1', [personId])).rows[0]!.customer_id, registered.customerId)
+assert.deepEqual(counts, { telegram: 1, line: 1 })
+assert.deepEqual(noticeLog.slice(0, 2).map((args) => (args[1] as { notice: string }).notice).sort(),
+  ['registration-line', 'registration-telegram'])
+assert.equal(noticeLog.every(args => args[0] === 'Customer notice failed' && args.length === 2
+  && Object.keys(args[1] as object).join() === 'notice'), true)
+
+const phoneA = await identities.signIn(lineId('7'))
+const phoneB = await identities.signIn(lineId('8'))
+const duplicatePhone = { ...contact, phone: '0833333333' }
+const phoneAttempts = await Promise.allSettled([registrar.register(phoneA, duplicatePhone), registrar.register(phoneB, duplicatePhone)])
+assert.equal(phoneAttempts.filter(result => result.status === 'fulfilled').length, 1)
+assert.equal((await customers.read()).filter(row => row.Phone === duplicatePhone.phone).length, 1)
+const phoneFailure = phoneAttempts.find(result => result.status === 'rejected')
+assert.equal(phoneFailure?.reason.status, 409)
+assert.equal(phoneFailure?.reason.details?.code, 'duplicate_phone')
+
+const rollbackIdentity = await identities.signIn(lineId('9'))
+await query(`ALTER TABLE ops.customer_identities ADD CONSTRAINT test_refuse_registration
+  CHECK (platform_user_id <> 'U99999999999999999999999999999999' OR status <> 'verified')`)
+await assert.rejects(registrar.register(rollbackIdentity, { ...contact, phone: '0844444444' }))
+assert.equal((await customers.read()).some(row => row.Phone === '0844444444'), false)
+assert.equal((await identities.resolve(rollbackIdentity.id))?.canRegister, true)
+assert.equal((await db.query<{ customer_id: string | null }>(
+  'SELECT p.customer_id FROM ops.persons p JOIN ops.customer_identities i ON p.id=i.person_id WHERE i.id=$1',
+  [rollbackIdentity.id],
+)).rows[0]!.customer_id, null)
+assert.equal(labels.filter(row => row.CustomerID).length, 2)
+
+const booking = new CustomerBooking(() => pool, identities, notices, now, async (id) => ({
+  customerId: id === 'foreign-order' ? 'old' : registered.customerId!, status: 'SUBMITTED',
+}))
+await assert.rejects(booking.create(registered, {
+  appointmentType: 'DELIVERY', appointmentDate: '2027-01-02', timeSlot: '13:00-15:00', orderId: 'foreign-order',
+}), { status: 404 })
+const pickup = { appointmentType: 'PICKUP', appointmentDate: '2027-01-02', timeSlot: '13:00-15:00' }
+for (const invalid of [
+  { timeSlot: '10:00-12:00' }, { timeSlot: 'invalid' }, { appointmentDate: '2027-01-05' },
+  { appointmentDate: '2027-01-17' }, { appointmentDate: '2027-01-01' }, { appointmentDate: '2027-02-30' },
+  { appointmentType: 'DELIVERY' }, { appointmentType: 'DELIVERY', orderId: 'a,b' },
+  { appointmentType: 'PICKUP', orderId: 'own' }, { customerId: 'old' }, { address: 'override' },
+]) await assert.rejects(booking.create(registered, { ...pickup, ...invalid }), { status: invalid.timeSlot === '10:00-12:00'
+  || ['2027-01-05', '2027-01-17', '2027-01-01'].includes(invalid.appointmentDate ?? '') ? 400 : 422 })
+const bookings = await Promise.allSettled([booking.create(registered, pickup), booking.create(registered, pickup)])
+assert.equal(bookings.filter(result => result.status === 'fulfilled').length, 1)
+assert.equal((await booking.list(registered.customerId)).length, 1)
+assert.equal((await booking.list('old')).length, 0)
+assert.equal(counts.telegram, 3)
+const snapshot = await db.query<{ Address: string; Status: string }>('SELECT "Address","Status" FROM app_data."Appointments"')
+assert.equal(JSON.parse(snapshot.rows[0]!.Address).Address, contact.address)
+assert.equal(snapshot.rows[0]!.Status, 'CONFIRMED')
+
+const delivery = { ...pickup, appointmentType: 'DELIVERY', orderId: 'own' }
+await booking.create(registered, delivery)
+await assert.rejects(booking.create(registered, { ...delivery, timeSlot: '18:00-20:00' }), { status: 409 })
+await booking.create(registered, { ...delivery, orderId: 'own-2' })
+await booking.create(registered, { ...delivery, appointmentDate: '2027-01-16', orderId: 'own-3' })
+await assert.rejects(booking.create(registered, { ...delivery, orderId: 'own-4' }), { status: 409 })
+await assert.rejects(booking.create(registered, { ...pickup, appointmentDate: '2027-01-03' }), { status: 409 })
+const updateStatus = (status: string) => query('UPDATE app_data."Appointments" SET "Status" = $1 WHERE "AppointmentDate" > $2', [status, '2027-01-02'])
+for (const status of ['COMPLETED','CANCELLED','NO_SHOW']) {
+  await updateStatus(status)
+  await booking.create(registered, { ...delivery, appointmentDate: '2027-01-16', orderId: 'own-4' })
+}
+await updateStatus('PENDING')
+await assert.rejects(booking.create(registered, { ...delivery, orderId: 'own-5' }), { status: 409 })
+await query('UPDATE app_data."Appointments" SET "DeletedAt" = now() WHERE "AppointmentDate" > $1', ['2027-01-02'])
+await booking.create(registered, { ...delivery, orderId: 'own-5' })
+
+await query("UPDATE ops.customer_identities SET status='revoked', revoked_at=now(), revoked_by='test' WHERE id=$1",[bot.id])
+assert.equal(await identities.resolve(bot.id), null)
+assert.notEqual((await identities.signIn(botId)).id, bot.id)
+assert.equal(await identities.resolve(bot.id), null)
+assert.ok(queries.some(sql => sql.includes('pg_advisory_xact_lock')))
+assert.ok(queries.some(sql => sql.includes(appointmentsTableContract.table) && sql.startsWith('INSERT')))
+assert.equal((await customers.read(new ReadQueryDTO({ where: { CustomerID: 'old' } }))).length, 1)
+await customers.batchAppend([
+  { CustomerID: 'shared-one', Line: lineId('a'), UpdatedBy: 'liff' },
+  { CustomerID: 'shared-two', Line: lineId('a'), UpdatedBy: 'liff' },
+  { CustomerID: 'legacy-revoked', Line: lineId('e'), UpdatedBy: 'liff' },
+  { CustomerID: 'another-binding', Line: lineId('b'), UpdatedBy: 'liff' },
+  { CustomerID: 'another-person-binding', Line: lineId('c'), UpdatedBy: 'liff' },
+  { CustomerID: 'untouched', Line: lineId('d'), UpdatedBy: 'liff' },
+  { CustomerID: 'with-other-person', Line: lineId('f'), UpdatedBy: 'liff' },
+])
+await query("INSERT INTO ops.customer_identities (platform, account_key, platform_user_id, customer_id, created_by, updated_by) VALUES ('line', '@990pnufi', $1, 'old', 'test', 'test')", [lineId('b')])
+await query(`
+  INSERT INTO ops.customer_identities (platform, account_key, platform_user_id, person_id, created_by, updated_by)
+  SELECT 'line', '@990pnufi', $1, id, 'test', 'test' FROM ops.persons WHERE customer_id = 'old'
+`, [lineId('c')])
+
+const revokedLegacy = await identities.signIn(lineId('e'))
+await query("UPDATE ops.customer_identities SET status='revoked', revoked_at=now(), revoked_by='test' WHERE id=$1", [revokedLegacy.id])
+const pendingAfterRevocation = await identities.signIn(lineId('e'))
+await identities.signIn(lineId('f'))
+await query("INSERT INTO ops.persons (customer_id, created_by, updated_by) VALUES ('with-other-person', 'test', 'test')")
+
+async function runBackfill(...args: string[]) {
+  const output: string[] = []
+  await runCustomerIdentityBackfill(args, identities, line => output.push(line))
+  return output.map(line => JSON.parse(line) as { customerId: string; status: string; reason?: string })
+}
+
+const review = await runBackfill()
+assert.deepEqual(review.filter(result => result.status === 'review'), [
+  { customerId: 'another-binding', status: 'review', reason: 'identity_names_another_customer' },
+  { customerId: 'another-person-binding', status: 'review', reason: 'identity_names_another_customer' },
+  { customerId: 'changed', status: 'review', reason: 'updated_or_unknown_origin' },
+  { customerId: 'conflict', status: 'review', reason: 'unassigned_pending_identity' },
+  { customerId: registered.customerId, status: 'review', reason: 'revoked_or_deleted_history' },
+  { customerId: 'legacy-revoked', status: 'review', reason: 'revoked_or_deleted_history' },
+  { customerId: 'shared-one', status: 'review', reason: 'shared_line_id' },
+  { customerId: 'shared-two', status: 'review', reason: 'shared_line_id' },
+  { customerId: 'with-other-person', status: 'review', reason: 'unassigned_pending_identity' },
+])
+assert.deepEqual((await runBackfill('--cutover')).find(row => row.customerId === 'untouched'),
+  { customerId: 'untouched', status: 'review', reason: 'cutover_requires_confirmation' })
+const staff = '--confirmed-by=staff-test'
+await assert.rejects(runBackfill('--confirm=changed'), /requires a staff ID/)
+await assert.rejects(runBackfill('--confirm=changed', '--confirmed-by='), /requires a staff ID/)
+await assert.rejects(runBackfill(staff, '--write'), /requires --confirm/)
+await assert.rejects(runBackfill('--confirm=changed,', staff), /distinct customer IDs/)
+await assert.rejects(runBackfill('--confirm=changed,changed', staff), /distinct customer IDs/)
+await assert.rejects(runBackfill('--confirm=changed,unknown', staff, '--write'), /missing from the legacy candidate list/)
+
+assert.deepEqual(await runBackfill('--confirm=changed,conflict', staff, '--cutover'), [
+  { customerId: 'changed', status: 'eligible' },
+  { customerId: 'conflict', status: 'eligible' },
+])
+assert.equal((await identities.resolve(unrelatedPending.id))?.customerId, null)
+assert.equal((await db.query("SELECT id FROM ops.customer_identities WHERE customer_id IN ('changed', 'untouched')")).rows.length, 0)
+
+assert.deepEqual(await runBackfill('--confirm=shared-one,legacy-revoked,another-binding,another-person-binding', staff, '--write'),
+  review.filter(row => ['shared-one', 'legacy-revoked', 'another-binding', 'another-person-binding'].includes(row.customerId)))
+assert.equal((await identities.resolve(pendingAfterRevocation.id))?.customerId, null)
+assert.deepEqual(await runBackfill('--confirm=with-other-person', staff, '--write'), [
+  { customerId: 'with-other-person', status: 'review', reason: 'customer_already_has_another_person' },
+])
+assert.deepEqual(await runBackfill('--confirm=changed', staff, '--write'), [
+  { customerId: 'changed', status: 'verified' },
+])
+assert.deepEqual(await runBackfill('--confirm=conflict', staff, '--cutover', '--write'), [
+  { customerId: 'conflict', status: 'verified' },
+])
+assert.equal((await identities.resolve(unrelatedPending.id))?.customerId, 'conflict')
+assert.deepEqual((await db.query(`
+  SELECT customer_id, verification_method, verification_basis, verified_by
+  FROM ops.customer_identities WHERE customer_id IN ('changed', 'conflict') ORDER BY customer_id
+`)).rows, ['changed', 'conflict'].map(customer_id => ({
+  customer_id, verification_method: 'legacy_confirmed_by_staff', verification_basis: 'staff_confirmed_legacy_review',
+  verified_by: 'staff-test',
+})))
+assert.deepEqual(await runBackfill('--confirm=changed,conflict', '--confirmed-by=staff-other', '--write', '--cutover'), [
+  { customerId: 'changed', status: 'already_verified' },
+  { customerId: 'conflict', status: 'already_verified' },
+])
+assert.equal((await db.query("SELECT id FROM ops.customer_identities WHERE customer_id IN ('untouched','shared-one','shared-two','legacy-revoked','another-binding','another-person-binding')")).rows.length, 0)
+const existingLine = 'U' + 'ab'.repeat(16)
+const staleLine = 'U' + 'cd'.repeat(16)
+const deletedLine = 'U' + 'ef'.repeat(16)
+const removedLine = 'U' + '01'.repeat(16)
+const stale = await identities.signIn(staleLine)
+assert.equal(stale.canRegister, true)
+await customers.batchAppend([
+  { CustomerID: 'legacy-live-line', CustomerIndex: 'LEX', Line: existingLine },
+  { CustomerID: 'added-after-sign-in', CustomerIndex: 'STL', Line: ' ' + staleLine.toUpperCase() + ' ' },
+  { CustomerID: 'legacy-deleted-line', CustomerIndex: 'DEL', Line: deletedLine, DeletedAt: '2027-01-01 10:00:00' },
+  { CustomerID: 'legacy-removed-line', CustomerIndex: 'REM', Line: removedLine },
+])
+await query('UPDATE app_data."Customers" SET _removed_at = now() WHERE "CustomerID" = $1', ['legacy-removed-line'])
+
+const blocked = await identities.signIn(existingLine)
+assert.equal(blocked.customerId, null)
+assert.equal(blocked.canRegister, false)
+assert.deepEqual(await identities.resolve(blocked.id), blocked)
+assert.deepEqual(await identities.signIn(staleLine), { ...stale, canRegister: false })
+assert.deepEqual(await identities.resolve(stale.id), { ...stale, canRegister: false })
+assert.equal((await identities.signIn(deletedLine)).canRegister, true)
+assert.equal((await identities.signIn(removedLine)).canRegister, true)
+
+const beforeBlockedRegistration = (await customers.read()).length
+const labelsBeforeBlockedRegistration = structuredClone(labels)
+const noticesBeforeBlockedRegistration = { ...counts }
+await assert.rejects(registrar.register(stale, { ...contact, phone: '0876543210' }),
+  { status: 403, message: 'Contact the shop to register' })
+assert.equal((await customers.read()).length, beforeBlockedRegistration)
+assert.deepEqual(labels, labelsBeforeBlockedRegistration)
+assert.deepEqual(counts, noticesBeforeBlockedRegistration)
+assert.equal((await identities.resolve(stale.id))?.customerId, null)
+
+await db.close()
+console.error = consoleError
+console.log('Customer identity migrations, registration, booking and notices passed')

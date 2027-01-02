@@ -53,6 +53,10 @@ server-assigned invoice number. Their responses include the draft status and cal
 Deleting a draft soft-deletes its header and returns its invoice number and deletion confirmation.
 Approval returns the issued status and whether order linking and view refresh succeeded.
 
+Customer login, customer views and invoice-link contracts live in `contracts/customer-auth`,
+`contracts/customer-app` and `contracts/invoice-links`. Customer routes take their owner from the
+session. See [LINE customer login](../../features/customers/customer-login.md).
+
 ## Boundary
 
 API Contract ≠ DB Contract. DB ↔ API mapping belongs to the owning backend module or service. Do not import DB contracts into frontend code.

@@ -41,13 +41,17 @@ Customers query. Ticket lists and garment detail use it for display labels. Miss
 labels until the next refresh. A failed lookup logs the error and returns null labels for that
 read. The next request retries.
 
-Portal live projections use module-owned whole-sheet GViz readers with selected columns
-located by database contract key order. Appointments uses its selected repository, and
-Customers uses its repository when `CUSTOMERS_STORE=supabase`. The portal caches successful
-reads for 60 seconds per source and shares concurrent in-flight requests.
-Other repository reads run live unless a caller caches the result. GViz suppresses minority
-cell types in mixed columns; the portal source parity check reports these losses against
-an explicitly captured grid-reader baseline rather than recovering missing values.
+Customer order, photo and invoice projections select source columns by database contract
+key order. The customer reader caches sheet results for 60 seconds and shares in-flight
+reads. Individual invoice reads bypass this cache so newly issued links can resolve immediately.
+Ownership and invoice visibility are checked on projected source rows. Customers
+and appointments use Postgres for the customer API. GViz can suppress minority types in
+mixed columns and customer projections retain the values that GViz returns.
+
+A `PostgresRepository` may receive a transaction client. Reads and single or batch
+writes use that client until the caller commits or rolls back. Customer registration and
+booking use transaction-scoped advisory locks. Their work on the lock-owning transaction
+uses one pool connection. CustomerIDMapping sheet claims run outside it.
 
 ## Structure
 

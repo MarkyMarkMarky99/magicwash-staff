@@ -2,6 +2,8 @@
 
 Staff register a new customer from `/customers/new`. The server assigns the customer ID and a free three-letter label. Staff never choose the label.
 
+Staff registration shares label allocation and duplicate-phone checks with [LINE registration](customer-login.md).
+
 ## Rules
 
 - `CustomerID` is a new `generateShortId()` value, created before any write.

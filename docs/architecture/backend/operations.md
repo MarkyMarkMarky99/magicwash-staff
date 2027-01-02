@@ -212,53 +212,12 @@ means Out for delivery with no delivered time. Other states use the OrderForm st
 Proof of delivery is the https image path of the newest same-order DELIVERY OrderImages row,
 or null. Packaging Confirm writes WEIGHT or PACK rows; BAG rows without a bag ticket are never bags. This endpoint does not read Appointments.
 
-## Live portal reads
+## Customer API
 
-`server/modules/portal/` exposes read-only `GET /api/portal/orders` and
-`GET /api/portal/invoices`, plus `GET /api/portal/customers/:customerId`, in the normal
-success envelope, without pagination. The customer route returns `{ customer, orders,
-invoices, appointments, packages }` or 404 for a missing customer. Customer and appointment
-projections preserve React GViz scalar/date formats; appointments include every matching
-row. The portal returns a scalar delivery order ID for a single link and null for zero or multiple links.
-Packages port CustomerPackageViewBuild.js, including transaction JSON, running credits,
-and status computed at request time. The gateway supports an explicitly registered nested
-item path for this route. Other three-segment portal paths return 404.
-
-The module reads each whole source sheet once through unauthenticated GViz, selecting only
-required columns derived from database contract key order. All needed sheets load in parallel.
-A module-local singleton caches each sheet for 60 seconds after completion and shares one
-in-flight read across callers. Failures are not cached; the cache clock is injectable in tests.
-Customer and identity filters apply before assembly, with related items/payments restricted
-to those parents. It assembles the Apps Script OrdersView / InvoiceViewSync projections;
-it never reads or writes a materialized view.
-Orders accept optional `customerId` and `orderId`; invoices accept `customerId` and
-`invoiceNumber`. Filters use exact string equality and preserve source invoice/order row order.
-
-The contracts in `contracts/portal/` preserve React GViz field order, scalar values,
-and JSON text, including blank source cells as empty strings inside nested JSON.
-Orders copy physical OrderForm column S (`invoice_id`) to `invoiceNumber` and
-`received_date` to `createdAt`. `syncedAt` is the request assembly date in Asia/Bangkok,
-matching the live view's date-cell precision rather than its historical sync time;
-the envelope `meta.timestamp` provides a full response timestamp.
-GViz date/datetime cells become native Date objects for their Bangkok wall-clock time;
-numbers stay numbers and null source cells become empty strings for assembly. GViz can
-coerce mixed-column values to strings or suppress minority types entirely. The integration
-source parity check accepts the captured old-reader JSON baseline and reports every selected
-column's differences and nonblank-to-empty losses, excluding rows blank across all selected
-columns for alignment. Such losses are not repaired. Normal repository reads remain live.
-Top-level text columns stringify numeric identifiers as the live view's GViz
-response does; nested JSON retains numeric values that GViz returns.
-React's declared date columns become YYYY-MM-DD; native billing-period dates retain
-GViz `Date(...)` values because React does not convert those columns. Native dates
-inside JSON become UTC ISO strings, as Apps Script JSON.stringify serializes Date objects.
-
-Invoice calculations deliberately belong to this module rather than the existing
-InvoiceService: source `net_total` drives subtotal, invoice adjustments round at each
-step, item adjustments keep an unrounded per-unit running amount, and only VERIFIED
-payments affect paidAmount. All non-deleted payments remain visible. DRAFT and other
-non-ISSUED statuses pass through, and cancellation does not zero the computed balance,
-matching InvoiceViewSync.js. Deleted invoices are omitted. Historical materialized-view
-row order, stale rows, and stale calculated values are not reconstructible from live sources.
+`customer-auth` exchanges LINE proof for Firebase sign-in. `customer-app` uses the customer
+gate and reads the active identity for each request. The public `invoice-links` module opens
+a single issued invoice link. Staff issue links through the existing invoice-read roles.
+See [LINE customer login](../../features/customers/customer-login.md) for routes and policies.
 
 ## Department scan and Start
 

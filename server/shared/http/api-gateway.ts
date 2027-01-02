@@ -1,3 +1,4 @@
+import { dispatchCustomer } from './customer-gate.js'
 import { can } from '../../../shared/permissions/permission-table.js'
 import { timingSafeEqual } from 'node:crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
@@ -42,11 +43,13 @@ export class ApiGateway {
       throw ApiError.notFound('Route not found')
     }
 
+    const loader = this.registry[moduleName]
+    if (moduleName === 'customer-app') return dispatchCustomer(req, toApiRequest(req, segments), segments, loader)
+
     const isAuthAction = moduleName === 'auth' && segments.length === 2 && req.method === 'POST'
     const isKeySession = isAuthAction && segments[1] === 'key-session'
     const isInvoicePrint = hasInvoicePrintKey(req, segments)
     if (isAuthAction && segments[1] === 'staff-key' && usesStaffKey(req.headers)) throw ApiError.unauthorized()
-    const loader = this.registry[moduleName]
     const identity = moduleName === 'staff' ? await this.authenticateIdentity(req) : undefined
     const staff = moduleName !== 'staff' && !isKeySession && !isPublicModule(moduleName) && !isInvoicePrint
       ? await this.authenticate(req)
@@ -64,10 +67,12 @@ export class ApiGateway {
     const action = actionName && actions && Object.hasOwn(actions, actionName) ? actions[actionName] : undefined
     const namedItem = segments.length === 2 && routes.namedItems && Object.hasOwn(routes.namedItems, segments[1]!)
       ? routes.namedItems[segments[1]!] : undefined
+    const nestedItems = routes.nestedItems
+    const nestedItem = segments.length === 3 && nestedItems && Object.hasOwn(nestedItems, segments[1]!)
+      ? nestedItems[segments[1]!] : undefined
     const handler = action
       ? segments.length === 4 ? action.item : action.collection
-      : segments.length === 3 && routes.nestedItem?.path === segments[1] ? routes.nestedItem.handler
-        : segments.length === 1 ? routes.collection : segments.length === 2 ? namedItem ?? routes.item : undefined
+      : nestedItem ?? (segments.length === 1 ? routes.collection : segments.length === 2 ? namedItem ?? routes.item : undefined)
     if (!handler) {
       throw ApiError.notFound('Route not found')
     }
@@ -87,7 +92,7 @@ export class ApiGateway {
 }
 
 function isPublicModule(moduleName: string): boolean {
-  return moduleName === 'portal' || moduleName === 'delivery-tracking'
+  return moduleName === 'customer-auth' || moduleName === 'invoice-links' || moduleName === 'delivery-tracking'
 }
 
 function hasInvoicePrintKey(req: VercelRequest, segments: string[]): boolean {

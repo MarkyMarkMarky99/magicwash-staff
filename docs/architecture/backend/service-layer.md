@@ -87,7 +87,9 @@ Approval sets the status to issued and uses the current Bangkok date, then links
 order when present and refreshes InvoicesView. It checks for another live issued invoice
 covering the order. Repeating approval on an issued invoice retries the order link and view
 refresh while preserving its issue date. The response reports which steps succeeded.
-The customer portal omits drafts and their lines.
+Customer app reads and public invoice links omit drafts and their lines. The customer read service
+owns the legacy OrdersView and InvoicesView projections, including balances based on verified
+payments. See [LINE customer login](../../features/customers/customer-login.md).
 
 ## Placement Rule
 

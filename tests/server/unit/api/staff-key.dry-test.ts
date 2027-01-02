@@ -72,7 +72,7 @@ async function google(email: string) {
   return new SignJWT({ email, email_verified: true })
     .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
     .setIssuer(`https://securetoken.google.com/${project}`).setAudience(project)
-    .setExpirationTime('5m').sign(privateKey)
+    .setSubject('firebase-staff').setIssuedAt().setExpirationTime('5m').sign(privateKey)
 }
 
 const gateway = new ApiGateway({

@@ -5,7 +5,6 @@ import { routeRegistry } from '../../../../../server/api/route-registry.js'
 import { apiCatalog } from '../../../../../server/modules/api-contracts/api-catalog.js'
 import { CustomerRegistrationService } from '../../../../../server/modules/customers/customer-registration.service.js'
 import { customerService } from '../../../../../server/modules/customers/customer.module.js'
-import { readPortalSource, reactCell } from '../../../../../server/modules/portal/portal-source-reader.js'
 import type { StaffMember } from '../../../../../server/shared/auth/staff-list.js'
 import { ApiError } from '../../../../../server/shared/http/api-error.js'
 import { ApiGateway } from '../../../../../server/shared/http/api-gateway.js'
@@ -54,7 +53,7 @@ assert.throws(() => createCustomersRepository('invalid'), /CUSTOMERS_STORE/)
     const service = new CustomerRegistrationService({
       customers: () => sheet, mapping: () => labels, generateId: () => 'ab123456', random: () => 0,
     })
-    const before = await readPortalSource('customers')
+    const before = await sheet.read()
     assert.equal(before[0]!.Phone, '0812345678')
     const created = await service.create(request)
     assert.equal(created.customerIndex, 'NEW')
@@ -93,11 +92,6 @@ try {
   const [stored] = await repository.readByKeys(['a'])
   assert.equal(stored?.UpdatedAt, 'Date(2026,3,1,0,0,0)')
   assert.equal(stored?.Phone, '081-234-5678')
-  const portal = await readPortalSource('customers')
-  const portalCustomer = portal.find((row) => row.CustomerID === 'a')!
-  assert.equal(portalCustomer.CustomerName, 'Updated')
-  assert.equal(reactCell(portalCustomer.RegisteredDate, true), '2026-03-02')
-  assert.equal(Object.hasOwn(portalCustomer, 'UpdatedAt'), false)
 
   const labels = mapping()
   const register = new CustomerRegistrationService({ mapping: () => labels, generateId: () => 'cd123456', random: () => 0 })

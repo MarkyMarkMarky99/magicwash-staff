@@ -1,12 +1,10 @@
 import type { VercelRequest } from '@vercel/node'
-import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { bearerToken, verifyFirebaseIdToken } from './firebase-token.js'
 import { ApiError } from '../http/api-error.js'
 import { findStaffById, getStaffList, type StaffMember } from './staff-list.js'
 import { staffKeySchema } from '../../../contracts/auth/auth-api.schema.js'
 import { findStaffIdByKeyHash, findStaffKeyHash, hashStaffKey } from './staff-credentials.js'
 import { isStaffSessionToken, verifyStaffSession } from './staff-session.js'
-
-const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'))
 
 export type StaffAuthenticator = (req: VercelRequest) => Promise<StaffMember>
 
@@ -16,11 +14,6 @@ export interface StaffIdentity {
 }
 
 export type StaffIdentityAuthenticator = (req: VercelRequest) => Promise<StaffIdentity>
-
-function bearerToken(headers: VercelRequest['headers']): string | undefined {
-  const value = headers.authorization
-  return typeof value === 'string' ? /^Bearer (\S+)$/.exec(value)?.[1] : undefined
-}
 
 export function usesStaffKey(headers: VercelRequest['headers']): boolean {
   const token = bearerToken(headers)
@@ -32,28 +25,10 @@ export function rejectMixedStaffCredentials(headers: VercelRequest['headers']): 
 }
 
 export async function verifyStaffToken(req: VercelRequest): Promise<string> {
-  const projectId = process.env.FIREBASE_PROJECT_ID
-  if (!projectId?.trim()) throw new Error('FIREBASE_PROJECT_ID is not set')
-  const token = bearerToken(req.headers)
-  if (!token) throw ApiError.unauthorized()
-
-  let email: string
-  try {
-    const { payload } = await jwtVerify(token, jwks, {
-      issuer: `https://securetoken.google.com/${projectId}`,
-      audience: projectId,
-      algorithms: ['RS256'],
-    })
-    if (typeof payload.email !== 'string' || !payload.email.trim() || payload.email_verified !== true) {
-      throw ApiError.unauthorized()
-    }
-    email = payload.email.trim().toLowerCase()
-  } catch (error) {
-    if (error instanceof ApiError) throw error
-    throw ApiError.unauthorized()
-  }
-
-  return email
+  const payload = await verifyFirebaseIdToken(req.headers)
+  if (payload.sub?.startsWith('customer:') || typeof payload.email !== 'string'
+    || !payload.email.trim() || payload.email_verified !== true) throw ApiError.unauthorized()
+  return payload.email.trim().toLowerCase()
 }
 
 async function requireActiveStaff(staffId: string): Promise<StaffMember> {

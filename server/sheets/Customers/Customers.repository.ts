@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg'
 import type { z } from 'zod'
 import { customersDbContract, type customersRowSchema } from './Customers.db-contract.js'
 import { customersTableContract } from './Customers.table-contract.js'
@@ -29,4 +30,8 @@ export function createCustomersRepository(store: string | undefined): TableRepos
   if (name === 'supabase') return new PostgresRepository({ contract: customersTableContract, pool: getPostgresPool })
   if (name === 'sheet') return new SheetRepository({ contract: customersDbContract })
   throw new Error('CUSTOMERS_STORE must be sheet or supabase')
+}
+
+export function createCustomersTransactionRepository(transaction: Pick<PoolClient, 'query'>) {
+  return new PostgresRepository<CustomersRow>({ contract: customersTableContract, pool: getPostgresPool, transaction })
 }

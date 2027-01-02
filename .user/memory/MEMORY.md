@@ -5,6 +5,7 @@
 - **`feat/invoice-form-overlay`** — implemented WIP held by owner pending browser checks; see `.user/memory/feat-invoice-form-overlay.md`.
 - **`feat/auto-close-stale-orders`** — nightly cron closing stale orders, worktree session in progress; no branch-memory file yet.
 - **`feat/package-credit`** — held by owner pending Preview verification and billing decisions; see `.user/memory/feat-package-credit.md`.
+- **`feat/customer-login`** — phase 1 built and tested, not released; needs owner steps; see `.user/memory/feat-customer-login.md`.
 ## Pending work
 - **Role permissions** — enforced live since 2026-12-09; open items (incl. permission-gap point 5) in `.user/memory/permission-cutover.md`.
 - **Stock-take (temporary)** — owner will ask to remove it; removal steps in `.user/memory/stock-take-removal.md`.
@@ -24,8 +25,8 @@
   - Billing drafts (plan `docs/plans/billing-agent-invoice-writes.md`): Stage 1+2 deployed 2026-12-11; real-chat draft test pending; one thread per bill still open (shared thread leaked old chat into a test draft).
   - Flex chat cards (plan `docs/plans/agent-flex-cards.md`): webapp renderer live; MagicwashAI side (washing pilot, `chat-cards` skill) uncommitted in worktree `C:\MagicwashAI-flex-cards` pending the real-AI test and owner OK to rebuild.
   - Approve a test order to check the `TAG-...-TAG-PHOTO` ticket and its EARN row.
-- **Appointments on Supabase** — open: DB role limited to `app_data`, LINE app to this API, public `/api/portal` routes; see `docs/features/appointments/sheet-sync.md`. Drag untried on a real phone.
-- **Customers on Supabase** — open: way for old customers to link LINE, chatbot registration and booking API; the 28 duplicate codes stay as they are (owner); see `docs/features/customers/sheet-sync.md`.
+- **Appointments on Supabase** — open: DB role limited to `app_data`; see `docs/features/appointments/sheet-sync.md`. Drag untried on a real phone.
+- **Customers on Supabase** — open: linking old customers and the chatbot (phases 2-4 of `docs/plans/customer-login.md`); the 28 duplicate codes stay as they are (owner); see `docs/features/customers/sheet-sync.md`.
 - **Multi-order delivery appointments** — see `docs/features/appointments/delivery-orders.md`; the secretary skill still links 2+ orders for KLX only.
 - **AI due-date rescheduling** — น้องนัดหมาย 08:15/20:15 (MagicwashAI `due-dates.mjs`); next: watch first live runs, owner decides the asked orders.
 - **Corporate count-sheet order** — see `docs/features/orders/corporate-order-form.md`
@@ -130,7 +131,7 @@
   - Re-run `frontend-data-boundaries.dry-test.ts` after addressing the payment form's Firebase Storage import.
 - **Auth, UX, and documentation**
   - Browser-test the popup-blocked redirect fallback from a home-screen icon/LINE.
-  - Verify Firebase Storage rules, Sheets link-sharing, and deployment sign-in settings after login lockdown.
+  - URGENT: Firebase Storage is open to anyone (list, write, delete; checked 2027-01-02); owner must change the rules, see `docs/plans/customer-login.md`. Also verify Sheets link-sharing and deployment sign-in settings after login lockdown.
   - Deferred by owner: security review SEC-01 KPI re-credit by reopening tickets, SEC-02 formula text in sheets, SEC-03 bulk photo reassign across orders.
   - Confirm Preview sign-in on an authorized host before testing `feat/package-credit`.
   - Public apex shop site awaits owner content: services, area, hours, contact, and logo.
@@ -143,8 +144,7 @@
   - Resume held comment-cleanup decisions after a canonical cache convention exists; see `.user/memory/doc-comment-docs-work.md`.
 - **Verification and cleanup**
   - Browser-verify appointment creation without a customer location in Preview.
-  - Decide: delete `src/features/orders/utils/order-price-list-items.ts` (no caller) + test; `output/price-list-images/generated/*.jpg` in repo or `.gitignore`.
-  - Delete `docs/plans/scroll-region.md` and `docs/plans/overlay-frame.md` once unreferenced.
+  - Decide: delete `src/features/orders/utils/order-price-list-items.ts` (no caller) + test; `output/price-list-images/generated/*.jpg` in repo or `.gitignore`; delete `docs/plans/scroll-region.md` and `docs/plans/overlay-frame.md` once unreferenced.
   - Two allowlisted cross-feature imports remain (`PriceListItemPicker` in invoices and orders); reopen only when a third feature needs it.
   - `ListContainer`: header is a non-focusable `div` without `aria-expanded`; browser-check search, theme consistency, and the order-detail dropdown at the bottom edge.
   - Delete sheet test data: `Items` `ITM-0099` / `2e6b91d2`; `OrderForm` `246fde2b`, `cc4d375e`, `f68ae08d`; `LaundryPhotos` `QK0H9DT1`, `a260b2b1`, `1b7649ba`; `AfterPhoto` `0aacd052`; soft-deleted live-test rows `OrderGarments` `8f88c37d`, `LaundryItemPhotos` `ad0806c7`, `LaundryItems` `ZZTEST02`–`ZZTEST05`.

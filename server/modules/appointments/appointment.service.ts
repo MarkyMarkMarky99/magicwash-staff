@@ -1,3 +1,4 @@
+import { ReadQueryDTO } from '../../shared/dtos/read-query.dto.js'
 import { parseOrThrow } from '../../shared/http/validate.js'
 import type { z } from 'zod'
 import type { RepositoryTransformer } from '../../shared/repositories/base.repository.js'
@@ -57,8 +58,9 @@ export type AppointmentSheetRepository = Pick<
   TableRepository<AppointmentSheetDbRow>, 'read' | 'readByKeys' | 'append' | 'update' | 'updateMany'
 >
 
+type DeliveryOrderReader = (id: string) => Promise<Pick<Awaited<ReturnType<WorkOrderService['getHeader']>>, 'customerId' | 'status'>>
 type DeliveryOrderPort = Pick<WorkOrderService, 'update' | 'closeOpenTicketsForCompletedOrder'> & {
-  getHeader(id: string): Promise<Pick<Awaited<ReturnType<WorkOrderService['getHeader']>>, 'customerId' | 'status'>>
+  getHeader: DeliveryOrderReader
 }
 
 export interface AppointmentServiceOptions {
@@ -69,6 +71,7 @@ export interface AppointmentServiceOptions {
   transformer?: RepositoryTransformer
   generateAppointmentId?: () => string
   workOrders?: DeliveryOrderPort
+  deliveryOrderReader?: DeliveryOrderReader
 }
 
 export class AppointmentService extends BaseCrudService<
@@ -85,6 +88,7 @@ export class AppointmentService extends BaseCrudService<
 > {
   private readonly appointmentRepository: () => AppointmentSheetRepository
   private readonly workOrders?: DeliveryOrderPort
+  private readonly readDeliveryOrder?: DeliveryOrderReader
   private readonly generateAppointmentId: () => string
 
   constructor(input: AppointmentServiceOptions) {
@@ -98,7 +102,14 @@ export class AppointmentService extends BaseCrudService<
     })
     this.appointmentRepository = repository
     this.workOrders = input.workOrders
+    this.readDeliveryOrder = input.deliveryOrderReader
     this.generateAppointmentId = input.generateAppointmentId ?? defaultAppointmentId
+  }
+
+  readForCustomer(customerId: string) {
+    return this.appointmentRepository().read(new ReadQueryDTO<Partial<AppointmentSheetDbRow>>({
+      where: { CustomerID: customerId },
+    }))
   }
 
   override async update(id: string, payload: unknown): Promise<AppointmentUpdateResponse> {
@@ -215,9 +226,9 @@ export class AppointmentService extends BaseCrudService<
     if (!isDelivery(appointmentType)) {
       throw ApiError.badRequest('Only delivery appointments can link delivery orders')
     }
-    const workOrders = await this.deliveryWorkOrders()
+    const read = this.readDeliveryOrder ?? ((id: string) => this.deliveryWorkOrders().then((service) => service.getHeader(id)))
     for (const id of ids) {
-      const order = await this.readCustomerOrder(workOrders, id, customerId)
+      const order = await this.readCustomerOrder(read, id, customerId)
       if (order.status === 'CANCELLED') {
         throw ApiError.badRequest(`Delivery order '${id}' is cancelled`)
       }
@@ -226,7 +237,7 @@ export class AppointmentService extends BaseCrudService<
 
   private async completeOrder(orderId: string, customerId: string, updatedBy: string): Promise<void> {
     const workOrders = await this.deliveryWorkOrders()
-    const order = await this.readCustomerOrder(workOrders, orderId, customerId)
+    const order = await this.readCustomerOrder((id) => workOrders.getHeader(id), orderId, customerId)
     if (order.status === 'CANCELLED') return
     const { withStockTakeFreezeGuard } = await import('../../shared/services/stock-take-freeze.js')
     await withStockTakeFreezeGuard(async () => {
@@ -238,8 +249,8 @@ export class AppointmentService extends BaseCrudService<
     })
   }
 
-  private async readCustomerOrder(workOrders: DeliveryOrderPort, id: string, customerId: string | undefined) {
-    const order = await workOrders.getHeader(id).catch((error: unknown) => {
+  private async readCustomerOrder(read: DeliveryOrderReader, id: string, customerId: string | undefined) {
+    const order = await read(id).catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 404) {
         throw ApiError.badRequest(`Delivery order '${id}' does not exist`)
       }

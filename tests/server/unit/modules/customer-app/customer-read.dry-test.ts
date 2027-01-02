@@ -2,13 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import vm from 'node:vm'
-import { assemblePortalInvoices, assemblePortalOrders, type SourceRow } from '../../../../../server/modules/portal/portal.mapper.js'
-import { PortalService } from '../../../../../server/modules/portal/portal.service.js'
-import { createPortalRoutes } from '../../../../../server/modules/portal/portal.module.js'
-import { portalInvoicesApi, portalOrdersApi } from '../../../../../contracts/portal/portal-api.schema.js'
-import { ApiGateway } from '../../../../../server/shared/http/api-gateway.js'
-import { routeRegistry } from '../../../../../server/api/route-registry.js'
-import type { VercelRequest } from '@vercel/node'
+import { assembleCustomerInvoices, assembleCustomerOrders, type SourceRow } from '../../../../../server/modules/customer-app/customer-read.mapper.js'
+import { CustomerReadService } from '../../../../../server/modules/customer-app/customer-read.service.js'
+import { customerInvoicesApi, customerOrdersApi } from '../../../../../contracts/customer-app/customer-read-api.schema.js'
 
 const now = new Date('2026-10-03T18:30:00Z')
 function nativeDates(rows: SourceRow[]): void {
@@ -32,19 +28,19 @@ const orderItems: SourceRow[] = [
   { id: 'ignored', order_id: null },
 ]
 nativeDates([...orders, ...orderItems])
-const orderResult = assemblePortalOrders(orders, orderItems, now)
+const orderResult = assembleCustomerOrders(orders, orderItems, now)
 assert.deepEqual(orderResult.map((row) => row.orderId), ['second', 'first'])
 assert.equal(orderResult[0]!.itemsJson, '[{"id":"b","item_id":"","description":"","quantity":0,"price":"","credits_used":"","category":"","service_type":"","special_instructions":""},{"id":"a","item_id":"","description":"","quantity":2,"price":"","credits_used":0,"category":"","service_type":"","special_instructions":""}]')
 assert.equal(orderResult[0]!.invoiceNumber, 'INV')
 assert.equal(orderResult[0]!.createdAt, '2026-10-02')
 assert.equal(orderResult[0]!.dueDate, null)
 assert.equal(orderResult[0]!.syncedAt, '2026-10-04')
-assert.deepEqual(Object.keys(orderResult[0]!), Object.keys(portalOrdersApi.response.list.shape))
-const numericIds = assemblePortalOrders([{ id: 123, customer_id: 456, quantity: 1 }], [{ id: 789, order_id: 123 }], now)[0]!
+assert.deepEqual(Object.keys(orderResult[0]!), Object.keys(customerOrdersApi.response.list.shape).filter(key => key !== "photos"))
+const numericIds = assembleCustomerOrders([{ id: 123, customer_id: 456, quantity: 1 }], [{ id: 789, order_id: 123 }], now)[0]!
 assert.equal(numericIds.orderId, '123', 'GViz exposes numeric identifiers in text columns as strings')
 assert.equal(numericIds.customerId, '456')
 assert.equal(JSON.parse(numericIds.itemsJson)[0].id, 789, 'JSON retains the original numeric cell type')
-assert.equal(assemblePortalOrders([{ id: 'numeric', customer_id: 1.2345e24, quantity: 1 }], [], now)[0]!.customerId, '1.2345E+24')
+assert.equal(assembleCustomerOrders([{ id: 'numeric', customer_id: 1.2345e24, quantity: 1 }], [], now)[0]!.customerId, '1.2345E+24')
 
 const invoice: SourceRow = {
   invoice_number: 'INV', status: 'ISSUED', billing_type: 'CYCLE',
@@ -73,7 +69,7 @@ const payments: SourceRow[] = [
   { invoice_number: 'INV', amount: 20, status: 'CANCELLED', created_at: '2026-10-04T09:00:00+07:00' },
 ]
 nativeDates([invoice, ...items, ...payments])
-const invoiceResult = assemblePortalInvoices([invoice], items, payments, now)[0]!
+const invoiceResult = assembleCustomerInvoices([invoice], items, payments, now)[0]!
 assert.equal(invoiceResult.subtotal, 40.32)
 assert.equal(invoiceResult.paidAmount, 4)
 assert.equal(invoiceResult.status, 'PARTIALLY_PAID')
@@ -83,54 +79,41 @@ assert.deepEqual(JSON.parse(invoiceResult.itemsJson).map((item: SourceRow) => it
 assert.equal(JSON.parse(invoiceResult.itemsJson)[1].sourceItemId, '')
 assert.deepEqual(JSON.parse(invoiceResult.paymentsJson).map((payment: SourceRow) => payment.status), ['PENDING', 'FAILED', 'VERIFIED', 'VERIFIED', 'CANCELLED'])
 assert.equal(JSON.parse(invoiceResult.paymentsJson)[3].paidAt, '2026-10-03T02:00:00.000Z')
-assert.deepEqual(Object.keys(invoiceResult), Object.keys(portalInvoicesApi.response.list.shape))
-assert.equal(assemblePortalInvoices([{ ...invoice, deleted_at: 'x' }], items, payments, now).length, 0)
+assert.deepEqual(Object.keys(invoiceResult), Object.keys(customerInvoicesApi.response.list.shape))
+assert.equal(assembleCustomerInvoices([{ ...invoice, deleted_at: 'x' }], items, payments, now).length, 0)
 for (const status of ['DRAFT', 'CANCELLED', 'VOID', 'UNKNOWN']) {
-  const row = assemblePortalInvoices([{ ...invoice, status }], items, payments, now)[0]!
+  const row = assembleCustomerInvoices([{ ...invoice, status }], items, payments, now)[0]!
   assert.equal(row.status, status)
   assert.equal(row.balanceDue, invoiceResult.balanceDue)
 }
-assert.equal(assemblePortalInvoices([invoice], items, [], now)[0]!.status, 'OVERDUE')
-assert.equal(assemblePortalInvoices([invoice], items, [], new Date('2026-10-03T16:59:00Z'))[0]!.status, 'UNPAID')
-assert.equal(assemblePortalInvoices([{ ...invoice, due_date: 'invalid' }], [], [], now)[0]!.status, 'UNPAID')
-assert.equal(assemblePortalInvoices([invoice], items, [{ invoice_number: 'INV', status: 'VERIFIED', amount: 1000 }], now)[0]!.status, 'PAID')
-assert.equal(assemblePortalInvoices([{ ...invoice, customer: '[]', adjustments: 'null' }], [], [], now)[0]!.customerJson, '{}')
+assert.equal(assembleCustomerInvoices([invoice], items, [], now)[0]!.status, 'OVERDUE')
+assert.equal(assembleCustomerInvoices([invoice], items, [], new Date('2026-10-03T16:59:00Z'))[0]!.status, 'UNPAID')
+assert.equal(assembleCustomerInvoices([{ ...invoice, due_date: 'invalid' }], [], [], now)[0]!.status, 'UNPAID')
+assert.equal(assembleCustomerInvoices([invoice], items, [{ invoice_number: 'INV', status: 'VERIFIED', amount: 1000 }], now)[0]!.status, 'PAID')
+assert.equal(assembleCustomerInvoices([{ ...invoice, customer: '[]', adjustments: 'null' }], [], [], now)[0]!.customerJson, '{}')
 
-let reads = 0
-let liveOrders = orders
-const reader = (rows: () => SourceRow[]) => () => ({ read: async () => { reads++; return rows() } })
-const service = new PortalService({
-  customers: reader(() => []), appointments: reader(() => []), customerPackages: reader(() => []),
-  packages: reader(() => []), packageTransactions: reader(() => []),
-  orders: reader(() => liveOrders), orderItems: reader(() => orderItems),
-  invoices: reader(() => [invoice, { ...invoice, invoice_number: 'DRAFT-1', status: ' draft ' }]),
-  invoiceItems: reader(() => [...items, { invoice_number: 'DRAFT-1', description: 'Draft-only item' }]),
-  payments: reader(() => payments),
+const reader = (rows: SourceRow[]) => () => ({ read: async () => rows })
+const service = new CustomerReadService({
+  orders: reader(orders), orderItems: reader(orderItems),
+  invoices: reader([invoice, { ...invoice, invoice_number: 'DRAFT-1', status: ' draft ' }]),
+  invoiceItems: reader([...items, { invoice_number: 'DRAFT-1', description: 'Draft-only item' }]),
+  payments: reader(payments),
+  photos: reader([
+    { order_id: 'second', image_url: 'https://drive.google.com/thumbnail?id=synthetic', notes: 'Front' },
+    { order_id: 'first', image_url: 'https://example.test/eliminated', deleted_at: 'deleted' },
+  ]),
 }, () => now)
-assert.equal((await service.orders({ customerId: 'C', orderId: 'second' })).length, 1)
-assert.equal((await service.orders({ customerId: ' C' })).length, 0)
-assert.equal((await service.invoices({ invoiceNumber: ' INV' })).length, 0)
-assert.equal((await service.invoices({ customerId: 'C', invoiceNumber: 'INV' })).length, 1)
-assert.deepEqual((await service.invoices({ customerId: 'C' })).map((row) => row.invoiceNumber), ['INV'])
-assert.equal((await service.invoices({ invoiceNumber: 'DRAFT-1' })).length, 0)
-const beforeInvalid = reads
-await assert.rejects(service.orders({ customerId: ['C'] }))
-await assert.rejects(service.invoices({ invoiceNumber: 123 }))
-assert.equal(reads, beforeInvalid)
-assert.equal((await service.orders({ customerId: '' })).length, 0)
-liveOrders = [{ id: 'new', quantity: 1 }]
-assert.equal((await service.orders({}))[0]!.orderId, 'new')
-const routes = createPortalRoutes(service)
-const gateway = new ApiGateway({ portal: async () => routes }, async () => { throw new Error('unexpected authentication') })
-const request = (url: string, method = 'GET', query = {}) => ({ url, method, query, headers: {} }) as VercelRequest
-const response = await gateway.handleRequest(request('/api/portal/orders'))
-assert.equal(response.status, 200)
-assert.equal((response.body as { success: boolean }).success, true)
-assert.equal((await gateway.handleRequest(request('/api/portal/invoices'))).status, 200)
-assert.equal((await gateway.handleRequest(request('/api/portal/orders', 'POST'))).status, 405)
-assert.equal((await gateway.handleRequest(request('/api/portal/nope'))).status, 404)
-assert.equal((await gateway.handleRequest(request('/api/portal/invoices', 'GET', { customerId: ['C'] }))).status, 422)
-assert.ok((await routeRegistry.portal()).item)
+assert.equal((await service.orders('C', 'second')).length, 1)
+assert.equal((await service.orders(' C')).length, 0)
+await assert.rejects(service.order('foreign', 'second'), { status: 404 })
+await assert.rejects(service.invoice('INV', 'foreign'), { status: 404 })
+await assert.rejects(service.invoice('DRAFT-1'), { status: 404 })
+assert.equal((await service.invoice('INV', 'C')).invoiceNumber, 'INV')
+assert.deepEqual((await service.invoices('C')).map((row) => row.invoiceNumber), ['INV'])
+assert.deepEqual((await service.order('C', 'second')).photos, [{ imageUrl: 'https://lh3.googleusercontent.com/d/synthetic', label: 'Front' }])
+assert.deepEqual((await service.order('C', 'first')).photos, [])
+assert.equal((await service.orders('')).length, 0)
+customerOrdersApi.response.list.parse(await service.order('C', 'second'))
 
 // Optional direct oracle against the read-only Apps Script checkout.
 const scriptDirectory = process.argv[2]
@@ -160,7 +143,7 @@ if (scriptDirectory) {
       const expected = sandbox.invoiceViewBuildRecord_(parsed, parsedItems, parsedPayments, now)
       for (const field of ['billingPeriodStart', 'billingPeriodEnd', 'issuedDate', 'dueDate']) expected[field] = scriptDateCell(expected[field])
       for (const field of ['issuedDate', 'dueDate']) expected[field] = field === 'issuedDate' ? '2026-10-01' : '2026-10-03'
-      assert.deepEqual(assemblePortalInvoices([input], items, payments, now)[0], JSON.parse(JSON.stringify(expected)))
+      assert.deepEqual(assembleCustomerInvoices([input], items, payments, now)[0], JSON.parse(JSON.stringify(expected)))
     }
   }
   const fields = ['id', 'order_id', 'item_id', 'description', 'quantity', 'price', 'credits_used', 'timestamp', 'category', 'service_type', 'special_instructions']
@@ -169,4 +152,4 @@ if (scriptDirectory) {
   sandbox.runInvoiceViewSyncDryTests()
   console.log('Original Apps Script oracle: 20 invoice cases, order JSON parity, and 4 script dry tests passed')
 }
-console.log('Portal projection, live reads, exact filters, validation, routes, and envelope checks passed')
+console.log('Customer order, photo, and invoice projections passed')

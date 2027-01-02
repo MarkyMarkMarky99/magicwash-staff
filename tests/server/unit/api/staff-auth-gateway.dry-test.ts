@@ -56,7 +56,7 @@ function gateway(authenticate: StaffAuthenticator, authenticateIdentity?: StaffI
       collection: new ApiHandler({ GET: (req) => ({ status: 200, body: req.staff }), POST: (req) => ({ status: 200, body: req.staff }) }),
       item: new ApiHandler({ GET: (req) => ({ status: 200, body: req.staff }) }),
     }),
-    portal: async () => ({
+    'delivery-tracking': async () => ({
       collection: new ApiHandler({ GET: (req) => ({ status: 200, body: req.staff }) }),
     }),
     staff: async () => ({
@@ -102,7 +102,7 @@ assert.deepEqual(allowed.body, staff)
 assert.equal(authCalls, 15)
 
 const callsBeforePublic = authCalls
-assert.equal((await api.handleRequest(request('/api/portal'))).status, 200)
+assert.equal((await api.handleRequest(request('/api/delivery-tracking'))).status, 200)
 assert.equal((await api.handleRequest(request('/api/unknown'))).status, 404)
 assert.equal(authCalls, callsBeforePublic)
 

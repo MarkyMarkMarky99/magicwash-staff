@@ -1,6 +1,7 @@
 import permissionExport from './permissions-v4-v16.json' with { type: 'json' }
 
 const routeMappings: Readonly<Record<string, readonly string[]>> = {
+  'GET /invoices/:id': ['GET /invoices/:id', 'GET /invoices/:id/link'],
   'DELETE /order-intakes/:id/garments/:garmentId': ['DELETE /order-intakes/:orderId/garments/:photoId'],
   'POST /order-intakes/garments': ['POST /order-intakes/:orderId/garments'],
   'POST /order-intakes/approve': ['POST /order-intakes/:orderId/approve'],

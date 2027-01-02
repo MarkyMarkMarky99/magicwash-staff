@@ -7,30 +7,22 @@ import {
   WriteTransportError,
 } from '../write-errors.js'
 import { deletedRow, prepareAppend, preparePatch, readRow, storageValues, updatedRow, type Row } from './sheet-compat.js'
+import { isServerRejection, sqlState } from './sql-errors.js'
 import { SqlBuilder, transactionQueries, type SqlQuery } from './sql-builder.js'
 
 type Operation = 'APPEND' | 'UPDATE' | 'DELETE'
 
-function sqlState(error: unknown): string {
-  return typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : 'no code'
-}
-
-function isServerRejection(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null || !('code' in error) || typeof error.code !== 'string') return false
-  if (error.code === '40003' || error.code.startsWith('08') || /^57P0[1-4]$/.test(error.code)) return false
-  if ('severity' in error) return error.severity === 'ERROR' && /^[0-9A-Z]{5}$/.test(error.code)
-  return /^\d{2}[0-9A-Z]{3}$/.test(error.code)
-}
-
 export class PostgresRepository<T extends object> implements TableRepository<T> {
   private readonly contract: TableContract<T>
   private readonly pool: () => Pool
+  private readonly transaction?: Pick<PoolClient, 'query'>
   private readonly now: () => Date
   private readonly sql: SqlBuilder<T>
 
-  constructor(input: { contract: TableContract<T>; pool: () => Pool; now?: () => Date }) {
+  constructor(input: { contract: TableContract<T>; pool: () => Pool; transaction?: Pick<PoolClient, 'query'>; now?: () => Date }) {
     this.contract = input.contract
     this.pool = input.pool
+    this.transaction = input.transaction
     this.now = input.now ?? (() => new Date())
     this.sql = new SqlBuilder(input.contract)
   }
@@ -45,7 +37,7 @@ export class PostgresRepository<T extends object> implements TableRepository<T> 
   }
 
   private async readRows(query: SqlQuery): Promise<Partial<T>[]> {
-    const pool = this.pool()
+    const pool = this.transaction ?? this.pool()
     let result: QueryResult<Row>
     try {
       result = await pool.query<Row>(query)
@@ -112,6 +104,13 @@ export class PostgresRepository<T extends object> implements TableRepository<T> 
 
     const statements = prepared.map(({ key, patch }, index) => ({ key, index, query: this.sql.update(key, patch) }))
     statements.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+    if (this.transaction) {
+      const rows: Row[] = []
+      for (const { index, query } of statements) {
+        rows[index] = this.requireRow(await this.runWrite('UPDATE', query), 'UPDATE')
+      }
+      return rows.map((row) => updatedRow(this.contract, row))
+    }
     const client = await this.connect('UPDATE')
     const rows: Row[] = []
     let phase: 'begin' | 'statements' | 'commit' = 'begin'
@@ -176,6 +175,13 @@ export class PostgresRepository<T extends object> implements TableRepository<T> 
   }
 
   private async runWrite(operation: Operation, query: SqlQuery): Promise<QueryResult<Row>> {
+    if (this.transaction) {
+      try {
+        return await this.transaction.query<Row>(query)
+      } catch (error) {
+        throw this.mapWriteError(operation, error, false)
+      }
+    }
     const client = await this.connect(operation)
     let discard = false
     try {

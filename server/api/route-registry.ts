@@ -16,8 +16,12 @@ export const routeRegistry = {
     import('../modules/attendance/attendance.module.js').then((module) => module.attendanceRoutes),
   staff: (): ReturnType<RouteLoader> =>
     import('../modules/staff/staff.module.js').then((module) => module.staffRoutes),
-  portal: (): ReturnType<RouteLoader> =>
-    import('../modules/portal/portal.module.js').then((module) => module.portalRoutes),
+  'customer-auth': (): ReturnType<RouteLoader> =>
+    import('../modules/customer-auth/customer-auth.module.js').then((module) => module.customerAuthRoutes),
+  'customer-app': (): ReturnType<RouteLoader> =>
+    import('../modules/customer-app/customer-app.module.js').then((module) => module.customerAppRoutes),
+  'invoice-links': (): ReturnType<RouteLoader> =>
+    import('../modules/invoice-links/invoice-links.module.js').then((module) => module.invoiceLinkRoutes),
   'delivery-tracking': (): ReturnType<RouteLoader> =>
     import('../modules/delivery-tracking/delivery-tracking.module.js').then(
       (module) => module.deliveryTrackingRoutes,

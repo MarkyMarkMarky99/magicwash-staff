@@ -1,3 +1,4 @@
+import { invoiceLinkSchema } from '../../../contracts/invoice-links/invoice-links-api.schema.js'
 import type { z, ZodSchema } from 'zod'
 import { activeOrderRowSchema } from '../../../contracts/active-orders/active-order-api.schema.js'
 import { afterPhotoApiContract as afterPhotos, afterPhotoReassignResponseSchema, afterPhotoReassignSchema } from '../../../contracts/after-photos/after-photo-api.schema.js'
@@ -114,6 +115,7 @@ export const apiCatalog = [
   route('GET', '/invoices', 'List invoices.', { query: invoices.query.list, response: invoices.response.list }),
   route('GET', '/invoices/:id', 'Get an invoice with its items and payments.', { response: invoices.response.detail }),
   route('POST', '/invoices', 'Create an invoice.', { body: invoices.request.create, response: createInvoiceResponseSchema }),
+  route('GET', '/invoices/:id/link', 'Get the customer-facing link for an invoice.', { response: invoiceLinkSchema }),
   route('PATCH', '/invoices/:id', 'Update an invoice’s status.', { body: invoices.request.update, response: invoices.response.update }),
   route('POST', '/invoice-drafts', 'Create a DRAFT invoice.', { body: invoiceDraftWriteSchema, response: invoiceDraftWriteResponseSchema }),
   route('PUT', '/invoice-drafts/:id', 'Edit a DRAFT invoice.', { body: invoiceDraftWriteSchema, response: invoiceDraftWriteResponseSchema }),

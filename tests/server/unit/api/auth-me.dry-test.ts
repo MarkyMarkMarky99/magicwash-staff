@@ -49,7 +49,7 @@ try {
       .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
       .setIssuer(`https://securetoken.google.com/${projectId}`)
       .setAudience(projectId)
-      .setExpirationTime('5m')
+      .setSubject('firebase-staff').setIssuedAt().setExpirationTime('5m')
       .sign(privateKey)
     const req = request('GET', '/api/auth/me')
     req.headers.authorization = `Bearer ${token}`

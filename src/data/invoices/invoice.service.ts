@@ -1,3 +1,5 @@
+import type { z } from 'zod'
+import { invoiceLinkSchema } from '@contracts/invoice-links/invoice-links-api.schema'
 import {
   createInvoiceResponseSchema,
   invoiceListQuerySchema,
@@ -6,7 +8,7 @@ import {
 } from '@contracts/invoices/invoice-api.schema'
 import type { InvoiceFilter } from './invoice-filter.types'
 import type { InvoiceListItemDto, InvoiceListResponseDto } from './invoices.types'
-import { apiGetList } from '@/shared/api/api-client'
+import { apiGet, apiGetList } from '@/shared/api/api-client'
 import { invalidate } from '@/shared/api/response-cache'
 import { authFetch } from '@/shared/api/firebase-auth'
 import { synthesizeNetworkFailureOutcome } from './invoice-outcome.utils'
@@ -89,4 +91,11 @@ export async function createInvoice(request: CreateInvoiceRequest): Promise<Crea
   }
   invalidateInvoiceCaches(parsed.data)
   return parsed.data
+}
+
+export function getInvoiceLink(invoiceNumber: string) {
+  return apiGet<z.infer<typeof invoiceLinkSchema>>(
+    INVOICES_ENDPOINT + '/' + encodeURIComponent(invoiceNumber) + '/link',
+    { requireFresh: true },
+  )
 }

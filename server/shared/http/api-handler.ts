@@ -1,3 +1,4 @@
+import type { CustomerIdentity } from '../repositories/customer-identity.repository.js'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { StaffMember } from '../auth/staff-list.js'
 import { z } from 'zod'
@@ -19,6 +20,7 @@ export interface ApiHandlerRequest<TQuery extends ApiQueryParams = ApiQueryParam
   body: TBody
   headers: Record<string, string | string[] | undefined>
   params: Record<string, string> // route path params, e.g. /appointments/:id
+  customer?: CustomerIdentity
   staff?: StaffMember
   email?: string
 }

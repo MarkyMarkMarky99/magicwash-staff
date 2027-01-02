@@ -55,7 +55,7 @@ async function google(role: string) {
   const token = await new SignJWT({ email: role + '@example.test', email_verified: true })
     .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
     .setIssuer('https://securetoken.google.com/' + project).setAudience(project)
-    .setExpirationTime('5m').sign(privateKey)
+    .setSubject('firebase-staff').setIssuedAt().setExpirationTime('5m').sign(privateKey)
   return { authorization: 'Bearer ' + token }
 }
 
@@ -65,7 +65,7 @@ for (const [moduleName, load] of Object.entries(routeRegistry)) {
   const routes = await load()
   const slots: [string, ApiHandler | undefined][] = [['', routes.collection], ['/:id', routes.item]]
   for (const [name, handler] of Object.entries(routes.namedItems ?? {})) slots.push(['/' + name, handler])
-  if (routes.nestedItem) slots.push(['/' + routes.nestedItem.path + '/:id', routes.nestedItem.handler])
+  for (const [name, handler] of Object.entries(routes.nestedItems ?? {})) slots.push(['/' + name + '/:id', handler])
   for (const [name, action] of Object.entries(routes.itemActions ?? {})) {
     slots.push(['/:id/' + name, action.collection], ['/:id/' + name + '/:id', action.item])
   }
@@ -96,11 +96,11 @@ for (const [index, role] of roles.entries()) {
   for (const headers of [bearer, { 'x-api-key': keys[index] }]) {
     for (const { method, path, grant } of routeInventory) {
       const samplePath = path.replace(/:\w+/g, 'sample-id')
-      const publicRoute = samplePath.startsWith('/portal/') || samplePath.startsWith('/delivery-tracking/')
+      const publicRoute = /^\/(delivery-tracking|invoice-links|customer-auth|customer-app)\//.test(samplePath)
       const noStaff = publicRoute || path === '/auth/key-session'
       const hasKey = 'x-api-key' in headers
       const dispatched = grant === 'exempt' || role === 'admin' || grant.split(',').includes(role)
-      const expected = path === '/auth/staff-key' && hasKey ? 401 : dispatched ? 200 : 403
+      const expected = samplePath.startsWith('/customer-app/') || (path === '/auth/staff-key' && hasKey) ? 401 : dispatched ? 200 : 403
       const result = await call(method, samplePath, headers)
       const description = [role, hasKey ? 'key' : 'Google', method, samplePath].join(' ')
       assert.equal(result.status, expected, description)
@@ -110,9 +110,10 @@ for (const [index, role] of roles.entries()) {
   }
 }
 
-for (const { method, path } of routeInventory.filter(row => /^\/(portal|delivery-tracking)\//.test(row.path))) {
+for (const { method, path } of routeInventory.filter(row => /^\/(delivery-tracking|invoice-links|customer-auth)\//.test(row.path))) {
   assert.equal((await call(method, path.replace(/:\w+/g, 'sample-id'))).status, 200)
 }
+assert.equal((await call('GET', '/portal/orders')).status, 404)
 const onboard = await google('unlisted')
 assert.equal((await call('GET', '/staff/me', onboard)).status, 200)
 assert.equal((await call('POST', '/staff', onboard)).status, 200)

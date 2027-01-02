@@ -4,7 +4,7 @@ export interface GatewayModuleRoutes {
   collection: ApiHandler
   item?: ApiHandler
   namedItems?: Record<string, ApiHandler>
-  nestedItem?: { path: string; handler: ApiHandler }
+  nestedItems?: Record<string, ApiHandler>
   itemActions?: Record<string, { collection: ApiHandler; item?: ApiHandler }>
 }
 

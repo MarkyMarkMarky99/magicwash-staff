@@ -1,3 +1,4 @@
+import { invoiceLinks } from '../invoice-links/invoice-links.service.js'
 import type { CreateInvoiceResponse } from '../../../contracts/invoices/invoice-api.schema.js'
 import { requireStaffId } from '../../shared/http/session-actor.js'
 import { ApiHandler } from '../../shared/http/api-handler.js'
@@ -61,6 +62,16 @@ export const invoiceRoutes: GatewayModuleRoutes = {
       return { status: statusForResponse(response), body: response }
     },
   }),
+  itemActions: {
+    link: {
+      collection: new ApiHandler({
+        GET: async ({ params }) => ({
+          ...ok(await invoiceLinks.link(params.id)),
+          headers: { 'Cache-Control': 'private, no-store' },
+        }),
+      }),
+    },
+  },
   item: new ApiHandler({
     GET: async (req) => ok(await invoiceService.getById(req.params.id)),
     PATCH: async (req) => ok(await invoiceService.update(req.params.id, req.body, requireStaffId(req))),

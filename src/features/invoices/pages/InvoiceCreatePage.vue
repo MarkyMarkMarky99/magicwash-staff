@@ -23,7 +23,7 @@ import {
   type AdjustmentFormRow,
   type LineItemFormRow,
 } from '../types/invoice-create.types'
-import { createInvoice, getInvoices } from '@/data/invoices/invoice.service'
+import { createInvoice, getInvoiceLink, getInvoices } from '@/data/invoices/invoice.service'
 import { generateInvoiceNumber } from '@/data/invoices/invoice-number.utils'
 import { canRetryInvoiceOutcome, isInvoicePersisted, synthesizeNetworkFailureOutcome } from '@/data/invoices/invoice-outcome.utils'
 import InvoiceLineItemsEditor from '../components/InvoiceLineItemsEditor.vue'
@@ -356,12 +356,24 @@ function goToInvoiceList() {
 
 const copied = ref(false)
 
-function liffUrl(invoiceNumber: string): string {
-  return `https://magicwash-liff.vercel.app/?invoiceNumber=${encodeURIComponent(invoiceNumber)}`
-}
+const invoiceLink = ref('')
+watch(() => isInvoicePersisted(result.value) ? result.value.invoiceNumber : null, async (number, _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  invoiceLink.value = ''
+  copied.value = false
+  if (!number) return
+  try {
+    const { url } = await getInvoiceLink(number)
+    if (current) invoiceLink.value = url
+  } catch {
+    if (current) invoiceLink.value = 'Link unavailable'
+  }
+})
 
-async function copyLiffUrl(invoiceNumber: string) {
-  await navigator.clipboard.writeText(liffUrl(invoiceNumber))
+async function copyLiffUrl() {
+  if (!invoiceLink.value.startsWith('https://')) return
+  await navigator.clipboard.writeText(invoiceLink.value)
   copied.value = true
   setTimeout(() => { copied.value = false }, 2000)
 }
@@ -440,11 +452,12 @@ async function copyLiffUrl(invoiceNumber: string) {
         </p>
 
         <div class="flex items-center gap-2 rounded-xl bg-surface-container px-3 py-2 text-left">
-          <span class="min-w-0 flex-1 truncate font-body text-xs text-on-surface-variant">{{ liffUrl(result.invoiceNumber) }}</span>
+          <span class="min-w-0 flex-1 truncate font-body text-xs text-on-surface-variant">{{ invoiceLink }}</span>
           <button
             type="button"
             class="flex shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 font-label text-[11px] font-semibold text-on-primary"
-            @click="copyLiffUrl(result.invoiceNumber)"
+            :disabled="!invoiceLink.startsWith('https://')"
+            @click="copyLiffUrl"
           >
             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{ copied ? 'check' : 'content_copy' }}</span>
             {{ copied ? 'Copied' : 'Copy link' }}

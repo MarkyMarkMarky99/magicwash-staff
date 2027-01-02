@@ -20,9 +20,20 @@ GET /customer-packages/:id customer_service,billing
 GET /customers intake,customer_service,delivery,billing
 GET /customers/:id intake,customer_service,delivery,billing
 GET /delivery-tracking/:id exempt
+GET /invoice-links/:id exempt
+POST /customer-auth/line-exchange exempt
+GET /customer-app/me exempt
+POST /customer-app/registration exempt
+GET /customer-app/appointments exempt
+POST /customer-app/appointments exempt
+GET /customer-app/orders exempt
+GET /customer-app/orders/:id exempt
+GET /customer-app/invoices exempt
+GET /customer-app/invoices/:id exempt
 GET /invoice-items customer_service,billing
 GET /invoices customer_service,billing
 GET /invoices/:id customer_service,billing
+GET /invoices/:id/link customer_service,billing
 GET /issue-reports staff,intake,customer_service,delivery,billing
 GET /issue-reports/:id staff,intake,customer_service,delivery,billing
 GET /items staff,intake,customer_service,delivery,billing
@@ -49,9 +60,6 @@ GET /orders intake,customer_service,delivery,billing
 GET /packages intake,customer_service,billing
 GET /packages/:id intake,customer_service,billing
 GET /payments customer_service,billing
-GET /portal/customers/:id exempt
-GET /portal/invoices exempt
-GET /portal/orders exempt
 GET /price-list intake,customer_service,billing
 GET /staff staff,intake,customer_service,delivery,billing
 GET /staff/:id staff,intake,customer_service,delivery,billing
@@ -150,8 +158,6 @@ export const pendingPermissionExport = new Set<string>()
 // Handler slots that dispatch on request.params.id internally.
 export const handlerAliases: Readonly<Record<string, readonly string[]>> = {
   'GET /delivery-tracking': [],
-  'GET /portal': [],
-  'GET /portal/:id': ['/portal/orders', '/portal/invoices'],
   'GET /auth/:id': ['/auth/me'],
   'GET /staff/:id': ['/staff/:id', '/staff/directory', '/staff/me'],
   'POST /attendance/:id': ['/attendance/day-off'],
