@@ -46,8 +46,13 @@ const quota = await fetch(values.SLIPOK_ENDPOINT_URL + '/quota', {
 if (!quota?.success) stop('SlipOK ไม่ยอมรับ API key กับสาขานี้ ตรวจว่าเป็นคู่เดียวกัน')
 console.log('✓ SlipOK ใช้งานได้')
 
-const token = await question('วาง token ของบอตใหม่จาก BotFather (จะไม่แสดงบนจอ): ', true)
-if (!/^\d+:[\w-]{30,}$/.test(token)) stop('รูปแบบ token ไม่ถูกต้อง')
+const tokenIn = (text) => text.match(/\d{6,}:[\w-]{30,}/)?.[0]
+let token
+while (!token) {
+  const typed = await question('คัดลอก token ของบอตจาก BotFather แล้วกด Enter ได้เลย (จะวางเองก็ได้ ไม่แสดงบนจอ): ', true)
+  token = tokenIn(typed) ?? tokenIn(run('powershell -NoProfile -Command Get-Clipboard').out)
+  if (!token) console.log('ยังไม่พบ token ในคลิปบอร์ด ไปคัดลอกจาก BotFather แล้วกลับมากด Enter อีกครั้ง')
+}
 
 async function telegram(method, body = {}) {
   const response = await fetch('https://api.telegram.org/bot' + token + '/' + method, {
