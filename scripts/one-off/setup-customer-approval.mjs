@@ -65,11 +65,11 @@ const current = await telegram('getWebhookInfo')
 if (current.url && current.url !== WEBHOOK) stop('บอต @' + bot.username + ' ถูกระบบอื่นใช้อยู่ กรุณาสร้างบอตใหม่')
 await telegram('deleteWebhook')
 console.log('✓ บอต @' + bot.username)
-console.log('เพิ่มบอตเข้ากลุ่มพนักงาน แล้วพิมพ์ /start ในกลุ่ม กำลังรอ (สูงสุด 5 นาที)')
+console.log('เพิ่มบอตเข้ากลุ่มพนักงาน แล้วพิมพ์ /start ในกลุ่ม กำลังรอ (สูงสุด 20 นาที)')
 
 let chat
 let offset = 0
-for (const end = Date.now() + 300_000; !chat && Date.now() < end;) {
+for (const end = Date.now() + 1_200_000; !chat && Date.now() < end;) {
   const updates = await telegram('getUpdates', { offset, timeout: 20, allowed_updates: ['message', 'my_chat_member'] })
   for (const update of updates) {
     offset = update.update_id + 1
