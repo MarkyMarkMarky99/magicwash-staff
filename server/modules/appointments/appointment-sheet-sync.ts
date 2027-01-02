@@ -7,6 +7,7 @@ import { appointmentsTableContract } from '../../sheets/Appointments/Appointment
 import type { AppointmentSheetDbRow } from './appointment.service.js'
 
 const MAX_IMPORTS = 50
+const UPDATE_BATCH = 25
 
 type Row = Partial<AppointmentSheetDbRow>
 type Column = keyof typeof appointmentsTableContract.columns
@@ -31,6 +32,11 @@ function plainValue(column: Column, value: unknown): string | number | null {
 }
 
 function isSame(column: Column, left: unknown, right: unknown): boolean {
+  if (appointmentsTableContract.columns[column] === 'timestamp' && left && right) {
+    const time = (value: unknown) => Date.parse(`${normalizeSheetTimestamp(value).replace(' ', 'T')}Z`)
+    const difference = Math.abs(time(left) - time(right))
+    if (!Number.isNaN(difference)) return difference <= 1000
+  }
   const comparable = (value: unknown) => String(plainValue(column, value) ?? '').trim()
   return comparable(left) === comparable(right)
 }
@@ -77,16 +83,14 @@ export class AppointmentSheetSync {
       const copy = sheetRows.get(id)
       if (!copy) return []
       const changed = columns.filter((column) =>
-        column !== 'AppointmentID' && column !== 'UpdatedAt' && !isSame(column, row[column], copy[column]))
+        column !== 'AppointmentID' && !isSame(column, row[column], copy[column]))
       if (changed.length === 0) return []
       const patch = Object.fromEntries(changed.map((column) => [column, plainValue(column, row[column]) ?? '']))
-      const updatedAt = plainValue('UpdatedAt', row.UpdatedAt)
-      return [{
-        keyValue: id,
-        patch: { ...patch, ...(updatedAt === null ? {} : { UpdatedAt: updatedAt }) } as Patch<AppointmentSheetDbRow>,
-      }]
+      return [{ keyValue: id, patch: patch as Patch<AppointmentSheetDbRow> }]
     })
-    if (updates.length > 0) await sheet.updateMany(updates)
+    for (let start = 0; start < updates.length; start += UPDATE_BATCH) {
+      await sheet.updateMany(updates.slice(start, start + UPDATE_BATCH))
+    }
 
     let appended = 0
     if ([...tableRows.keys()].some((id) => !sheetRows.has(id))) {

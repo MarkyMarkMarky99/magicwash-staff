@@ -8,13 +8,15 @@ type Row = Partial<Appointment>
 function fakeSheet(rows: Row[], stale: Row[] = rows) {
   const appended: Row[] = []
   const updated: { keyValue: string; patch: Patch<Appointment> }[] = []
+  const batches: number[] = []
   return {
-    appended, updated,
+    appended, updated, batches,
     read: async () => stale,
     readFresh: async () => rows,
     append: async (row: Row) => { appended.push(row); return row as Appointment },
     updateMany: async (input: readonly { keyValue: string; patch: Patch<Appointment> }[]) => {
       updated.push(...input)
+      batches.push(input.length)
       return []
     },
   }
@@ -36,7 +38,8 @@ console.error = () => {}
   assert.equal(saved!.AppointmentDate, 'Date(2027,0,5)')
   assert.equal(saved!.CreatedAt, 'Date(2027,0,2,9,30,0)')
   assert.equal(saved!.CreatedBy, 'liff')
-  assert.deepEqual(await sync.run(), { imported: 0, updated: 0, appended: 0, failed: ['APPT-bad'] })
+  assert.deepEqual(await sync.run(), { imported: 0, updated: 1, appended: 0, failed: ['APPT-bad'] })
+  assert.deepEqual(sheet.updated[0]!.patch, { UpdatedAt: '2026-04-01 00:00:00' })
 
   await repository.update('APPT-line', { Status: 'CANCELLED', AppointmentDate: '2027-01-06', CreatedBy: '', RouteOrder: 2 })
   await repository.append({ AppointmentID: 'APPT-new', CustomerID: 'c', AppointmentDate: '2027-01-07' })
@@ -52,6 +55,18 @@ console.error = () => {}
   assert.equal(lagging.appended[0]!.AppointmentID, 'APPT-new')
   assert.equal(lagging.appended[0]!.AppointmentDate, '2027-01-07')
   await db.close()
+}
+
+{
+  const rows = Array.from({ length: 60 }, (_, index) => ({ ...line, AppointmentID: `APPT-${index}` }))
+  const copies = rows.map((row) => ({ ...row, CreatedAt: 'Date(2027,0,2,9,30,1)', UpdatedAt: 'Date(2027,0,2,10,0,0)' }))
+  const sheet = fakeSheet(copies)
+  const sync = new AppointmentSheetSync({
+    store: () => 'supabase', sheet: () => sheet, table: () => ({ read: async () => rows, append: async () => assert.fail('write') }),
+  })
+  assert.equal((await sync.run()).updated, 60)
+  assert.deepEqual(sheet.batches, [25, 25, 10])
+  assert.deepEqual(sheet.updated[0]!.patch, { UpdatedAt: '' })
 }
 
 {

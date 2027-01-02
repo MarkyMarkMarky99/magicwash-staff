@@ -18,13 +18,13 @@ export function appointmentsStore(): string {
   return process.env.APPOINTMENTS_STORE?.trim() || 'sheet'
 }
 
-export function createAppointmentsSheet(): SheetRepository<AppointmentsRow> {
-  return new SheetRepository({ contract: appointmentsDbContract })
+export function createAppointmentsSheetCopy(): SheetRepository<AppointmentsRow> {
+  return new SheetRepository({ contract: { ...appointmentsDbContract, audit: undefined } })
 }
 
 export function createAppointmentsRepository(store: string | undefined): TableRepository<AppointmentsRow> {
   const name = store?.trim() || 'sheet'
   if (name === 'supabase') return new PostgresRepository({ contract: appointmentsTableContract, pool: getPostgresPool })
-  if (name === 'sheet') return createAppointmentsSheet()
+  if (name === 'sheet') return new SheetRepository({ contract: appointmentsDbContract })
   throw new Error('APPOINTMENTS_STORE must be sheet or supabase')
 }
