@@ -131,7 +131,7 @@
   - Re-run `frontend-data-boundaries.dry-test.ts` after addressing the payment form's Firebase Storage import.
 - **Auth, UX, and documentation**
   - Browser-test the popup-blocked redirect fallback from a home-screen icon/LINE.
-  - Firebase Storage needs Google sign-in since 2027-01-02 (`storage.rules` on `feat/customer-login`): watch a real staff upload; any Google account still passes. Also verify Sheets link-sharing and deployment sign-in settings after login lockdown.
+  - Firebase Storage needs Google sign-in since 2027-01-02 (`storage.rules` on `feat/customer-login`); any Google account still passes. Also verify Sheets link-sharing and deployment sign-in settings after login lockdown.
   - Deferred by owner: security review SEC-01 KPI re-credit by reopening tickets, SEC-02 formula text in sheets, SEC-03 bulk photo reassign across orders.
   - Confirm Preview sign-in on an authorized host before testing `feat/package-credit`.
   - Public apex shop site awaits owner content: services, area, hours, contact, and logo.
