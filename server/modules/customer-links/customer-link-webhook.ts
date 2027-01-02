@@ -27,37 +27,37 @@ export class CustomerLinkWebhook {
     const telegramId = String(query.from.id)
     const staffId = await this.identities.telegramStaffId(telegramId)
     const staff = staffId ? await this.findStaff(staffId, { includeBlankEmail: true }) : undefined
-    if (!staffId) return this.respond(query.id, 'Ask an admin to register your Telegram ID ' + telegramId, true)
+    if (!staffId) return this.respond(query.id, 'กรุณาแจ้งผู้ดูแลให้ลงทะเบียน Telegram ID ของคุณ ' + telegramId, true)
     if (!canDecideLink(staff, requestId, action === 'r' ? 'reject' : 'approve')) {
-      return this.respond(query.id, 'You cannot decide customer link requests.', true)
+      return this.respond(query.id, 'คุณไม่มีสิทธิ์อนุมัติหรือปฏิเสธคำขอเชื่อมบัญชี', true)
     }
     const request = await this.identities.linkRequest(requestId)
     if (String(request.telegram_message_id) !== String(query.message.message_id)) throw ApiError.forbidden()
-    if (request.status !== 'open') return this.respond(query.id, 'This request has already been decided.', true)
+    if (request.status !== 'open') return this.respond(query.id, 'คำขอนี้ได้รับการดำเนินการแล้ว', true)
     if (action === 'b') {
       await this.telegram.restore(request)
-      return this.respond(query.id, 'Approval cancelled.')
+      return this.respond(query.id, 'ยกเลิกการยืนยันแล้ว')
     }
     const customerId = request.telegram_customer_id
-    if (action !== 'r' && !customerId) return this.respond(query.id, 'Choose a customer in the staff app.', true)
+    if (action !== 'r' && !customerId) return this.respond(query.id, 'กรุณาเลือกลูกค้าในแอปพนักงาน', true)
     const method = action.toLowerCase() === 'p' ? 'called_phone' : 'known_chat'
     if (action === 'p' || action === 'k') {
       await this.telegram.confirm(request, method, telegramId)
-      return this.respond(query.id, 'Press Confirm approval to continue.')
+      return this.respond(query.id, 'กรุณากดยืนยันการอนุมัติ')
     }
     if (action !== 'r' && !matchesSecret(data[7], confirmationProof(requestId, method, telegramId))) {
-      return this.respond(query.id, 'Start approval with your own Telegram account.', true)
+      return this.respond(query.id, 'กรุณาเริ่มอนุมัติด้วยบัญชี Telegram ของคุณเอง', true)
     }
     try {
       if (action === 'r') await this.links.decide(requestId, staff, 'reject')
       else await this.links.decide(requestId, staff, 'approve', { customerId, verificationMethod: method }, true)
     } catch (error) {
       if (error instanceof ApiError && (error.status === 409 || error.status === 404)) {
-        return this.respond(query.id, 'Request changed. Check it in the staff app.', true)
+        return this.respond(query.id, 'ข้อมูลคำขอเปลี่ยนแล้ว กรุณาตรวจสอบในแอปพนักงาน', true)
       }
       throw error
     }
-    return this.respond(query.id, action === 'r' ? 'Rejected.' : 'Approved.')
+    return this.respond(query.id, action === 'r' ? 'ปฏิเสธคำขอแล้ว' : 'อนุมัติคำขอแล้ว')
   }
 
   private async respond(callbackId: string, text: string, alert = false) {

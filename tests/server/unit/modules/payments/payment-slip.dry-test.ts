@@ -132,11 +132,14 @@ assert.equal((await service.forLink(key, photo(4))).status, 'VERIFIED')
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
 process.env.FIREBASE_STORAGE_BUCKET = 'synthetic.firebase.test'
+process.env.FIREBASE_PROJECT_ID = 'synthetic'
 process.env.GOOGLE_SERVICE_ACCOUNT_KEY = Buffer.from(JSON.stringify({
   client_email: 'synthetic@example.test',
   private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
 })).toString('base64')
 const png = Buffer.from('89504e470d0a1a0a', 'hex')
+let expectedBucket = 'synthetic.firebase.test'
+let storageStatus = 200
 let uploadedMetadata: { name: string; metadata: { firebaseStorageDownloadTokens: string } }
 globalThis.fetch = async (url, options) => {
   if (String(url) === 'https://oauth2.googleapis.com/token') {
@@ -145,7 +148,7 @@ globalThis.fetch = async (url, options) => {
     assert.equal(claims.scope, 'https://www.googleapis.com/auth/devstorage.read_write')
     return Response.json({ access_token: 'synthetic-storage-token', expires_in: 3600 })
   }
-  assert.equal(String(url), 'https://storage.googleapis.com/upload/storage/v1/b/synthetic.firebase.test/o?uploadType=multipart')
+  assert.equal(String(url), 'https://storage.googleapis.com/upload/storage/v1/b/' + expectedBucket + '/o?uploadType=multipart')
   const headers = new Headers(options?.headers)
   assert.equal(headers.get('Authorization'), 'Bearer synthetic-storage-token')
   assert.match(headers.get('Content-Type')!, /^multipart\/related; boundary=/)
@@ -154,10 +157,23 @@ globalThis.fetch = async (url, options) => {
   assert.equal(metadata, '')
   uploadedMetadata = JSON.parse(multipart.toString().split('\r\n')[3]!)
   assert.ok(multipart.includes(png))
-  return new Response(null, { status: 200 })
+  return new Response(null, { status: storageStatus })
 }
 const proofUrl = new URL(await uploadPaymentSlip(png, 'image/png'))
 assert.equal(proofUrl.host, 'firebasestorage.googleapis.com')
 assert.equal(decodeURIComponent(proofUrl.pathname.split('/').at(-1)!), uploadedMetadata!.name)
 assert.equal(proofUrl.searchParams.get('token'), uploadedMetadata!.metadata.firebaseStorageDownloadTokens)
+delete process.env.FIREBASE_STORAGE_BUCKET
+expectedBucket = 'synthetic.firebasestorage.app'
+assert.match(await uploadPaymentSlip(png, 'image/png'), /synthetic[.]firebasestorage[.]app/)
+storageStatus = 403
+const errors: unknown[][] = []
+const report = console.error
+try {
+  console.error = (...details) => { errors.push(details) }
+  await assert.rejects(uploadPaymentSlip(png, 'image/png'), /Slip upload failed/)
+} finally {
+  console.error = report
+}
+assert.deepEqual(errors, [['Slip upload failed', { provider: 'Google Cloud Storage', status: 403 }]])
 console.log('Slip authorization, validation, pending records, payment deduplication and review passed')

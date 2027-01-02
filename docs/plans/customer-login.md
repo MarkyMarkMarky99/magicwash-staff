@@ -1,6 +1,6 @@
 # Customer login, customer API and account linking
 
-Status: Phases 1–3 are built on the server. Release, LINE app and Worker integration, staff UI, and database rollout are pending. The owner decisions below are approved.
+Status: Phases 1–4 are built on the server. Release, LINE app and Worker integration, staff UI, and database rollout are pending. The owner decisions below are approved.
 Replaces steps 2 and 3 of `single-api-gateway.md`. That plan still owns everything else.
 
 ## Goal
@@ -57,7 +57,7 @@ Each channel proves the platform user ID in its own way. After that everything i
 |---|---|
 | LINE app | LIFF access token. The server asks LINE that the token belongs to our LINE Login channel and has not expired, then asks LINE for the user ID with that same token. |
 | Chat bot (LINE, Messenger) | The signed webhook. The Worker sends its own secret and the room's user ID with each call. |
-| Magic link (phase 4) | One-time code issued for a verified identity. |
+| Magic link | A verified room gets a single-use code from the Worker API. The browser exchanges it only after the customer presses to sign in. |
 
 Both LINE paths map to the chatbot's existing account key, `@990pnufi`. Each Worker secret fixes the platform
 and account it may speak for and opens only the bot's routes. A user ID or profile sent by a browser is never proof.
@@ -70,10 +70,11 @@ The Firebase user ID is the identity row's ID with a `customer:` prefix, and hol
   lives an hour. A new link is a new row, so an old sign-in can never come back to life.
 - The first sign-in creates a pending identity, or reuses the one the bot made. Registration verifies that same
   row, so the sign-in continues. If approval replaced the row, the app signs in again.
-- The custom token carries two claims set by our server: how the person signed in (LINE app or magic link) and when.
+- The custom token carries these claims set by our server: how the person signed in (LINE app or magic link) and when.
   The customer gate reads the channel and the age limit from them: 12 hours for LINE, where a new sign-in is
   silent, and one day for magic links. A Firebase refresh keeps the original time. The gate accepts only a
-  custom-provider sign-in with a `customer:` user ID.
+  custom-provider sign-in with a `customer:` user ID. A magic-link token also carries the verified binding version,
+  which the API checks on each request. Registration and link requests are available only with a LINE app sign-in.
 - The shared staff verifier refuses every `customer:` user ID before it looks at the email, on the staff
   registration routes too. Refusing the custom provider alone is not enough, because a Firebase user can later
   attach a Google account.
@@ -124,6 +125,8 @@ The built routes and contracts are listed in [LINE customer login](../features/c
 | `POST /customer-app/slips` | linked | Slip for one owned invoice |
 | `GET /invoice-links/:key`, `POST /invoice-links/:key/slip` | none | View or send a slip for one invoice. The server checks a signed key or an invoice number issued before the cutoff. |
 | `POST /customer-bot/link-requests` | Worker secret | The server fixes the platform and shop account. |
+| `POST /customer-bot/magic-links` | Worker secret | Returns a one-time URL for the room's verified binding, or an unlinked result. |
+| `POST /customer-auth/magic-link-exchange` | One-time code | Exchanges the code for a Firebase custom token. |
 | `GET /customer-link-requests`, `POST /customer-link-requests/:id/approve`, `POST /customer-link-requests/:id/reject` | Customer Service, admin | Review open requests and decide once. |
 | `GET /customers/:id/linked-accounts`, `DELETE /customers/:id/linked-accounts/:identityId` | Customer Service, admin | List verified accounts and revoke a binding. |
 | `POST /customer-link-requests/telegram-staff` | Admin | Register an approver's Telegram ID. |
@@ -206,6 +209,11 @@ LIFF links open a page directly: `?view=orders`, `?view=booking`, `?view=profile
 so a forwarded link shows the person who opens it their own data. An unlinked visitor sees the
 registration or link form.
 
+The LINE Worker can use plain LIFF deep links. For a customer outside LINE, the Worker can request a magic link for
+the room. The URL opens `CUSTOMER_APP_URL` with `#magicCode=<code>`. The fragment stays in the browser and the
+client waits for the customer to press its sign-in button before posting the code. Opening the link for a preview
+does not use it. A URL is a bearer credential until it expires or is exchanged.
+
 ## Phases
 
 Each phase ships alone, and the old path stays until the new one is proven.
@@ -230,10 +238,10 @@ Each phase ships alone, and the old path stays until the new one is proven.
    and the Storage rules checked.
 2. **Payment slips.** The server uploads the proof, calls SlipOK and writes Payments through the existing repository. A slip that fails verification is kept as pending for staff. Only verified payments change the balance. Identical bytes for the same invoice reuse the existing payment, and a previously verified transfer cannot count again on another invoice. Switch the LINE app to these routes before removing its former `/api/verify-slip` and `/api/sync-invoice-view` endpoints.
 3. **Linking.** The server includes the request SQL, staff APIs, Telegram buttons and Worker endpoint. Apply the SQL and grant the API role access for rollout. Then connect the staff screen, LINE app form and chatbot Worker.
-4. **Bot links and Messenger.** The bot sends deep links. Magic link for people outside LINE: single use, 10
-   minutes, only the hash stored, used up by a button press and not by opening the page (chat apps open links
-   for previews), one-day session, no profile edits. The code is tied to the identity and version it was made
-   for, so unlinking cancels it.
+4. **Bot links and Messenger.** The server issues links for verified rooms with either Worker secret. A code is
+   valid for ten minutes and can be exchanged once. The database stores its hash and the identity's binding version,
+   so unlinking cancels the code and the resulting session. The customer has a one-day session on the linked routes,
+   with profile edits unavailable. Wire the Worker and the browser sign-in button before release.
 
 Registering from an ordinary browser without LINE ends in phase 1. Staff register those customers.
 
@@ -290,7 +298,7 @@ profile and notes. Check that on the owner's account first.
 | `LINE_MESSAGING_ACCESS_TOKEN` | Messaging API token for the welcome push from `@990pnufi`. |
 | `CUSTOMER_TELEGRAM_BOT_TOKEN` | Telegram bot used for registration and appointment notices. |
 | `CUSTOMER_TELEGRAM_CHAT_IDS` | Comma-separated staff chat destinations. |
-| `CUSTOMER_APP_URL` | HTTPS LINE app base address used when staff request a link. |
+| `CUSTOMER_APP_URL` | HTTPS LINE app base for invoice links and magic links. |
 | `INVOICE_LINK_SECRET` | Server-only HMAC secret with at least 32 bytes. |
 | `INVOICE_LINK_LEGACY_CUTOFF` | Bangkok calendar date in `YYYY-MM-DD`. Only earlier issue dates permit plain invoice numbers. |
 | `SUPABASE_DB_URL` | Existing private Postgres connection URL for the API and backfill. |
@@ -299,7 +307,7 @@ profile and notes. Check that on the owner's account first.
 | `CUSTOMERS_SPREADSHEET_ID` | Customers workbook containing the CustomerIDMapping label sheet. |
 | `ORDERS_SPREADSHEET_ID` | Workbook for orders, line items and laundry photos. |
 | `INVOICES_SPREADSHEET_ID` | Workbook for invoice headers, lines and payments. |
-| `FIREBASE_STORAGE_BUCKET` | Firebase bucket name for server-uploaded proofs. The existing service account needs object creation access. |
+| `FIREBASE_STORAGE_BUCKET` | Optional override for slip storage. Defaults to `<FIREBASE_PROJECT_ID>.firebasestorage.app`. Grant the existing service account Storage Object Creator (`roles/storage.objectCreator`) on that bucket. |
 | `SLIPOK_API_KEY` | SlipOK branch API key. |
 | `SLIPOK_ENDPOINT_URL` | SlipOK HTTPS branch endpoint at `https://api.slipok.com/api/line/apikey/<branch>`. |
 | `CUSTOMER_BOT_SECRET_LINE` | Worker secret for LINE account `@990pnufi`. |
@@ -307,7 +315,7 @@ profile and notes. Check that on the owner's account first.
 | `TELEGRAM_WEBHOOK_SECRET` | Telegram webhook secret for the approval bot. |
 | `CUSTOMER_APPROVAL_TELEGRAM_BOT_TOKEN` | Bot token for approvals. The registration bot can also be used if its webhook is available. |
 | `CUSTOMER_APPROVAL_TELEGRAM_CHAT_ID` | Single staff group for notices and button presses. |
-| `CUSTOMER_APPROVAL_STAFF_URL` | HTTPS staff URL for the link-request screen. The notice adds `linkRequest=<uuid>`. |
+| `CUSTOMER_APPROVAL_STAFF_URL` | Optional HTTPS staff app base. Defaults to `https://staff.magicwash-laundry.com`. Telegram links to `/#/customer-link-requests?request=<uuid>`. |
 | `CUSTOMER_MESSENGER_PAGE_ACCESS_TOKEN` | Page token for best-effort Messenger approval notifications when Messenger is enabled. |
 | `CUSTOMER_IDENTITY_MIGRATIONS_DIR` | Optional local integration-test input for the six migration files. |
 

@@ -1,3 +1,5 @@
+import { magicLinkIssueSchema } from '../../../contracts/customer-auth/customer-auth-api.schema.js'
+import { issueMagicLink } from '../customer-auth/customer-magic-links.js'
 import { timingSafeEqual } from 'node:crypto'
 import { bangkokToday, normalizeSheetDate } from '../../../shared/utils/bangkok-datetime.js'
 import {
@@ -23,6 +25,17 @@ export function matchesSecret(supplied: unknown, secret: string | undefined) {
   return value.length === expected.length && timingSafeEqual(value, expected)
 }
 
+function botAccountScope(secret: unknown) {
+  const line = matchesSecret(secret, process.env.CUSTOMER_BOT_SECRET_LINE)
+  const messenger = matchesSecret(secret, process.env.CUSTOMER_BOT_SECRET_MESSENGER)
+  if (line === messenger) throw ApiError.unauthorized()
+  return (userId: string): LinkAccount => {
+    if (!(line ? LINE_USER_ID : /^[0-9]{1,32}$/).test(userId)) throw ApiError.validation('Invalid room user ID')
+    return line ? { platform: 'line', accountKey: LINE_ACCOUNT_KEY, userId }
+      : { platform: 'facebook_messenger', accountKey: MESSENGER_ACCOUNT_KEY, userId }
+  }
+}
+
 export function canDecideLink(staff: StaffMember | undefined, id: string, action: 'approve' | 'reject') {
   return Boolean(staff?.staffId && can(staff.role, 'POST', '/customer-link-requests/' + id + '/' + action))
 }
@@ -43,13 +56,15 @@ export class CustomerLinksService {
   }
 
   async fromBot(secret: unknown, payload: unknown) {
-    const line = matchesSecret(secret, process.env.CUSTOMER_BOT_SECRET_LINE)
-    const messenger = matchesSecret(secret, process.env.CUSTOMER_BOT_SECRET_MESSENGER)
-    if (line === messenger) throw ApiError.unauthorized()
+    const account = botAccountScope(secret)
     const { phone, name, userId } = parseOrThrow(botLinkRequestSchema, payload)
-    if (!(line ? LINE_USER_ID : /^[0-9]{1,32}$/).test(userId)) throw ApiError.validation('Invalid room user ID')
-    return this.request(line ? { platform: 'line', accountKey: LINE_ACCOUNT_KEY, userId }
-      : { platform: 'facebook_messenger', accountKey: MESSENGER_ACCOUNT_KEY, userId }, phone, name ?? null)
+    return this.request(account(userId), phone, name ?? null)
+  }
+
+  async magicLinkFromBot(secret: unknown, payload: unknown) {
+    const account = botAccountScope(secret)
+    const { userId } = parseOrThrow(magicLinkIssueSchema, payload)
+    return issueMagicLink(account(userId), this.identities)
   }
 
   async list() {
@@ -96,7 +111,7 @@ export class CustomerLinksService {
     const current = await this.identities.linkRequest(id)
     const decided = await this.identities.decideLink(current, staff!.staffId, approval && { ...approval, requireSoleMatch })
     await Promise.all([
-      this.bestEffort('decision', () => this.telegram.close(decided, staff!.name || staff!.staffId)),
+      this.bestEffort('decision', () => this.closeNotice(decided, staff!.name || staff!.staffId)),
       ...(approval ? [this.bestEffort('customer', () => this.telegram.notifyCustomer(decided))] : []),
     ])
     return linkDecisionSchema.parse({
@@ -120,9 +135,15 @@ export class CustomerLinksService {
       const matches = await this.identities.linkMatches([request.phone])
       const messageId = await this.telegram.notice(request, matches)
       const stored = await this.identities.saveLinkNotice(request.id, messageId, matches.length === 1 ? matches[0]!.customerId : null)
-      if (stored.status !== 'open') await this.telegram.close(stored, stored.decided_by!)
+      if (stored.status !== 'open') await this.closeNotice(stored, stored.decided_by!)
     })
     return linkAcknowledgement
+  }
+
+  private async closeNotice(request: LinkRequest, staffName: string) {
+    if (request.telegram_message_id === null) return
+    const code = request.customer_id ? await this.identities.customerCode(request.customer_id) : null
+    await this.telegram.close(request, staffName, code)
   }
 
   private async bestEffort(kind: string, send: () => Promise<void>) {

@@ -1,3 +1,8 @@
+import { magicLinkExchangeResultSchema, magicLinkIssueResultSchema } from '../../../../../contracts/customer-auth/customer-auth-api.schema.js'
+import { exportPKCS8, generateKeyPair, jwtVerify } from 'jose'
+import { createHash } from 'node:crypto'
+import { customerAuthRoutes } from '../../../../../server/modules/customer-auth/customer-auth.module.js'
+import { customerBotRoutes } from '../../../../../server/modules/customer-links/customer-links.module.js'
 import { CustomerLinksService } from '../../../../../server/modules/customer-links/customer-links.service.js'
 import { CustomerLinkTelegram } from '../../../../../server/modules/customer-links/customer-link-telegram.client.js'
 import { CustomerLinkWebhook } from '../../../../../server/modules/customer-links/customer-link-webhook.js'
@@ -9,7 +14,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Pool } from 'pg'
-import { CustomerIdentityRepository } from '../../../../../server/shared/repositories/customer-identity.repository.js'
+import { CustomerIdentityRepository, customerIdentities } from '../../../../../server/shared/repositories/customer-identity.repository.js'
 import { CustomerAppRegistration } from '../../../../../server/modules/customer-app/customer-registration.js'
 import { CustomerRegistrationService } from '../../../../../server/modules/customers/customer-registration.service.js'
 import { CustomerBooking } from '../../../../../server/modules/customer-app/customer-booking.js'
@@ -58,6 +63,7 @@ for (const prefix of migrations) {
   await db.exec(sql)
 }
 await db.exec(readFileSync('db/migrations/20270103010000_customer_link_requests.sql', 'utf8'))
+await db.exec(readFileSync('db/migrations/20270103020000_customer_magic_links.sql', 'utf8'))
 process.env.CUSTOMERS_STORE = 'supabase'
 process.env.APPOINTMENTS_STORE = 'supabase'
 process.env.CUSTOMER_TELEGRAM_BOT_TOKEN = 'synthetic'
@@ -177,10 +183,12 @@ assert.equal((await customers.readByKeys([registered.customerId]))[0]!.Line, bot
 assert.equal((await db.query<{ customer_id: string }>('SELECT customer_id FROM ops.persons WHERE id = $1', [personId])).rows[0]!.customer_id, registered.customerId)
 assert.equal((await db.query<{ customer_id: string }>('SELECT customer_id FROM ops.customer_notes WHERE person_id = $1', [personId])).rows[0]!.customer_id, registered.customerId)
 assert.deepEqual(counts, { telegram: 1, line: 1 })
-assert.deepEqual(noticeLog.slice(0, 2).map((args) => (args[1] as { notice: string }).notice).sort(),
-  ['registration-line', 'registration-telegram'])
-assert.equal(noticeLog.every(args => args[0] === 'Customer notice failed' && args.length === 2
-  && Object.keys(args[1] as object).join() === 'notice'), true)
+assert.deepEqual(noticeLog.filter(args => args[0] === 'Customer notice failed')
+  .map(args => args[1]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+  [{ notice: 'registration-line' }, { notice: 'registration-telegram' }])
+assert.deepEqual(noticeLog.filter(args => args[0] === 'Customer notice rejected')
+  .map(args => args[1]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+  [{ provider: 'LINE', status: 502 }, { provider: 'Telegram', status: 502 }])
 
 const phoneA = await identities.signIn(lineId('7'))
 const phoneB = await identities.signIn(lineId('8'))
@@ -369,7 +377,7 @@ process.env.CUSTOMER_BOT_SECRET_LINE = 'synthetic-line-worker'
 process.env.CUSTOMER_BOT_SECRET_MESSENGER = 'synthetic-messenger-worker'
 process.env.CUSTOMER_APPROVAL_TELEGRAM_BOT_TOKEN = 'synthetic-approval-bot'
 process.env.CUSTOMER_APPROVAL_TELEGRAM_CHAT_ID = '-111'
-process.env.CUSTOMER_APPROVAL_STAFF_URL = 'https://staff.example.test/customers'
+process.env.CUSTOMER_APPROVAL_STAFF_URL = 'https://staff.example.test/office'
 process.env.TELEGRAM_WEBHOOK_SECRET = 'synthetic-webhook'
 const wire: Array<{ method: string; body: Record<string, unknown> }> = []
 let failNotice = false
@@ -395,7 +403,7 @@ const webhook = new CustomerLinkWebhook(identities, telegram, links, staffById)
 await customers.batchAppend([
   { CustomerID: 'link-target', CustomerIndex: 'LNK', CustomerName: 'Synthetic', Phone: '089 123 4567' },
   { CustomerID: 'link-other', CustomerIndex: 'OTH', CustomerName: 'Synthetic Two', Phone: '0891234567' },
-  { CustomerID: 'link-single', CustomerIndex: 'ONE', CustomerName: 'Synthetic Three', Phone: '0851234567' },
+  { CustomerID: 'link-single', CustomerIndex: 'ONE', CustomerName: 'Synthetic Three', Phone: '0851234567', Address: 'Synthetic Address' },
 ])
 const first = await identities.signIn('U' + '71'.repeat(16))
 const offered = { phone: '089-123-4567', name: 'Synthetic Chat' }
@@ -408,7 +416,10 @@ assert.deepEqual(open!.matches.map(match => [match.customerCode, match.lastOrder
 ])
 assert.equal((wire[0]!.body.text as string).includes('089'), false)
 assert.equal((wire[0]!.body.text as string).includes('4567'), true)
-assert.equal(JSON.stringify(wire[0]!.body.reply_markup).includes('Called, approve'), false)
+assert.match(String(wire[0]!.body.text), /คำขอเชื่อมบัญชีลูกค้า/)
+assert.equal(JSON.stringify(wire[0]!.body.reply_markup).includes('โทรยืนยันแล้ว อนุมัติ'), false)
+assert.match(JSON.stringify(wire[0]!.body.reply_markup),
+  new RegExp('https://staff[.]example[.]test/office/#/customer-link-requests[?]request=' + open!.id))
 await assert.rejects(links.decide(open!.id, approver, 'approve', { customerId: 'link-single', verificationMethod: 'called_phone' }), { status: 409 })
 await assert.rejects(links.decide(open!.id, approver, 'approve', { customerId: 'link-target' }), { status: 422 })
 const competingDecisions = await Promise.allSettled([
@@ -460,6 +471,7 @@ const newFirst = await identities.signIn(first.lineUserId)
 assert.notEqual(newFirst.id, first.id)
 assert.equal(newFirst.customerId, null)
 
+delete process.env.CUSTOMER_APPROVAL_STAFF_URL
 const messengerBody = { phone: '0851234567', userId: '1234567890', name: 'Synthetic Messenger' }
 await assert.rejects(links.fromBot('wrong', messengerBody), { status: 401 })
 await assert.rejects(links.fromBot(process.env.CUSTOMER_BOT_SECRET_LINE, messengerBody), { status: 422 })
@@ -467,6 +479,8 @@ await assert.rejects(links.fromBot(process.env.CUSTOMER_BOT_SECRET_MESSENGER, { 
 assert.deepEqual(await links.fromBot(process.env.CUSTOMER_BOT_SECRET_MESSENGER, messengerBody), linkAcknowledgement)
 const [telegramRequest] = await links.list()
 const notice = (await identities.linkRequest(telegramRequest!.id))
+assert.ok(JSON.stringify(wire.at(-1)!.body.reply_markup)
+  .includes('https://staff.magicwash-laundry.com/#/customer-link-requests?request=' + notice.id))
 const compactId = notice.id.replaceAll('-', '')
 const press = (data: string, telegramId = 765, chatId = -111, secret = process.env.TELEGRAM_WEBHOOK_SECRET) =>
   webhook.receive(secret, {
@@ -493,14 +507,21 @@ process.env.CUSTOMER_MESSENGER_PAGE_ACCESS_TOKEN = 'synthetic-page'
 await customers.append({ CustomerID: 'late-match', CustomerIndex: 'LAT', Phone: '0851234567' })
 await press(confirm)
 assert.equal((await identities.linkRequest(notice.id)).status, 'open')
-assert.match(String(wire.at(-1)!.body.text), /Check it in the staff app/)
+assert.match(String(wire.at(-1)!.body.text), /กรุณาตรวจสอบในแอปพนักงาน/)
 await customers.update('late-match', { Phone: '0801234567' })
 await press(confirm)
 assert.equal((await identities.linkRequest(notice.id)).status, 'approved')
 assert.equal((await links.accounts('link-single'))[0]?.accountKey, '109833955121098')
-assert.deepEqual([...wire].reverse().find(entry => entry.method === 'editMessageText')?.body.reply_markup, { inline_keyboard: [] })
+const closed = [...wire].reverse().find(entry => entry.method === 'editMessageText')!.body
+assert.deepEqual(closed.reply_markup, { inline_keyboard: [] })
+const decided = await identities.linkRequest(notice.id)
+const bangkok = new Date(decided.decided_at!.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ')
+assert.equal(closed.text, [
+  'อนุมัติคำขอเชื่อมบัญชีแล้ว', 'ช่องทาง Messenger', 'รหัสลูกค้า ONE',
+  'ดำเนินการโดย approver', 'เวลาไทย ' + bangkok,
+].join('\n'))
 await press('cl:r:' + compactId)
-assert.match(String(wire.at(-1)!.body.text), /already been decided/)
+assert.match(String(wire.at(-1)!.body.text), /ดำเนินการแล้ว/)
 
 failNotice = true
 const unknown = await identities.signIn('U' + '73'.repeat(16))
@@ -512,10 +533,105 @@ for (let attempt = 0; attempt < 3; attempt++) {
 }
 assert.deepEqual(await links.fromApp(unknown, { phone: '0891234567' }), linkAcknowledgement)
 assert.deepEqual(await links.list(), [])
+assert.ok(noticeLog.some(parts => JSON.stringify(parts) === JSON.stringify([
+  'Customer link notification rejected', { provider: 'Telegram', status: 502 },
+])))
+
+process.env.CUSTOMER_APP_URL = 'https://customer.example.test/app'
+customerIdentities.createMagicLink = identities.createMagicLink.bind(identities)
+customerIdentities.exchangeMagicLink = identities.exchangeMagicLink.bind(identities)
+const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true })
+process.env.GOOGLE_SERVICE_ACCOUNT_KEY = Buffer.from(JSON.stringify({
+  client_email: 'synthetic@example.test', private_key: await exportPKCS8(privateKey),
+})).toString('base64')
+const baseRequest = { method: 'POST', headers: {}, query: {}, params: {} }
+const issue = (userId: string, secret = process.env.CUSTOMER_BOT_SECRET_MESSENGER, method = 'POST') =>
+  customerBotRoutes.namedItems['magic-links'].handleRequest({
+    ...baseRequest, method, body: { userId }, headers: { 'x-customer-bot-secret': secret },
+  })
+const exchange = (code: string, method = 'POST') =>
+  customerAuthRoutes.namedItems['magic-link-exchange'].handleRequest({ ...baseRequest, method, body: { code } })
+const issueCode = async (userId = messengerBody.userId, secret = process.env.CUSTOMER_BOT_SECRET_MESSENGER) => {
+  const result = await issue(userId, secret)
+  assert.equal(result.status, 200)
+  assert.equal(result.headers?.['Cache-Control'], 'private, no-store')
+  const parsed = magicLinkIssueResultSchema.parse((result.body as { data: unknown }).data)
+  assert.equal(parsed.linkState, 'linked')
+  const url = new URL(parsed.url!)
+  assert.equal(url.origin + url.pathname, process.env.CUSTOMER_APP_URL)
+  assert.equal(url.search, '')
+  return new URLSearchParams(url.hash.slice(1)).get('magicCode')!
+}
+assert.equal((await issue(messengerBody.userId, 'wrong')).status, 401)
+assert.equal((await issue(messengerBody.userId, undefined, 'GET')).status, 405)
+const unlinked = await issue('7654321')
+assert.deepEqual((unlinked.body as { data: unknown }).data, { linkState: 'unlinked', url: null })
+assert.equal((await db.query('SELECT code_hash FROM app_data.customer_magic_links')).rows.length, 0)
+
+const code = await issueCode()
+const hash = (value: string) => createHash('sha256').update(value).digest('hex')
+const binding = (await links.accounts('link-single'))[0]!
+const stored = (await db.query<{ code_hash: string; identity_id: string; binding_version: string; ttl: number }>(`
+  SELECT code_hash, identity_id, binding_version, extract(epoch FROM expires_at - clock_timestamp())::float AS ttl
+  FROM app_data.customer_magic_links
+`)).rows[0]!
+assert.equal(stored.code_hash, hash(code))
+assert.equal(stored.identity_id, binding.id)
+assert.ok(stored.ttl > 595 && stored.ttl <= 600)
+assert.equal((await exchange(code, 'GET')).status, 405)
+const responses = await Promise.all([exchange(code), exchange(code)])
+assert.deepEqual(responses.map(result => result.status).sort(), [200, 401])
+const valid = responses.find(result => result.status === 200)!
+const refused = responses.find(result => result.status === 401)!
+const errorOf = (response: { status: number; body: unknown }) => {
+  assert.equal(response.status, 401)
+  return (response.body as { error: unknown }).error
+}
+const token = magicLinkExchangeResultSchema.parse((valid.body as { data: unknown }).data)
+const { payload } = await jwtVerify(token.customToken, publicKey, {
+  issuer: 'synthetic@example.test',
+  audience: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+})
+assert.equal(payload.uid, 'customer:' + binding.id)
+assert.deepEqual(payload.claims, {
+  customerChannel: 'magic-link', customerBindingVersion: stored.binding_version, customerSignedInAt: payload.iat,
+})
+const magicIdentity = await identities.resolveMagicLink(binding.id, stored.binding_version)
+assert.equal(magicIdentity?.customerId, 'link-single')
+assert.equal((await booking.create(magicIdentity!, pickup)).customerId, 'link-single')
+assert.deepEqual(errorOf(await exchange(code)), errorOf(refused))
+assert.deepEqual(errorOf(await exchange('invalid')), errorOf(refused))
+assert.deepEqual(errorOf(await exchange('x'.repeat(43))), errorOf(refused))
+const expired = await issueCode()
+await query("UPDATE app_data.customer_magic_links SET expires_at = clock_timestamp() - interval '1 second' WHERE code_hash = $1", [hash(expired)])
+assert.deepEqual(errorOf(await exchange(expired)), errorOf(refused))
+
+const oldVersionCode = await issueCode()
+await query('UPDATE app_data.customer_magic_links SET binding_version = gen_random_uuid() WHERE code_hash = $1', [hash(oldVersionCode)])
+assert.deepEqual(errorOf(await exchange(oldVersionCode)), errorOf(refused))
+
+const retryAfterSigningFailure = await issueCode()
+const settings = process.env.GOOGLE_SERVICE_ACCOUNT_KEY
+delete process.env.GOOGLE_SERVICE_ACCOUNT_KEY
+assert.equal((await exchange(retryAfterSigningFailure)).status, 500)
+process.env.GOOGLE_SERVICE_ACCOUNT_KEY = settings
+assert.equal((await exchange(retryAfterSigningFailure)).status, 200)
+
+const staleCode = await issueCode()
+await links.unlink('link-single', binding.id, approver.staffId)
+assert.equal(await identities.resolveMagicLink(binding.id, stored.binding_version), null)
+assert.deepEqual(errorOf(await exchange(staleCode)), errorOf(refused))
+assert.deepEqual(((await issue(messengerBody.userId)).body as { data: unknown }).data,
+  { linkState: 'unlinked', url: null })
+await assert.rejects(booking.create(magicIdentity!, { ...pickup, appointmentDate: '2027-01-03' }), { status: 401 })
+assert.equal((await exchange(await issueCode(lineId('1'), process.env.CUSTOMER_BOT_SECRET_LINE))).status, 200)
+assert.deepEqual(((await issue(botId, process.env.CUSTOMER_BOT_SECRET_LINE)).body as { data: unknown }).data,
+  { linkState: 'unlinked', url: null })
 await db.exec('SET ROLE authenticated')
 await assert.rejects(db.query('SELECT * FROM app_data.customer_link_requests'), /permission denied/)
+await assert.rejects(db.query('SELECT * FROM app_data.customer_magic_links'), /permission denied/)
 await db.exec('RESET ROLE')
 
 await db.close()
 console.error = consoleError
-console.log('Customer identity, registration, booking, linking and Telegram passed')
+console.log('Customer identity, registration, booking, Telegram and magic-link transactions passed')

@@ -37,7 +37,7 @@ export const customerAppRoutes = {
     }),
     'link-requests': new ApiHandler({
       POST: async ({ customer, body }) => {
-        if (!customer) throw ApiError.unauthorized()
+        if (!customer || !('lineUserId' in customer)) throw ApiError.unauthorized()
         return ok(await customerLinks.fromApp(customer, body))
       },
     }),
@@ -46,7 +46,7 @@ export const customerAppRoutes = {
     }),
     registration: new ApiHandler({
       POST: async ({ body, customer }) => {
-        if (!customer) throw ApiError.unauthorized()
+        if (!customer || !('lineUserId' in customer)) throw ApiError.unauthorized()
         return created(await customerRegistration.register(customer, body))
       },
     }),

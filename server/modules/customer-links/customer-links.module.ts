@@ -1,5 +1,5 @@
 import { ApiError } from '../../shared/http/api-error.js'
-import { ApiHandler } from '../../shared/http/api-handler.js'
+import { ApiHandler, type ApiHandlerRequest } from '../../shared/http/api-handler.js'
 import { ok } from '../../shared/http/response.js'
 import { requireStaffId } from '../../shared/http/session-actor.js'
 import { customerLinks } from './customer-links.service.js'
@@ -41,14 +41,22 @@ export const customerLinkedAccountActions = {
   },
 }
 
+function workerSecret(headers: ApiHandlerRequest['headers']) {
+  if (headers.authorization !== undefined || headers['x-api-key'] !== undefined) throw ApiError.unauthorized()
+  return headers['x-customer-bot-secret']
+}
+
 export const customerBotRoutes = {
   collection: new ApiHandler({}),
   namedItems: {
     'link-requests': new ApiHandler({
-      POST: async ({ headers, body }) => {
-        if (headers.authorization !== undefined || headers['x-api-key'] !== undefined) throw ApiError.unauthorized()
-        return ok(await customerLinks.fromBot(headers['x-customer-bot-secret'], body))
-      },
+      POST: async ({ headers, body }) => ok(await customerLinks.fromBot(workerSecret(headers), body)),
+    }),
+    'magic-links': new ApiHandler({
+      POST: async ({ headers, body }) => ({
+        ...ok(await customerLinks.magicLinkFromBot(workerSecret(headers), body)),
+        headers: { 'Cache-Control': 'private, no-store' },
+      }),
     }),
   },
 }

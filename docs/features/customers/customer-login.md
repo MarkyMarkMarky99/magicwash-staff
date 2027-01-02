@@ -1,6 +1,6 @@
 # LINE customer sign-in
 
-Phases 1–3 are built on the server. Release is pending client integration and the cutover in the [customer login plan](../../plans/customer-login.md).
+Phases 1–4 are built on the server. Release is pending client integration and the cutover in the [customer login plan](../../plans/customer-login.md).
 
 ## Routes
 
@@ -9,6 +9,8 @@ Paths below are relative to `/api`. Customer and invoice-link reads use the stan
 | Method and path | Caller | Data |
 | --- | --- | --- |
 | `POST /customer-auth/line-exchange` | LIFF access token | Submit `{ accessToken }`. Returns `{ customToken, linkState }`. |
+| `POST /customer-auth/magic-link-exchange` | One-time code | Submit `{ code }`. Returns `{ customToken, linkState: "linked" }`. |
+| `POST /customer-bot/magic-links` | LINE or Messenger Worker | Submit `{ userId }` with `x-customer-bot-secret`. Returns `{ linkState, url }`. |
 | `GET /customer-app/me` | Linked or unlinked | Returns `{ linkState, canRegister, profile }`. Profile is null when unlinked and includes nullable `customerType` when linked. |
 | `POST /customer-app/registration` | Unlinked with a pending identity | Submit `customerName`, `phone`, `address`, `email` and optional `location`. Returns profile. |
 | `GET /customer-app/appointments` | Linked | The customer's live appointments in ascending date and slot order. |
@@ -33,6 +35,18 @@ Contracts live under `contracts/customer-auth`, `contracts/customer-app`, `contr
 
 LINE confirms the channel and access-token expiry. The profile endpoint supplies the LINE user ID, scoped to the chatbot account `@990pnufi` in the identity database. The API returns a Firebase custom token. The LINE app exchanges it for a Firebase ID token and sends that token as `Authorization: Bearer`. Customer sessions require provider `custom`, a `customer:<identity UUID>` subject, and an original LINE sign-in under 12 hours old. The API resolves the identity every time. Revocation invalidates an existing session immediately. Staff routes refuse customer subjects, including those with a Google provider.
 
+### Magic links
+
+The Worker issues a link for a verified room using the same secret and room user ID as the link-request route.
+An unlinked room gets `{ linkState: "unlinked", url: null }`. A linked room gets the web app URL with
+`#magicCode=<code>`. The browser posts the code after the customer presses to sign in. A GET cannot consume it.
+Codes expire in ten minutes. Invalid, expired, used and revoked codes receive the same 401 response.
+
+The exchanged Firebase session carries the `magic-link` channel and the binding version. It can read the
+profile, orders, invoices and appointments, book an appointment, and submit a slip for an owned invoice for up
+to one day after sign-in. Registration and link requests require a LINE app session. The API rechecks the binding
+on each request, so unlinking cancels unused codes and ends existing sessions.
+
 ## Registration and booking
 
 A LINE ID already recorded on a live customer requires staff help while the identity is unlinked. `GET /customer-app/me` returns `canRegister: false`, and registration returns 403 even with a different phone number. The registration transaction checks the live LINE binding again before saving.
@@ -51,7 +65,10 @@ The former `/api/portal` routes are closed. Delivery tracking retains its public
 
 ## Payment slips
 
-Send bare base64 with JPEG, PNG or WebP bytes, up to 1,000,000 decoded bytes. The API verifies the declared type against the file signature. The invoice number comes from the validated owner lookup or invoice link. The file is uploaded to Firebase Storage by the existing service account. Staff review the tokenized proof via the Payments row.
+Send bare base64 with JPEG, PNG or WebP bytes, up to 1,000,000 decoded bytes. The API verifies the declared type against the file signature. The invoice number comes from the validated owner lookup or invoice link. The file is uploaded to Firebase Storage by the existing service account. Set `FIREBASE_STORAGE_BUCKET` only to override
+`<FIREBASE_PROJECT_ID>.firebasestorage.app`. The service account must have Storage Object Creator
+(`roles/storage.objectCreator`) on that bucket. The prior live upload was refused. Verify bucket IAM with the deployed service account before release.
+Staff review the tokenized proof via the Payments row.
 
 The response contains `paymentId`, `invoiceNumber`, `status`, `amount` and `reasonCode`. SlipOK is called with logging enabled for its receiver and duplicate checks. A positive amount in baht and a transfer reference are required for automatic verification. A failed check, unreadable slip or SlipOK outage leaves the proof and a pending row for staff. Verified Payments rows are the source of the balance. The API does not call Apps Script to record or sync the slip.
 
@@ -63,7 +80,11 @@ A valid submission always returns the same acknowledgement, including when a req
 
 The staff list returns all live phone matches, with customer codes, last order dates and verified accounts. When both the prospect and a matching customer have a profile, the API returns both for staff review. Approval preserves both profiles and replaces the pending binding when moving to a different person or keeping conflicting profiles separate. Staff need to check the person before approving. The API rechecks that the customer still matches the submitted phone and refuses a second decision. Unlink immediately revokes the binding and updates the legacy LINE copy if it held that account.
 
-Set Telegram's webhook on the approval bot for `callback_query` updates and configure the webhook secret and single staff group. Telegram notices show the channel, name, last four phone digits and matching customer codes. One match enables approval by phone call or known chat. The confirmation is signed for the pressing Telegram user and only registered, active approvers can decide. If the phone is no longer a unique match at confirmation, staff choose the customer in the staff app. Staff and Telegram use the same decision operation. A successful decision removes the notice buttons and records the actor and time in its text. Telegram notices, message edits and customer messages are best effort.
+Set Telegram's webhook on the approval bot for `callback_query` updates and configure the webhook secret and single staff group. Telegram notices and buttons are in Thai. Open the staff screen through
+`/#/customer-link-requests?request=<uuid>` at `CUSTOMER_APPROVAL_STAFF_URL`, which defaults to
+`https://staff.magicwash-laundry.com`. Notices show the channel, name, last four phone digits and matching customer codes. One match enables approval by phone call or known chat. The confirmation is signed for the pressing Telegram user and only registered, active approvers can decide. If the phone is no longer a unique match at confirmation, staff choose the customer in the staff app. Staff and Telegram use the same decision operation. A successful decision removes the notice buttons and keeps the channel, actor, Bangkok time and approved customer code in its text.
+Telegram notices, message edits and customer messages are best effort. Failed notice and slip-upload HTTP responses
+log the provider name and HTTP status without including credentials, URLs or personal data.
 
 ## Backfill and database access
 
@@ -77,6 +98,8 @@ node --import tsx scripts/one-off/customer-identity-backfill.ts --confirm=custom
 
 Add `--write` to apply the reviewed confirmations. The identity records `legacy_confirmed_by_staff` and the supplied StaffId. Shared LINE IDs, revoked or deleted identity history, and identities or persons that name another customer are refused. A compatible unassigned pending identity can be verified in place. A separate existing person for the target customer still requires review. Re-running preserves verified rows and their audit history.
 
-The server's Postgres role needs schema usage for `app_data`, `sheets_current` and `ops`, live read/write access to Customers and Appointments, and SELECT on the customer compatibility view for identity resolution and backfill. Grant SELECT, INSERT and UPDATE on `ops.customer_identities` and `ops.persons` with matching RLS policies. The identity-promotion trigger also needs SELECT and UPDATE on `ops.customer_notes` for the pending profile it promotes. Apply these permissions to the server database role only. The Phase 3 SQL lives in [db/migrations](../../../db/migrations/20270103010000_customer_link_requests.sql), using the same directory structure as the database checkout. Apply it after the identity and Customers migrations. Grant the API role SELECT, INSERT and UPDATE on `app_data.customer_link_requests`, and SELECT and INSERT on `app_data.customer_link_telegram_staff`, with matching RLS policies for that role. Both tables deny public client access.
+The server's Postgres role needs schema usage for `app_data`, `sheets_current` and `ops`, live read/write access to Customers and Appointments, and SELECT on the customer compatibility view for identity resolution and backfill. Grant SELECT, INSERT and UPDATE on `ops.customer_identities` and `ops.persons` with matching RLS policies. The identity-promotion trigger also needs SELECT and UPDATE on `ops.customer_notes` for the pending profile it promotes. Apply these permissions to the server database role only. The Phase 3 SQL lives in [db/migrations](../../../db/migrations/20270103010000_customer_link_requests.sql), using the same directory structure as the database checkout. Apply it after the identity and Customers migrations. Grant the API role SELECT, INSERT and UPDATE on `app_data.customer_link_requests`, and SELECT and INSERT on `app_data.customer_link_telegram_staff`, with matching RLS policies for that role. Both tables deny public client access. Apply [the Phase 4 SQL](../../../db/migrations/20270103020000_customer_magic_links.sql)
+for `app_data.customer_magic_links` and grant the API role SELECT, INSERT and UPDATE with matching RLS policies.
+The table stores the hash, expiry, use time, identity ID and binding version. It denies public client access.
 
-The test `tests/server/unit/modules/customer-app/customer-phase-one.postgres.dry-test.ts` uses the six identity-related SQL files from the MagicwashAI checkout and the link-request SQL in an in-memory PGlite test database. Set `CUSTOMER_IDENTITY_MIGRATIONS_DIR` to use another local checkout. The runtime environment variables and remaining release checks are in the [plan](../../plans/customer-login.md).
+The test `tests/server/unit/modules/customer-app/customer-phase-one.postgres.dry-test.ts` uses the six identity-related SQL files from the MagicwashAI checkout and the link-request and magic-link SQL in an in-memory PGlite test database. Set `CUSTOMER_IDENTITY_MIGRATIONS_DIR` to use another local checkout. The runtime environment variables and remaining release checks are in the [plan](../../plans/customer-login.md).

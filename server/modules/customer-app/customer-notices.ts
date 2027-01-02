@@ -30,7 +30,7 @@ export class CustomerNotices {
         '',
         'ลงทะเบียน: ' + displayDate(customer.registeredDate),
       ].join('\n'))),
-      this.bestEffort('registration-line', () => this.post('https://api.line.me/v2/bot/message/push', {
+      this.bestEffort('registration-line', () => this.post('LINE', 'https://api.line.me/v2/bot/message/push', {
         to: lineId,
         messages: [{ type: 'text', text: [
           'ลูกค้าใหม่', '',
@@ -65,16 +65,19 @@ export class CustomerNotices {
     const url = 'https://api.telegram.org/bot' + requireEnv('CUSTOMER_TELEGRAM_BOT_TOKEN') + '/sendMessage'
     const chatIds = requireEnv('CUSTOMER_TELEGRAM_CHAT_IDS').split(',').map((id) => id.trim()).filter(Boolean)
     if (!chatIds.length) throw new Error('No staff chat configured')
-    const results = await Promise.allSettled(chatIds.map((chat_id) => this.post(url, { chat_id, text, parse_mode: 'HTML' })))
+    const results = await Promise.allSettled(chatIds.map((chat_id) => this.post('Telegram', url, { chat_id, text, parse_mode: 'HTML' })))
     if (results.some((result) => result.status === 'rejected')) throw new Error('Telegram send failed')
   }
 
-  private async post(url: string, body: object, headers?: Record<string, string>) {
+  private async post(provider: 'LINE' | 'Telegram', url: string, body: object, headers?: Record<string, string>) {
     const response = await this.request(url, {
       method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', ...headers },
       signal: AbortSignal.timeout(5000), redirect: 'error',
     })
-    if (!response.ok) throw new Error('Notice send failed')
+    if (!response.ok) {
+      console.error('Customer notice rejected', { provider, status: response.status })
+      throw new Error('Notice send failed')
+    }
   }
 
   private async bestEffort(notice: string, send: () => Promise<void>) {

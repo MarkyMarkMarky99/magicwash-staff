@@ -31,8 +31,10 @@ POST /customer-app/link-requests exempt
 POST /customer-app/slips exempt
 POST /invoice-links/:id/slip exempt
 POST /customer-bot/link-requests exempt
+POST /customer-bot/magic-links exempt
 POST /customer-link-telegram exempt
 POST /customer-auth/line-exchange exempt
+POST /customer-auth/magic-link-exchange exempt
 GET /customer-app/me exempt
 POST /customer-app/registration exempt
 GET /customer-app/appointments exempt

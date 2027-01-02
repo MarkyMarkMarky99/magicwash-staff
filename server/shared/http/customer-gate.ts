@@ -5,16 +5,16 @@ import type { ApiHandlerRequest } from './api-handler.js'
 import type { GatewayModuleRoutes } from './gateway.types.js'
 
 const rules = {
-  'GET me': { channel: LINE_APP_CHANNEL, state: 'any' },
-  'POST link-requests': { channel: LINE_APP_CHANNEL, state: 'unlinked' },
-  'POST slips': { channel: LINE_APP_CHANNEL, state: 'linked' },
-  'POST registration': { channel: LINE_APP_CHANNEL, state: 'unlinked' },
-  'GET appointments': { channel: LINE_APP_CHANNEL, state: 'linked' },
-  'POST appointments': { channel: LINE_APP_CHANNEL, state: 'linked' },
-  'GET orders': { channel: LINE_APP_CHANNEL, state: 'linked' },
-  'GET orders/:id': { channel: LINE_APP_CHANNEL, state: 'linked' },
-  'GET invoices': { channel: LINE_APP_CHANNEL, state: 'linked' },
-  'GET invoices/:id': { channel: LINE_APP_CHANNEL, state: 'linked' },
+  'GET me': 'any',
+  'POST link-requests': 'line-unlinked',
+  'POST slips': 'linked',
+  'POST registration': 'line-unlinked',
+  'GET appointments': 'linked',
+  'POST appointments': 'linked',
+  'GET orders': 'linked',
+  'GET orders/:id': 'linked',
+  'GET invoices': 'linked',
+  'GET invoices/:id': 'linked',
 } as const
 
 export async function dispatchCustomer(req: VercelRequest, request: ApiHandlerRequest, segments: string[],
@@ -24,8 +24,8 @@ export async function dispatchCustomer(req: VercelRequest, request: ApiHandlerRe
   if (segments.length > 3 || !Object.hasOwn(rules, path)) throw ApiError.notFound()
   const rule = rules[path as keyof typeof rules]
   const customer = await authenticate(req)
-  if (customer.channel !== rule.channel) throw ApiError.forbidden()
-  if ((rule.state === 'linked' && !customer.customerId) || (rule.state === 'unlinked' && (customer.customerId || (resource === 'registration' && !customer.canRegister)))) {
+  if ((rule === 'linked' && !customer.customerId) || (rule === 'line-unlinked'
+    && (customer.channel !== LINE_APP_CHANNEL || customer.customerId || (resource === 'registration' && !customer.canRegister)))) {
     throw ApiError.forbidden()
   }
   const routes = await load()

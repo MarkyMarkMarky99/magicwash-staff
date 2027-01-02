@@ -1,6 +1,7 @@
 import { createSign } from 'node:crypto'
 
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
+const STORAGE_TOKEN_SCOPE = 'https://www.googleapis.com/auth/devstorage.read_write'
 const TOKEN_SCOPE = 'https://www.googleapis.com/auth/spreadsheets'
 const JWT_LIFETIME_SECONDS = 3600
 const TOKEN_CACHE_SAFETY_WINDOW_SECONDS = 60
@@ -181,6 +182,7 @@ async function requestAccessToken(scope: string): Promise<TokenResponse> {
         await waitBeforeTokenRetry()
         continue
       }
+      if (scope === STORAGE_TOKEN_SCOPE) console.error('Slip upload token request rejected', { provider: 'Google OAuth', status: response.status })
       throw new GoogleAuthError(
         `Token endpoint rejected the request with HTTP ${response.status}`,
       )
@@ -219,4 +221,4 @@ function createTokenProvider(scope: string) {
 }
 
 export const getGoogleAccessToken = createTokenProvider(TOKEN_SCOPE)
-export const getGoogleStorageAccessToken = createTokenProvider('https://www.googleapis.com/auth/devstorage.read_write')
+export const getGoogleStorageAccessToken = createTokenProvider(STORAGE_TOKEN_SCOPE)

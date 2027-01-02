@@ -81,6 +81,13 @@ export interface CustomerIdentity {
   canRegister: boolean
 }
 
+export interface MagicCustomerIdentity {
+  id: string
+  customerId: string
+  canRegister: false
+  bindingVersion: string
+}
+
 interface LegacyCandidate {
   customerId: string
   lineId: string
@@ -104,6 +111,56 @@ type BackfillResult =
 
 export class CustomerIdentityRepository {
   constructor(private readonly pool: () => Pool = getPostgresPool) {}
+
+  async createMagicLink(account: LinkAccount, hash: string) {
+    const result = await this.pool().query(`
+      INSERT INTO app_data.customer_magic_links (code_hash, identity_id, binding_version)
+      SELECT $4, i.id, i.binding_version
+      FROM ops.customer_identities i JOIN app_data."Customers" c ON c."CustomerID" = i.customer_id
+      WHERE i.platform = $1 AND i.account_key = $2 AND i.platform_user_id = $3
+        AND i.status = 'verified' AND i.deleted_at IS NULL AND c."DeletedAt" IS NULL AND c._removed_at IS NULL
+    `, [account.platform, account.accountKey, account.userId, hash])
+    return result.rowCount === 1
+  }
+
+  async exchangeMagicLink<T>(hash: string, issueToken: (id: string, version: string) => Promise<T>) {
+    return inTransaction(this.pool(), async client => {
+      const { rows: [binding] } = await client.query<{ id: string; binding_version: string }>(`
+        SELECT i.id, i.binding_version
+        FROM app_data.customer_magic_links l
+        JOIN ops.customer_identities i ON i.id = l.identity_id AND i.binding_version = l.binding_version
+        JOIN app_data."Customers" c ON c."CustomerID" = i.customer_id
+        WHERE l.code_hash = $1 AND l.used_at IS NULL AND l.expires_at > clock_timestamp()
+          AND i.status = 'verified' AND i.deleted_at IS NULL AND c."DeletedAt" IS NULL AND c._removed_at IS NULL
+        FOR UPDATE OF i
+      `, [hash])
+      if (!binding) return null
+      const result = await client.query(`
+        UPDATE app_data.customer_magic_links SET used_at = clock_timestamp()
+        WHERE code_hash = $1 AND used_at IS NULL AND expires_at > clock_timestamp()
+      `, [hash])
+      if (result.rowCount !== 1) return null
+      return issueToken(binding.id, binding.binding_version)
+    })
+  }
+
+  async resolveMagicLink(id: string, bindingVersion: string, connection: Pick<PoolClient, 'query'> = this.pool()):
+    Promise<MagicCustomerIdentity | null> {
+    const { rows: [row] } = await connection.query<{ customer_id: string }>(`
+      SELECT i.customer_id FROM ops.customer_identities i
+      JOIN app_data."Customers" c ON c."CustomerID" = i.customer_id
+      WHERE i.id = $1 AND i.binding_version = $2 AND i.status = 'verified' AND i.deleted_at IS NULL
+        AND c."DeletedAt" IS NULL AND c._removed_at IS NULL
+    `, [id, bindingVersion])
+    return row ? { id, customerId: row.customer_id, canRegister: false, bindingVersion } : null
+  }
+
+  async customerCode(customerId: string) {
+    const { rows: [customer] } = await this.pool().query<{ CustomerIndex: string | null }>(
+      'SELECT "CustomerIndex" FROM app_data."Customers" WHERE "CustomerID" = $1', [customerId],
+    )
+    return customer?.CustomerIndex ?? null
+  }
 
   async resolve(id: string, connection: Pick<PoolClient, 'query'> = this.pool()): Promise<CustomerIdentity | null> {
     const { rows: [row] } = await connection.query<{

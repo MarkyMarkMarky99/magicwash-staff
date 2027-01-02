@@ -99,10 +99,10 @@ assert.equal(payload.uid, 'customer:' + identityId)
 assert.equal((payload.claims as { customerChannel: string }).customerChannel, 'line-app')
 
 const current = Math.floor(Date.now() / 1000)
-async function bearer(provider: string, subject: string, signedInAt: number = current, channel = 'line-app', expires = '5m') {
+async function bearer(provider: string, subject: string, signedInAt: number = current, channel = 'line-app', expires = '5m', version?: string) {
   const token = await new SignJWT({
     firebase: { sign_in_provider: provider }, customerChannel: channel, customerSignedInAt: signedInAt,
-    email: 'staff@example.test', email_verified: true,
+    email: 'staff@example.test', email_verified: true, customerBindingVersion: version,
   }).setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
     .setIssuer('https://securetoken.google.com/' + project).setAudience(project)
     .setSubject(subject).setIssuedAt().setExpirationTime(expires).sign(privateKey)
@@ -110,6 +110,7 @@ async function bearer(provider: string, subject: string, signedInAt: number = cu
 }
 
 const uid = 'customer:' + identityId
+const bindingVersion = '12345678-4321-4321-4321-123456789012'
 const staff = await bearer('google.com', 'staff')
 const customer = await bearer('custom', uid)
 const linkedGoogle = await bearer('google.com', uid)
@@ -168,8 +169,38 @@ assert.equal((await call('/customer-app/slips', { ...customer, method: 'POST', b
 assert.equal((await call('/customer-app/invoices/foreign', customer)).status, 404)
 assert.equal((await call('/customer-app/appointments/foreign', customer)).status, 404)
 assert.equal((await call('/customer-app/registration', { ...customer, method: 'POST' })).status, 403)
+let linkedMagic = true
+customerIdentities.resolveMagicLink = async (id, version) =>
+  linkedMagic && id === identityId && version === bindingVersion
+    ? { id, customerId: 'customer-one', canRegister: false, bindingVersion }
+    : null
+const magic = await bearer('custom', uid, current - 13 * 3600, 'magic-link', '5m', bindingVersion)
+for (const path of ['/customer-app/me', '/customer-app/appointments', '/customer-app/orders/owned', '/customer-app/invoices/owned']) {
+  assert.equal((await call(path, magic)).status, 200)
+}
+for (const path of ['/customer-app/registration', '/customer-app/link-requests']) {
+  assert.equal((await call(path, { ...magic, method: 'POST' })).status, 403)
+}
+assert.equal((await call('/customer-app/slips', { ...magic, method: 'POST', body: {
+  invoiceNumber: 'foreign', proofFile: 'AAAA', proofFilename: 'slip.jpg', proofContentType: 'image/jpeg',
+} })).status, 404)
+assert.equal((await call('/customer-app/invoices/foreign', magic)).status, 404)
+assert.equal((await call('/customers', magic)).status, 401)
+for (const invalid of [
+  await bearer('custom', uid, current - 24 * 3600, 'magic-link', '5m', bindingVersion),
+  await bearer('custom', uid, current, 'magic-link'),
+  await bearer('custom', uid, current, 'magic-link', '5m', identityId),
+  await bearer('google.com', uid, current, 'magic-link', '5m', bindingVersion),
+]) {
+  assert.equal((await call('/customer-app/me', invalid)).status, 401)
+}
+assert.equal((await call('/customer-bot/magic-links', { ...magic, method: 'POST' })).status, 401)
+assert.equal((await call('/customer-auth/magic-link-exchange', { ...staff, method: 'POST' })).status, 401)
+assert.equal((await call('/customer-auth/magic-link-exchange')).status, 405)
+linkedMagic = false
+assert.equal((await call('/customer-app/me', magic)).status, 401)
 identity = null
 assert.equal((await call('/customer-app/orders/owned', customer)).status, 401)
 assert.equal((await call('/portal/orders')).status, 404)
 assert.ok(resolutions > 10)
-console.log('Firebase, LINE exchange, customer gateway and ownership passed')
+console.log('Firebase, LINE exchange, magic-link sessions, customer gateway and ownership passed')

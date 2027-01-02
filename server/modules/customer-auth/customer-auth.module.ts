@@ -1,7 +1,7 @@
 import { importPKCS8, SignJWT } from 'jose'
 import { z } from 'zod'
-import { customerAuthApiContract } from '../../../contracts/customer-auth/customer-auth-api.schema.js'
-import { LINE_APP_CHANNEL } from '../../shared/auth/customer-auth.js'
+import { customerAuthApiContract, magicLinkExchangeResultSchema, magicLinkExchangeSchema } from '../../../contracts/customer-auth/customer-auth-api.schema.js'
+import { LINE_APP_CHANNEL, MAGIC_LINK_CHANNEL } from '../../shared/auth/customer-auth.js'
 import { ApiError } from '../../shared/http/api-error.js'
 import { ApiHandler } from '../../shared/http/api-handler.js'
 import { ok } from '../../shared/http/response.js'
@@ -9,6 +9,7 @@ import { parseOrThrow } from '../../shared/http/validate.js'
 import { customerIdentities, LINE_USER_ID } from '../../shared/repositories/customer-identity.repository.js'
 import { readServiceAccountCredentials } from '../../shared/repositories/google-auth.js'
 import { requireEnv } from '../../shared/utils/env.js'
+import { hashMagicCode } from './customer-magic-links.js'
 
 const verificationSchema = z.object({ client_id: z.string(), expires_in: z.number().positive() })
 const profileSchema = z.object({ userId: z.string().regex(LINE_USER_ID) })
@@ -37,13 +38,17 @@ export async function verifyLineAccessToken(accessToken: string, request = fetch
   }
 }
 
-async function createCustomToken(identityId: string) {
+async function createCustomToken(identityId: string, bindingVersion?: string) {
   const { clientEmail, privateKey } = readServiceAccountCredentials()
   const now = Math.floor(Date.now() / 1000)
   const key = await importPKCS8(privateKey, 'RS256')
   return new SignJWT({
     uid: 'customer:' + identityId,
-    claims: { customerChannel: LINE_APP_CHANNEL, customerSignedInAt: now },
+    claims: {
+      customerChannel: bindingVersion ? MAGIC_LINK_CHANNEL : LINE_APP_CHANNEL,
+      customerSignedInAt: now,
+      ...(bindingVersion ? { customerBindingVersion: bindingVersion } : {}),
+    },
   }).setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
     .setIssuer(clientEmail).setSubject(clientEmail)
     .setAudience('https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit')
@@ -53,6 +58,20 @@ async function createCustomToken(identityId: string) {
 export const customerAuthRoutes = {
   collection: new ApiHandler({}),
   namedItems: {
+    'magic-link-exchange': new ApiHandler({
+      POST: async ({ body, headers }) => {
+        const input = magicLinkExchangeSchema.safeParse(body)
+        if (!input.success || headers.authorization !== undefined || headers['x-api-key'] !== undefined) {
+          throw ApiError.unauthorized('Magic link could not be used')
+        }
+        const customToken = await customerIdentities.exchangeMagicLink(hashMagicCode(input.data.code), createCustomToken)
+        if (!customToken) throw ApiError.unauthorized('Magic link could not be used')
+        return {
+          ...ok(magicLinkExchangeResultSchema.parse({ customToken, linkState: 'linked' })),
+          headers: { 'Cache-Control': 'private, no-store' },
+        }
+      },
+    }),
     'line-exchange': new ApiHandler({
       POST: async ({ body }) => {
         const { accessToken } = parseOrThrow(customerAuthApiContract.request.create, body)

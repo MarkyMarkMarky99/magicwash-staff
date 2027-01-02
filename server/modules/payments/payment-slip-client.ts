@@ -10,7 +10,7 @@ export type SlipContentType = z.infer<typeof slipContentTypeSchema>
 const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as const
 
 export async function uploadPaymentSlip(bytes: Buffer, contentType: SlipContentType) {
-  const bucket = requireEnv('FIREBASE_STORAGE_BUCKET')
+  const bucket = process.env.FIREBASE_STORAGE_BUCKET?.trim() || requireEnv('FIREBASE_PROJECT_ID').trim() + '.firebasestorage.app'
   const path = 'slips/' + new Date().toISOString().slice(0, 7).replace('-', '/') + '/' + randomUUID() + '.' + extensions[contentType]
   const token = randomUUID()
   const boundary = randomUUID()
@@ -27,7 +27,10 @@ export async function uploadPaymentSlip(bytes: Buffer, contentType: SlipContentT
     redirect: 'error',
     signal: AbortSignal.timeout(8000),
   })
-  if (!response.ok) throw new Error('Slip upload failed')
+  if (!response.ok) {
+    console.error('Slip upload failed', { provider: 'Google Cloud Storage', status: response.status })
+    throw new Error('Slip upload failed')
+  }
   return 'https://firebasestorage.googleapis.com/v0/b/' + encodeURIComponent(bucket) + '/o/' +
     encodeURIComponent(path) + '?alt=media&token=' + token
 }

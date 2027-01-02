@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { z } from 'zod'
 import type { LinkRequest, LinkVerification } from '../../shared/repositories/customer-identity.repository.js'
+import { formatBangkokTimestamp } from '../../shared/utils/bangkok-timestamp.js'
 import { requireEnv } from '../../shared/utils/env.js'
 
 type Button = { text: string; url: string } | { text: string; callback_data: string }
@@ -17,15 +18,19 @@ function callback(request: LinkRequest, action: string) {
 }
 
 function mainButtons(request: LinkRequest, soleMatch: boolean): Button[][] {
-  const url = new URL(requireEnv('CUSTOMER_APPROVAL_STAFF_URL'))
+  const base = process.env.CUSTOMER_APPROVAL_STAFF_URL?.trim() || 'https://staff.magicwash-laundry.com'
+  if (!URL.canParse(base)) throw new Error('Invalid staff URL')
+  const url = new URL(base)
   if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid staff URL')
-  url.searchParams.set('linkRequest', request.id)
+  url.pathname = url.pathname.replace(/\/+$/, '') + '/'
+  url.search = ''
+  url.hash = '/customer-link-requests?request=' + request.id
   return [
     ...(soleMatch ? [[
-      { text: 'Called, approve', callback_data: callback(request, 'p') },
-      { text: 'Known from chat, approve', callback_data: callback(request, 'k') },
+      { text: 'โทรยืนยันแล้ว อนุมัติ', callback_data: callback(request, 'p') },
+      { text: 'รู้จักลูกค้าจากแชต อนุมัติ', callback_data: callback(request, 'k') },
     ]] : []),
-    [{ text: 'Open in staff app', url: url.href }, { text: 'Reject', callback_data: callback(request, 'r') }],
+    [{ text: 'เปิดในแอปพนักงาน', url: url.href }, { text: 'ปฏิเสธ', callback_data: callback(request, 'r') }],
   ]
 }
 
@@ -36,8 +41,8 @@ export class CustomerLinkTelegram {
     const codes = matches.map(match => match.customerCode).join(', ').slice(0, 2500)
     const result = await this.call('sendMessage', {
       chat_id: requireEnv('CUSTOMER_APPROVAL_TELEGRAM_CHAT_ID'),
-      text: ['Customer link request', request.platform === 'line' ? 'LINE' : 'Messenger',
-        request.name ?? '', 'Phone ending ' + request.phone.slice(-4), 'Customer codes ' + (codes || '—')]
+      text: ['คำขอเชื่อมบัญชีลูกค้า', 'ช่องทาง ' + (request.platform === 'line' ? 'LINE' : 'Messenger'),
+        request.name ?? '', 'เบอร์โทรลงท้าย ' + request.phone.slice(-4), 'รหัสลูกค้าที่ตรงกัน ' + (codes || '—')]
         .filter(Boolean).join('\n'),
       reply_markup: { inline_keyboard: mainButtons(request, matches.length === 1) },
     })
@@ -46,9 +51,9 @@ export class CustomerLinkTelegram {
 
   async confirm(request: LinkRequest, method: LinkVerification, telegramId: string) {
     await this.editButtons(request, [[
-      { text: 'Confirm approval', callback_data: callback(request, actions[method].toUpperCase()) + ':' +
+      { text: 'ยืนยันการอนุมัติ', callback_data: callback(request, actions[method].toUpperCase()) + ':' +
         confirmationProof(request.id, method, telegramId) },
-      { text: 'Back', callback_data: callback(request, 'b') },
+      { text: 'ย้อนกลับ', callback_data: callback(request, 'b') },
     ]])
   }
 
@@ -60,12 +65,18 @@ export class CustomerLinkTelegram {
     await this.call('answerCallbackQuery', { callback_query_id: id, text, show_alert: alert })
   }
 
-  async close(request: LinkRequest, staffName: string) {
-    if (request.telegram_message_id === null) return
+  async close(request: LinkRequest, staffName: string, customerCode: string | null) {
+    if (request.telegram_message_id === null || request.decided_at === null || request.status === 'open') return
     await this.call('editMessageText', {
       chat_id: requireEnv('CUSTOMER_APPROVAL_TELEGRAM_CHAT_ID'),
       message_id: Number(request.telegram_message_id),
-      text: 'Customer link request ' + request.status + '\n' + staffName + '\n' + request.decided_at?.toISOString(),
+      text: [
+        request.status === 'approved' ? 'อนุมัติคำขอเชื่อมบัญชีแล้ว' : 'ปฏิเสธคำขอเชื่อมบัญชีแล้ว',
+        'ช่องทาง ' + (request.platform === 'line' ? 'LINE' : 'Messenger'),
+        ...(request.status === 'approved' && customerCode ? ['รหัสลูกค้า ' + customerCode] : []),
+        'ดำเนินการโดย ' + staffName,
+        'เวลาไทย ' + formatBangkokTimestamp(request.decided_at),
+      ].join('\n'),
       reply_markup: { inline_keyboard: [] },
     })
   }
@@ -73,12 +84,12 @@ export class CustomerLinkTelegram {
   async notifyCustomer(request: LinkRequest) {
     const text = 'เชื่อมบัญชีเรียบร้อยแล้วค่ะ ตอนนี้คุณสามารถเข้าใช้งานแอป MagicWash ได้แล้ว'
     if (request.platform === 'line') {
-      await this.post('https://api.line.me/v2/bot/message/push', {
+      await this.post('LINE', 'https://api.line.me/v2/bot/message/push', {
         to: request.platform_user_id, messages: [{ type: 'text', text }],
       }, requireEnv('LINE_MESSAGING_ACCESS_TOKEN'))
       return
     }
-    await this.post('https://graph.facebook.com/' + encodeURIComponent(request.account_key) + '/messages', {
+    await this.post('Messenger', 'https://graph.facebook.com/' + encodeURIComponent(request.account_key) + '/messages', {
       recipient: { id: request.platform_user_id }, message: { text }, messaging_type: 'RESPONSE',
     }, requireEnv('CUSTOMER_MESSENGER_PAGE_ACCESS_TOKEN'))
   }
@@ -93,17 +104,25 @@ export class CustomerLinkTelegram {
 
   private async call(method: string, body: object) {
     const token = requireEnv('CUSTOMER_APPROVAL_TELEGRAM_BOT_TOKEN')
-    const response = await this.post('https://api.telegram.org/bot' + token + '/' + method, body)
-    return z.object({ ok: z.literal(true), result: z.unknown() }).parse(await response.json()).result
+    const response = await this.post('Telegram', 'https://api.telegram.org/bot' + token + '/' + method, body)
+    const bodyResult = z.object({ ok: z.literal(true), result: z.unknown() }).safeParse(await response.json().catch(() => null))
+    if (!bodyResult.success) {
+      console.error('Customer link notification rejected', { provider: 'Telegram', status: response.status })
+      throw new Error('Customer link notification failed')
+    }
+    return bodyResult.data.result
   }
 
-  private async post(url: string, body: object, bearer?: string) {
+  private async post(provider: 'Telegram' | 'LINE' | 'Messenger', url: string, body: object, bearer?: string) {
     const response = await this.fetcher(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },
       body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(5000),
-    })
-    if (!response.ok) throw new Error('Customer link notification failed')
+    }).catch(() => { throw new Error('Customer link notification could not be sent') })
+    if (!response.ok) {
+      console.error('Customer link notification rejected', { provider, status: response.status })
+      throw new Error('Customer link notification failed')
+    }
     return response
   }
 }

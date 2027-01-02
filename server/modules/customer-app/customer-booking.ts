@@ -4,7 +4,7 @@ import { customerAppointmentsApi } from '../../../contracts/customer-app/custome
 import { normalizeSheetDate, normalizeSheetTimestamp } from '../../../shared/utils/bangkok-datetime.js'
 import { ApiError } from '../../shared/http/api-error.js'
 import { parseOrThrow } from '../../shared/http/validate.js'
-import { customerIdentities, CUSTOMER_REGISTRATION_ACTOR, type CustomerIdentity } from '../../shared/repositories/customer-identity.repository.js'
+import { customerIdentities, CUSTOMER_REGISTRATION_ACTOR, type CustomerIdentity, type MagicCustomerIdentity } from '../../shared/repositories/customer-identity.repository.js'
 import { getPostgresPool } from '../../shared/repositories/postgres/pool.js'
 import { PostgresRepository } from '../../shared/repositories/postgres/postgres.repository.js'
 import { inTransaction, lockTransaction } from '../../shared/repositories/postgres/transaction.js'
@@ -82,7 +82,7 @@ export class CustomerBooking {
       || a.timeSlot.localeCompare(b.timeSlot))
   }
 
-  async create(identity: CustomerIdentity, payload: unknown) {
+  async create(identity: CustomerIdentity | MagicCustomerIdentity, payload: unknown) {
     const booking = parseOrThrow(customerAppointmentsApi.request.create, payload)
     this.requireStore()
     const customerId = identity.customerId
@@ -91,7 +91,9 @@ export class CustomerBooking {
     const { appointment, contact } = await inTransaction(this.pool(), async (client) => {
       await lockTransaction(client, 'customer-booking:' + customerId)
       if (order && order.customerId !== customerId) throw ApiError.notFound()
-      const current = await this.identities.resolve(identity.id, client)
+      const current = 'bindingVersion' in identity
+        ? await this.identities.resolveMagicLink(identity.id, identity.bindingVersion, client)
+        : await this.identities.resolve(identity.id, client)
       if (current?.customerId !== customerId) throw ApiError.unauthorized()
       const [profile] = await createCustomersTransactionRepository(client).readByKeys([customerId])
       if (!profile || profile.CustomerID !== customerId || profile.DeletedAt) throw ApiError.notFound()
